@@ -6,6 +6,7 @@ import { legalAcceptanceMetadata } from '../legalConsent';
 import { setSocialCacheOwner } from '../socialCache';
 import { t } from '../i18n';
 import { hasStoredSession, readStoredSession } from './storedSession';
+import { isOfflineError } from './errors';
 
 export { hasStoredSession } from './storedSession';
 
@@ -317,6 +318,7 @@ const AUTH_ERROR_KEYS: Record<string, string> = {
   invalid_credentials: 'Email o contraseña incorrectos.',
   email_not_confirmed: 'Confirma la cuenta con el código que te enviamos.',
   user_already_exists: 'Ese email ya tiene cuenta. Inicia sesión.',
+  email_exists: 'Ese email ya tiene cuenta. Inicia sesión.',
 };
 
 /**
@@ -327,7 +329,7 @@ export function authErrorMessage(error: unknown, fallback?: string): string {
   const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
   const key = typeof code === 'string' ? AUTH_ERROR_KEYS[code] : undefined;
   if (key) return t(key);
-  if (name === 'AuthRetryableFetchError') {
+  if (name === 'AuthRetryableFetchError' || isOfflineError(error)) {
     return t('Sin conexión. Compruébala e inténtalo de nuevo.');
   }
   if (fallback) return fallback;

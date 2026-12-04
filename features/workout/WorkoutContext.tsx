@@ -15,6 +15,7 @@ import {
   syncActiveRoutine,
 } from '@lib/normalize';
 import { persistAction } from '@lib/persistence';
+import { upsertExerciseNote } from '@lib/exerciseNotes';
 
 const initialActiveRoutineId = resolveActiveRoutineId(
   WORKOUT_ROUTINES,
@@ -26,6 +27,7 @@ const initialState: WorkoutState = {
   activeRoutineId: initialActiveRoutineId,
   selectedRoutineId: initialActiveRoutineId,
   logs: ensureParsedSets(INITIAL_LOGS),
+  exerciseNotes: [],
 };
 
 // Una rutina está "preparada" si no es la activa y aún no tiene ningún
@@ -63,6 +65,7 @@ function workoutReducer(
         activeRoutineId,
         selectedRoutineId,
         logs: action.payload.logs,
+        exerciseNotes: action.payload.exerciseNotes ?? [],
       };
     }
     case 'ADD_ROUTINE':
@@ -97,6 +100,10 @@ function workoutReducer(
         activeRoutineId: nextActiveRoutineId,
         selectedRoutineId: nextSelectedRoutineId,
         logs: state.logs.filter((log) => log.routineId !== action.payload),
+        // Las notas de sus ejercicios se van con ella, como su historial.
+        exerciseNotes: (state.exerciseNotes ?? []).filter(
+          (note) => note.routineId !== action.payload
+        ),
       };
     }
     case 'UPDATE_ROUTINE':
@@ -173,6 +180,11 @@ function workoutReducer(
         }),
       };
     }
+    case 'SET_EXERCISE_NOTE':
+      return {
+        ...state,
+        exerciseNotes: upsertExerciseNote(state.exerciseNotes, action.payload),
+      };
     case 'CLEAR_DATA':
       return {
         ...state,
@@ -180,6 +192,7 @@ function workoutReducer(
         activeRoutineId: undefined,
         selectedRoutineId: undefined,
         logs: [],
+        exerciseNotes: [],
       };
     default:
       return state;

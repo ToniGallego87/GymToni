@@ -362,15 +362,14 @@ movible encima de lo que estés usando, igual que YouTube con el vídeo. Es el
 
 ```typescript
 parseSeriesString('60x8')     → [{ weight: 60, reps: 8 }]
-parseCardioString('Cinta: 22.5mins, 11.5kmh')
-                              → { type: 'Cinta', duration: 22.5, pace: '11.5kmh' }
 ```
 
 ## Persistencia
 
 - **Nativo**: SQLite (`expo-sqlite`, BD `gymbro.db`) via `lib/db/`. Esquema relacional:
   - Plan: `routines` → `workout_days` → `exercises` (FK `NOT NULL` + `ON DELETE CASCADE`).
-  - Historial: `workout_logs` → `exercise_logs` → `log_sets`, más `cardio_logs` (1:1 con log) → `cardio_entries` (una fila por entrada, disciplina como id fijo; convive con `cardio_logs.raw_input`, que manda si no cuadran, hasta que todos los móviles lo entiendan). Referencias al plan débiles (`ON DELETE SET NULL`) para que el historial sobreviva a cambios de rutina; `exercise_name` es snapshot intencionado.
+  - Historial: `workout_logs` → `exercise_logs` → `log_sets`, más `cardio_logs` (1:1 con log) → `cardio_entries` (una fila por entrada, disciplina como id fijo; son la fuente de verdad del cardio. `cardio_logs.raw_input` es legado: se sigue escribiendo, sacado de las entradas (`formatCardioRaw`), para los móviles sin actualizar, y al leer manda si no cuadra con las filas (`reconcileCardioEntries`): un móvil viejo edita solo el texto). Referencias al plan débiles (`ON DELETE SET NULL`) para que el historial sobreviva a cambios de rutina; `exercise_name` es snapshot intencionado.
+  - `exercise_notes`: nota de un ejercicio en una rutina (`routines_id` + `exercise_key`, la identidad de `lib/exerciseIdentity.ts`), sin FK: puede ser de una rutina enlazada. Vacía = borrada. Las viejas por entreno (`exercise_logs.notes`) se leen juntas mientras no haya una (`lib/exerciseNotes.ts`).
   - `settings` (clave/valor): `active_routine_id`, `selected_routine_id` y la marca `initialized`.
   - Convención FK: nombre de la tabla referenciada + `_id` (p. ej. `workout_days_id`). Ids GUID.
 - Migraciones por `PRAGMA user_version` (`lib/db/schema.ts`, `SCHEMA_VERSION`), siempre aditivas: un móvil que actualiza no pierde nada.

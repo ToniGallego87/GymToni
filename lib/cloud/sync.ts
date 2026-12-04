@@ -18,10 +18,15 @@ import {
 import { dayToRows, logToRows, routineToRows } from '../db/mappers';
 import {
   cloudDayRow,
+  cloudExerciseNoteRow,
   cloudExerciseRow,
   cloudRoutineRow,
   own,
 } from './cloudRows';
+import type { ExerciseNoteRow } from '../db/mappers';
+// Un fallo de red no es culpa de la entrada: no cuenta como intento (o estar
+// sin cobertura un rato acabaría descartando cambios válidos).
+import { isNetworkError } from './errors';
 
 // Motor de sincronización incremental (Fase 3). Push + pull artesanales sobre el
 // `sync_outbox` y las tablas espejo de Supabase.
@@ -232,6 +237,18 @@ async function pushRoutineDelete(
   );
   if (logIds.length) await markLogsDeleted(logIds, userId, now);
 
+  // Las notas de sus ejercicios, como en local (dbDeleteRoutine).
+  await tolerateExerciseNotes(async () => {
+    const noteIds = await fetchChildIds(
+      'exercise_notes',
+      'routines_id',
+      [routineId],
+      userId
+    );
+    if (noteIds.length)
+      await cloudMarkDeleted('exercise_notes', noteIds, userId, now);
+  });
+
   await cloudMarkDeleted('routines', [routineId], userId, now);
 }
 
@@ -343,6 +360,21 @@ async function tolerateCardioEntries(
   } catch (e) {
     if (isNetworkError(e)) throw e;
     console.warn('cardio_entries:', e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+ * `exercise_notes` es nueva: sin la tabla en la nube (SQL sin aplicar), borrar
+ * una rutina no puede fallar por sus notas. Sin red sí se propaga.
+ */
+async function tolerateExerciseNotes(
+  work: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await work();
+  } catch (e) {
+    if (isNetworkError(e)) throw e;
+    console.warn('exercise_notes:', e instanceof Error ? e.message : e);
   }
 }
 
@@ -466,6 +498,27 @@ async function applyOutboxEntry(
       );
     case 'settings':
       return pushSettings(entry.payload, userId, now);
+    case 'exercise_note':
+      // Upsert suelto (sin hijos). Se sube el snapshot: el outbox guarda solo
+      // el último cambio de cada nota (ver dbUpsertExerciseNote).
+      try {
+        await cloudUpsert('exercise_notes', [
+          cloudExerciseNoteRow(
+            JSON.parse(entry.payload ?? '{}') as ExerciseNoteRow,
+            userId,
+            now
+          ),
+        ]);
+      } catch (e) {
+        // Sin la tabla en la nube (SQL sin aplicar) la nota no es mala: se
+        // queda pendiente, sin gastar intentos, y sube cuando exista. Si no,
+        // a los cinco intentos se descartaría y no subiría nunca.
+        if (!isNetworkError(e) && isMissingTableError(e)) {
+          throw new PushDeferred();
+        }
+        throw e;
+      }
+      return;
     default:
       return;
   }
@@ -473,12 +526,14 @@ async function applyOutboxEntry(
 
 const MAX_OUTBOX_ATTEMPTS = 5;
 
-// Un fallo de red no es culpa de la entrada: no debe contar como intento (o
-// estar sin cobertura un rato acabaría descartando cambios válidos).
-function isNetworkError(e: unknown): boolean {
-  const msg = e instanceof Error ? e.message : String(e);
-  return /network request failed|fetch failed|timeout|failed to fetch/i.test(
-    msg
+/** La entrada no se puede subir AÚN (no es mala): se deja en el outbox. */
+class PushDeferred extends Error {}
+
+/** ¿Falla porque la tabla no existe en la nube? (PostgREST PGRST205 / 42P01) */
+export function isMissingTableError(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : String(e ?? '');
+  return /could not find the table|relation .* does not exist|PGRST205|42P01/i.test(
+    message
   );
 }
 
@@ -510,6 +565,7 @@ async function pushOutbox(
       await applyOutboxEntry(entry, userId, now, plan);
       done.push(entry.id);
     } catch (e) {
+      if (e instanceof PushDeferred) continue;
       // Sin red: abortar el push dejando todo pendiente (se reintenta al volver
       // la cobertura), sin penalizar intentos. Entrada mala: contar el intento y
       // seguir con las demás en vez de abortar el push entero.
@@ -605,7 +661,9 @@ export function dropPendingLocal(
   const dayIds = new Set(pending.days);
   const logIds = new Set(pending.logs);
   const exerciseIds = new Set(pending.exercises ?? []);
-  if (!routineIds.size && !dayIds.size && !logIds.size) return changes;
+  const noteIds = new Set(pending.notes ?? []);
+  if (!routineIds.size && !dayIds.size && !logIds.size && !noteIds.size)
+    return changes;
 
   const idOf = (row: Row): string => String(row.id ?? '');
   const parentOf = (row: Row, col: string): string => String(row[col] ?? '');
@@ -686,6 +744,13 @@ export function dropPendingLocal(
     ),
   };
 
+  // Una nota con cambios sin subir manda sobre la de la nube (y no se borra
+  // en local por un borrado viejo: el push la vuelve a subir).
+  const exerciseNotes: RemoteTableChange = {
+    upserts: changes.exerciseNotes.upserts.filter((r) => !noteIds.has(idOf(r))),
+    deletes: changes.exerciseNotes.deletes.filter((r) => !noteIds.has(idOf(r))),
+  };
+
   return {
     routines,
     workoutDays,
@@ -695,6 +760,7 @@ export function dropPendingLocal(
     logSets,
     cardioLogs,
     cardioEntries,
+    exerciseNotes,
     settings: changes.settings,
   };
 }
@@ -709,6 +775,7 @@ function countChanges(changes: RemoteChanges): number {
     changes.logSets,
     changes.cardioLogs,
     changes.cardioEntries,
+    changes.exerciseNotes,
   ];
   return (
     tables.reduce((n, t) => n + t.upserts.length + t.deletes.length, 0) +
@@ -745,6 +812,7 @@ async function pullDelta(
     logSets,
     cardioLogs,
     cardioEntries,
+    exerciseNotes,
   ] = await Promise.all([
     pullTable('routines', userId, cursor),
     pullTable('workout_days', userId, cursor),
@@ -753,8 +821,17 @@ async function pullDelta(
     pullTable('exercise_logs', userId, cursor),
     pullTable('log_sets', userId, cursor),
     pullTable('cardio_logs', userId, cursor),
-    // Tolerante: sin la tabla en la nube, el cardio baja igual por su texto.
+    // Tolerante: sin la tabla en la nube el pull sigue (solo el cardio de antes
+    // baja entero, por su texto de legado).
     pullTable('cardio_entries', userId, cursor).catch((e) => {
+      if (isNetworkError(e)) throw e;
+      return {
+        change: { upserts: [], deletes: [] },
+        maxUpdated: cursor,
+      } as PulledTable;
+    }),
+    // Igual de tolerante: sin la tabla, las notas se quedan en este móvil.
+    pullTable('exercise_notes', userId, cursor).catch((e) => {
       if (isNetworkError(e)) throw e;
       return {
         change: { upserts: [], deletes: [] },
@@ -789,6 +866,7 @@ async function pullDelta(
     logSets,
     cardioLogs,
     cardioEntries,
+    exerciseNotes,
   ];
 
   // Lo que el outbox aún no ha subido manda sobre lo que baja la nube.
@@ -802,6 +880,7 @@ async function pullDelta(
       logSets: logSets.change,
       cardioLogs: cardioLogs.change,
       cardioEntries: cardioEntries.change,
+      exerciseNotes: exerciseNotes.change,
       settings,
     },
     await getPendingOutboxIds()
@@ -860,8 +939,8 @@ export async function syncNow(userId: string): Promise<SyncResult> {
  * por la migración v9). No borra nada: `raw_input` se queda y los móviles sin
  * actualizar siguen igual.
  *
- * Va DESPUÉS del pull, con el local ya al día: las filas salen del texto de cada
- * cardio, idénticas a las que generaría cualquier otro móvil nuevo. Si falla (sin
+ * Va DESPUÉS del pull, con el local ya al día: las filas salen de las entradas
+ * de cada cardio, idénticas a las que generaría cualquier otro móvil nuevo. Si falla (sin
  * red, o la tabla aún no existe en la nube) no se marca hecha y se reintenta en
  * el siguiente sync; nunca tumba el sync.
  */

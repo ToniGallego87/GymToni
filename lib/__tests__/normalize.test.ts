@@ -5,7 +5,11 @@ import {
   normalizeAppData,
   repairDuplicatedSets,
 } from '../normalize';
-import { CARDIO_ONLY_DAY_ID } from '../cardio';
+import {
+  CARDIO_ONLY_DAY_ID,
+  cardioEntriesFromRaw,
+  cardioLogFromEntries,
+} from '../cardio';
 import { ExerciseLog, ParsedSet, WorkoutLog } from '../../types';
 
 const makeLog = (
@@ -19,7 +23,9 @@ const makeLog = (
   dayId: opts.cardioOnly ? CARDIO_ONLY_DAY_ID : 'd1',
   date,
   exercises: [],
-  cardio: rawInput ? { id: `c-${id}`, type: 'Cardio', rawInput } : undefined,
+  cardio: rawInput
+    ? cardioLogFromEntries(`c-${id}`, cardioEntriesFromRaw(rawInput))
+    : undefined,
   createdAt: new Date(`${date}T00:00:00`).valueOf(),
   updatedAt: 0,
   ...(opts.cardioOnly ? { cardioOnly: true } : {}),
@@ -287,8 +293,8 @@ describe('normalizeAppData y el cardio suelto', () => {
     );
 
     expect(logs.map((l) => l.id).sort()).toEqual(['log1', 'log1-cardio']);
-    expect(logs.find((l) => l.id === 'log1-cardio')?.cardio?.rawInput).toBe(
-      'Cinta: 15mins 11.5kmh'
+    expect(logs.find((l) => l.id === 'log1-cardio')?.cardio?.entries).toEqual(
+      cardioEntriesFromRaw('Cinta: 15mins 11.5kmh')
     );
     // Y el de fuerza no se queda con el cardio del otro.
     expect(logs.find((l) => l.id === 'log1')?.cardio).toBeUndefined();
@@ -308,7 +314,29 @@ describe('normalizeAppData y el cardio suelto', () => {
     expect(logs).toHaveLength(1);
     expect(logs[0].id).toBe('c2');
     expect(logs[0].cardio?.id).toBe('c-c2');
-    expect(logs[0].cardio?.rawInput).toBe('Bici: 20min | Correr: 10min');
+    expect(logs[0].cardio?.entries).toEqual(
+      cardioEntriesFromRaw('Bici: 20min | Correr: 10min')
+    );
+  });
+});
+
+describe('ensureCardioEntries', () => {
+  const base = { routines: [], activeRoutineId: undefined, logs: [] };
+
+  it('convierte un cardio de legado (solo texto) en entradas y suelta el texto', () => {
+    const legacy: WorkoutLog = {
+      ...makeLog('l', '2026-10-02', ''),
+      cardio: {
+        id: 'c',
+        type: 'Cardio',
+        rawInput: 'Elíptica: 30min',
+      } as WorkoutLog['cardio'],
+    };
+    const [log] = normalizeAppData({ ...base, logs: [legacy] }, base).logs;
+    expect(log.cardio?.entries).toEqual(
+      cardioEntriesFromRaw('Elíptica: 30min')
+    );
+    expect(log.cardio?.rawInput).toBeUndefined();
   });
 });
 
@@ -337,8 +365,8 @@ describe('mergeSameDateCardioLogs', () => {
     const merged = mergeSameDateCardioLogs(logs);
 
     expect(merged).toHaveLength(1);
-    expect(merged[0].cardio?.rawInput).toBe(
-      'Andar en cinta: 65min, 3kmh | Correr: 8min'
+    expect(merged[0].cardio?.entries).toEqual(
+      cardioEntriesFromRaw('Andar en cinta: 65min, 3kmh | Correr: 8min')
     );
   });
 
@@ -348,8 +376,8 @@ describe('mergeSameDateCardioLogs', () => {
       cardio('b', '2026-10-02', 'Bici: 10min', 2),
     ];
 
-    expect(mergeSameDateCardioLogs(logs)[0].cardio?.rawInput).toBe(
-      'Bici: 10min | Bici: 10min'
+    expect(mergeSameDateCardioLogs(logs)[0].cardio?.entries).toEqual(
+      cardioEntriesFromRaw('Bici: 10min | Bici: 10min')
     );
   });
 

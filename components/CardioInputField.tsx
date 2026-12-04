@@ -13,14 +13,16 @@ import { theme } from '@lib/theme';
 import { canonicalDecimals, fmtNum, localizeDecimals, t } from '@lib/i18n';
 import {
   ASSUMED_WEIGHT_KG,
+  CARDIO_DISCIPLINES,
   CardioEntry,
   estimateEntryKcal,
   disciplineIconName,
   disciplineIdFromLabel,
-  parseCardioEntry,
   hasIncline,
   formatEntryResults,
+  toCardioEntry,
 } from '@lib/cardio';
+import { CardioEntryData } from '../types';
 import { AppModal } from './AppModal';
 import { Button } from './Button';
 import { FitText } from './FitText';
@@ -31,8 +33,9 @@ import {
 } from './menuTileTokens';
 
 interface CardioInputFieldProps {
-  value: string;
-  onChangeText: (text: string) => void;
+  // Las entradas apuntadas (una por esfuerzo); el campo las edita en sitio.
+  entries: CardioEntryData[];
+  onChangeEntries: (entries: CardioEntryData[]) => void;
   // Color de acento del día (push/pull/pierna). Tiñe el borde izquierdo.
   accent?: string;
   // Última entrada de cada disciplina (`lastCardioEntryByDiscipline`): sus
@@ -126,8 +129,8 @@ const fieldOf = (n: number | null | undefined): string =>
 // Perfil): en "Insertar cardio" elegir disciplina es LA acción, así que la
 // casilla abre directamente el popup de detalles.
 export function CardioInputField({
-  value,
-  onChangeText,
+  entries,
+  onChangeEntries,
   accent = theme.colors.primaryLine,
   lastEntries,
   customDisciplines = [],
@@ -135,21 +138,13 @@ export function CardioInputField({
   onEntryDeleted,
   dateLabel,
 }: CardioInputFieldProps) {
-  const [cardioEntries, setCardioEntries] = useState<string[]>(() => {
-    if (!value) return [];
-    return value.split(' | ').filter((e) => e.trim());
-  });
   // La tarjeta solo existe cuando hay al menos un cardio guardado.
-  const isExpanded = cardioEntries.length > 0;
+  const isExpanded = entries.length > 0;
   // Cada entrada con sus kcal estimadas (mismo cálculo que el popup) y el total
   // del día para la cabecera.
-  const parsedEntries = cardioEntries.map((entry) => {
-    const parsed = parseCardioEntry(entry);
-    const kcal = estimateEntryKcal(
-      { ...parsed, discipline: disciplineIdFromLabel(parsed.type) },
-      weightKg
-    );
-    return { parsed, kcal };
+  const parsedEntries = entries.map((entry) => {
+    const parsed = toCardioEntry(entry);
+    return { parsed, kcal: estimateEntryKcal(parsed, weightKg) };
   });
   const totals = parsedEntries.reduce(
     (acc, { parsed, kcal }) => ({
@@ -166,7 +161,7 @@ export function CardioInputField({
   const [cardioSpeed, setCardioSpeed] = useState('');
   const [cardioPendiente, setCardioPendiente] = useState('');
   const [step, setStep] = useState<'type' | 'details'>('type');
-  // Entrada que se está corrigiendo (índice en `cardioEntries`); null = nueva.
+  // Entrada que se está corrigiendo (índice en `entries`); null = nueva.
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   // Casillas: las cinco fijas, las propias recientes y "Otro" al final.
   const cardioOptions = [
@@ -294,18 +289,17 @@ export function CardioInputField({
   // Tocar una entrada ya apuntada la corrige: el mismo popup con sus datos, y
   // "Guardar" la sustituye en su sitio (la × sigue siendo borrar).
   const handleEditEntry = (index: number) => {
-    const { parsed } = parsedEntries[index];
-    const fixedId = disciplineIdFromLabel(parsed.type);
-    if (fixedId) {
-      setSelectedCardioType(fixedId as CardioType);
+    const entry = entries[index];
+    if (entry.discipline) {
+      setSelectedCardioType(entry.discipline as CardioType);
       setCustomCardioType('');
     } else {
       setSelectedCardioType('other');
-      setCustomCardioType(parsed.type);
+      setCustomCardioType(entry.label);
     }
-    setCardioMinutes(fieldOf(parsed.minutes));
-    setCardioSpeed(fieldOf(parsed.speed));
-    setCardioPendiente(fieldOf(parsed.pendiente));
+    setCardioMinutes(fieldOf(entry.minutes));
+    setCardioSpeed(fieldOf(entry.speed));
+    setCardioPendiente(fieldOf(entry.incline));
     setEditingIndex(index);
     setStep('details');
     setShowCardioModal(true);
@@ -323,22 +317,30 @@ export function CardioInputField({
   };
 
   const handleSaveCardio = () => {
-    if (!selectedCardioType || !effectiveMinutes) return;
+    const minutes = toNumber(effectiveMinutes);
+    if (!selectedCardioType || minutes == null) return;
 
-    let cardioText = `${selectedLabel}: ${effectiveMinutes}min`;
-    if (effectiveSpeed) {
-      cardioText += `, ${effectiveSpeed}kmh`;
-    }
-    if (effectivePendiente) {
-      cardioText += `, ${effectivePendiente}%`;
-    }
+    // Disciplina por su id fijo; una tecleada en "Otro" que coincida con una
+    // fija ("Bici estática") se guarda como la fija.
+    const discipline =
+      selectedCardioType !== 'other'
+        ? selectedCardioType
+        : disciplineIdFromLabel(customCardioType);
+    const entry: CardioEntryData = {
+      discipline,
+      label:
+        CARDIO_DISCIPLINES.find((d) => d.id === discipline)?.label ??
+        customCardioType.trim(),
+      minutes,
+      speed: toNumber(effectiveSpeed),
+      incline: toNumber(effectivePendiente),
+    };
 
-    const newEntries =
-      editingIndex !== null && editingIndex < cardioEntries.length
-        ? cardioEntries.map((e, i) => (i === editingIndex ? cardioText : e))
-        : [...cardioEntries, cardioText];
-    setCardioEntries(newEntries);
-    onChangeText(newEntries.join(' | '));
+    onChangeEntries(
+      editingIndex !== null && editingIndex < entries.length
+        ? entries.map((e, i) => (i === editingIndex ? entry : e))
+        : [...entries, entry]
+    );
 
     setEditingIndex(null);
     setSelectedCardioType(null);
@@ -351,15 +353,10 @@ export function CardioInputField({
   };
 
   const handleDeleteEntry = (index: number) => {
-    const before = cardioEntries;
-    const newEntries = cardioEntries.filter((_, i) => i !== index);
-    setCardioEntries(newEntries);
-    onChangeText(newEntries.join(' | '));
+    const before = entries;
+    onChangeEntries(entries.filter((_, i) => i !== index));
     // Se puede deshacer (el aviso lo pinta quien monta el campo).
-    onEntryDeleted?.(() => {
-      setCardioEntries(before);
-      onChangeText(before.join(' | '));
-    });
+    onEntryDeleted?.(() => onChangeEntries(before));
   };
 
   return (

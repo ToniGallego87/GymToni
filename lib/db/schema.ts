@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 // Convención: FK = nombre de la tabla referenciada + _id (p. ej. workout_days_id).
 // Plan (routines/workout_days/exercises): integridad estricta, CASCADE.
@@ -108,8 +108,8 @@ CREATE TABLE IF NOT EXISTS cardio_logs (
   updated_at      INTEGER NOT NULL DEFAULT 0
 );
 
--- Una fila por entrada de cardio, como log_sets para la fuerza (v9). Convive
--- con cardio_logs.raw_input mientras haya móviles que solo entienden el texto;
+-- Una fila por entrada de cardio, como log_sets para la fuerza (v9). Son la
+-- fuente de verdad: cardio_logs.raw_input es legado (se escribe sacado de ellas);
 -- workout_logs_id va duplicado para que el sync filtre por log sin cruzar.
 CREATE TABLE IF NOT EXISTS cardio_entries (
   id              TEXT PRIMARY KEY,
@@ -122,6 +122,19 @@ CREATE TABLE IF NOT EXISTS cardio_entries (
   speed           REAL,
   incline         REAL,
   updated_at      INTEGER NOT NULL DEFAULT 0
+);
+
+-- Nota de un ejercicio en una rutina (v12): una por rutina y ejercicio, que
+-- sale cada vez que se entrena (ver lib/exerciseNotes.ts). Sin FK a routines:
+-- puede ser de una rutina enlazada de Comunidad, y el sync la trae suelta.
+-- exercise_key = identidad del ejercicio (lib/exerciseIdentity.ts). Vacía =
+-- borrada (manda sobre las notas viejas por entreno de exercise_logs.notes).
+CREATE TABLE IF NOT EXISTS exercise_notes (
+  id           TEXT PRIMARY KEY,
+  routines_id  TEXT NOT NULL,
+  exercise_key TEXT NOT NULL,
+  text         TEXT NOT NULL DEFAULT '',
+  updated_at   INTEGER NOT NULL DEFAULT 0
 );
 
 -- Cola de cambios pendientes de subir a la nube (sync artesanal, Fase 1).
@@ -146,4 +159,5 @@ CREATE INDEX IF NOT EXISTS idx_sets_exlog       ON log_sets(exercise_logs_id);
 CREATE INDEX IF NOT EXISTS idx_outbox_entity    ON sync_outbox(entity, entity_id);
 CREATE INDEX IF NOT EXISTS idx_centries_cardio  ON cardio_entries(cardio_logs_id);
 CREATE INDEX IF NOT EXISTS idx_centries_log     ON cardio_entries(workout_logs_id);
+CREATE INDEX IF NOT EXISTS idx_notes_routine    ON exercise_notes(routines_id);
 `;

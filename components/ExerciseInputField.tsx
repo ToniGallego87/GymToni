@@ -27,6 +27,7 @@ import {
 } from '@lib/parsers';
 import { getImprovementColor } from '@lib/utils';
 import { haptics } from '@lib/haptics';
+import { EXERCISE_NOTE_MAX_LENGTH } from '@lib/exerciseNotes';
 import { GradientFill } from './GradientFill';
 import { TrendDelta } from './TrendDelta';
 import { AnchorMenu, AnchorMenuItem } from './AnchorMenu';
@@ -93,8 +94,9 @@ interface ExerciseInputFieldProps {
   // registro, sin arrastrar las de después.
   onRemoveSet: (index: number) => void;
   onFinishExercise: () => void;
-  // Nota del ejercicio: se escribe en la propia tarjeta y se autoguarda (como la
-  // de la sesión); borrarla es vaciarla.
+  // Nota del ejercicio EN LA RUTINA: la misma cada vez que se entrena (ver
+  // lib/exerciseNotes.ts). Se escribe en la propia tarjeta y se autoguarda;
+  // borrarla es vaciarla.
   onNotesChange: (text: string) => void;
   notes?: string;
   // La última vez que se hizo este ejercicio (de este día o, si aquí no hay,
@@ -738,9 +740,6 @@ export function ExerciseInputField({
           </Text>
         </View>
       ) : null}
-      {!deload && previousLog?.notes ? (
-        <Text style={styles.previousNoteText}>"{previousLog.notes}"</Text>
-      ) : null}
     </Animated.View>
   );
 
@@ -829,7 +828,7 @@ export function ExerciseInputField({
                 accessibilityLabel={t('Nota del ejercicio')}
                 multiline
                 textAlignVertical="top"
-                maxLength={280}
+                maxLength={EXERCISE_NOTE_MAX_LENGTH}
               />
               {/* Borrar (con texto) y terminar (escribiendo), a la derecha. */}
               {hasNote && (
@@ -1359,13 +1358,6 @@ const makeStyles = () =>
       fontWeight: '600',
       color: theme.colors.textMuted,
     },
-    previousNoteText: {
-      fontSize: 12,
-      color: theme.colors.textSecondary,
-      fontStyle: 'italic',
-      paddingLeft: 21,
-    },
-
     // Nota propia
     noteOwnBlock: {
       flexDirection: 'row',

@@ -47,6 +47,7 @@ import { WorkoutRoutine } from '../../types';
 import { getDisplayDayName, getTrainingAccent, theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { formatAgo, t } from '@lib/i18n';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import {
   countRoutineSets,
   duplicateRoutine,
@@ -237,7 +238,7 @@ export function PublicRoutineScreen({
       // marcada con la cuenta, como todas (lib/socialCache.ts).
       writeSocialCache(`routine_${routineId}`, fetched, viewerId);
     } catch (e) {
-      setError((e as Error).message);
+      setError(cloudErrorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -286,7 +287,7 @@ export function PublicRoutineScreen({
   const handleToggleLike = async () => {
     if (!user) {
       setToast({
-        message: t('Crea una cuenta para dar like'),
+        message: t('Inicia sesión para dar like'),
         type: 'error',
         action: 'sign-in',
       });
@@ -302,7 +303,7 @@ export function PublicRoutineScreen({
       else await likeRoutine(routineId, user.id);
     } catch (e) {
       setLikeInfo(previous);
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     }
   };
 
@@ -356,7 +357,7 @@ export function PublicRoutineScreen({
     // Sin cuenta no hay sync, y la rutina enlazada vive del sync.
     if (!user) {
       setToast({
-        message: t('Crea una cuenta para añadir rutinas'),
+        message: t('Inicia sesión para añadir rutinas'),
         type: 'error',
         action: 'sign-in',
       });
@@ -369,7 +370,7 @@ export function PublicRoutineScreen({
       noteSaved();
       setToast({ message: t('Añadida a tus rutinas'), type: 'success' });
     } catch (e) {
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     } finally {
       setSaving(false);
     }
@@ -460,7 +461,7 @@ export function PublicRoutineScreen({
     if (!user) {
       setReportTarget(null);
       setToast({
-        message: t('Crea una cuenta para reportar'),
+        message: t('Inicia sesión para reportar'),
         type: 'error',
         action: 'sign-in',
       });
@@ -475,7 +476,7 @@ export function PublicRoutineScreen({
         type: 'success',
       });
     } catch (e) {
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     } finally {
       setReporting(false);
       setReportTarget(null);
@@ -495,7 +496,7 @@ export function PublicRoutineScreen({
     if (!text) return;
     if (!user) {
       setToast({
-        message: t('Crea una cuenta para comentar'),
+        message: t('Inicia sesión para comentar'),
         type: 'error',
         action: 'sign-in',
       });
@@ -519,7 +520,7 @@ export function PublicRoutineScreen({
         return next;
       });
     } catch (e) {
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     } finally {
       setSendingComment(false);
     }
@@ -535,7 +536,7 @@ export function PublicRoutineScreen({
       await deleteRoutineComment(id);
     } catch (e) {
       setComments(previous);
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     }
   };
 
@@ -927,7 +928,7 @@ export function PublicRoutineScreen({
               </View>
             ) : (
               <Button
-                title={t('Crea una cuenta para comentar')}
+                title={t('Inicia sesión para comentar')}
                 variant="secondary"
                 size="medium"
                 onPress={() => onOpenAccount?.()}
@@ -1106,7 +1107,7 @@ export function PublicRoutineScreen({
           type={toast.type}
           actionLabel={
             toast.action === 'sign-in' && onOpenAccount
-              ? t('Crear cuenta')
+              ? t('Iniciar sesión')
               : undefined
           }
           onAction={

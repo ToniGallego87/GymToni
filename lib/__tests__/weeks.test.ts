@@ -4,6 +4,7 @@ import {
   computeStreak,
   getWeekImprovement,
   groupLogsIntoWeekBlocks,
+  hasEnoughDaysForAchievements,
   isWeekCompleted,
   logsBeforeBlock,
   planWeekMove,
@@ -127,6 +128,47 @@ describe('isWeekCompleted', () => {
   it('sin días o sin logs no está completa', () => {
     expect(isWeekCompleted([], days)).toBe(false);
     expect(isWeekCompleted([makeLog('a', 1, 0)], [])).toBe(false);
+  });
+});
+
+describe('hasEnoughDaysForAchievements', () => {
+  it('pide al menos la mitad de los días de la rutina', () => {
+    const four = makeDays(4);
+    expect(hasEnoughDaysForAchievements([makeLog('a', 1, 0)], four)).toBe(
+      false
+    );
+    expect(
+      hasEnoughDaysForAchievements(
+        [makeLog('a', 1, 0), makeLog('b', 2, 1)],
+        four
+      )
+    ).toBe(true);
+  });
+
+  it('con días impares redondea hacia arriba (3 de 5)', () => {
+    const five = makeDays(5);
+    expect(
+      hasEnoughDaysForAchievements(
+        [makeLog('a', 1, 0), makeLog('b', 2, 1)],
+        five
+      )
+    ).toBe(false);
+    expect(
+      hasEnoughDaysForAchievements(
+        [makeLog('a', 1, 0), makeLog('b', 2, 1), makeLog('c', 3, 2)],
+        five
+      )
+    ).toBe(true);
+  });
+
+  it('un día repetido cuenta una vez y sin rutina no hay hitos', () => {
+    expect(
+      hasEnoughDaysForAchievements(
+        [makeLog('a', 1, 0), makeLog('b', 1, 1)],
+        makeDays(4)
+      )
+    ).toBe(false);
+    expect(hasEnoughDaysForAchievements([makeLog('a', 1, 0)], [])).toBe(false);
   });
 });
 
@@ -608,19 +650,21 @@ describe('currentWeekDayState', () => {
   });
 
   it('sugiere el primer día que falta en la semana en curso', () => {
-    const state = currentWeekDayState(routine(4), [
-      makeLog('a', 1, 0),
-      makeLog('b', 2, 1),
-    ], BASE_DAY);
+    const state = currentWeekDayState(
+      routine(4),
+      [makeLog('a', 1, 0), makeLog('b', 2, 1)],
+      BASE_DAY
+    );
     expect([...state.trained].sort()).toEqual(['d1', 'd2']);
     expect(state.nextDay?.id).toBe('d3');
   });
 
   it('salta el hueco: si se entrenó el 3 sin el 2, el que falta sigue siendo el 2', () => {
-    const state = currentWeekDayState(routine(4), [
-      makeLog('a', 1, 0),
-      makeLog('c', 3, 1),
-    ], BASE_DAY);
+    const state = currentWeekDayState(
+      routine(4),
+      [makeLog('a', 1, 0), makeLog('c', 3, 1)],
+      BASE_DAY
+    );
     expect(state.nextDay?.id).toBe('d2');
   });
 
@@ -640,7 +684,11 @@ describe('currentWeekDayState', () => {
     expect(state.weekNumber).toBe(2);
     expect(state.logByDayId.d1?.id).toBe('c');
     // Semana completa: la que toca es la siguiente.
-    const done = currentWeekDayState(routine(2), [makeLog('a', 1, 0), makeLog('b', 2, 1)], BASE_DAY);
+    const done = currentWeekDayState(
+      routine(2),
+      [makeLog('a', 1, 0), makeLog('b', 2, 1)],
+      BASE_DAY
+    );
     expect(done.weekNumber).toBe(2);
     expect(currentWeekDayState(routine(3), []).weekNumber).toBe(1);
   });
@@ -665,7 +713,10 @@ describe('currentWeekDayState', () => {
   });
 
   it('a los 7 días del primer entreno la semana caduca y toca el día 1', () => {
-    const logs = [makeLogOn('a', 1, '2026-10-06'), makeLogOn('b', 2, '2026-10-07')];
+    const logs = [
+      makeLogOn('a', 1, '2026-10-06'),
+      makeLogOn('b', 2, '2026-10-07'),
+    ];
     const before = currentWeekDayState(routine(4), logs, '2026-10-12');
     expect(before.nextDay?.id).toBe('d3');
     const after = currentWeekDayState(routine(4), logs, '2026-10-13');
@@ -683,7 +734,12 @@ describe('currentWeekDayState', () => {
 /** Log con fecha concreta (para la caducidad de semanas, que va por calendario). */
 function makeLogOn(id: string, dayNumber: number, date: string): WorkoutLog {
   const createdAt = new Date(`${date}T10:00:00`).getTime();
-  return { ...makeLog(id, dayNumber, 0), date, createdAt, updatedAt: createdAt };
+  return {
+    ...makeLog(id, dayNumber, 0),
+    date,
+    createdAt,
+    updatedAt: createdAt,
+  };
 }
 
 describe('caducidad de la semana a los 7 días', () => {
@@ -699,13 +755,19 @@ describe('caducidad de la semana a los 7 días', () => {
   });
 
   it('a 6 días sigue en la misma semana', () => {
-    const logs = [makeLogOn('a', 1, '2026-10-06'), makeLogOn('b', 2, '2026-10-12')];
+    const logs = [
+      makeLogOn('a', 1, '2026-10-06'),
+      makeLogOn('b', 2, '2026-10-12'),
+    ];
     const blocks = groupLogsIntoWeekBlocks(logs, dayNumberOf);
     expect(Object.keys(blocks)).toEqual(['1']);
   });
 
   it('no toca el histórico anterior a la fecha de corte', () => {
-    const logs = [makeLogOn('a', 1, '2026-09-01'), makeLogOn('b', 2, '2026-09-20')];
+    const logs = [
+      makeLogOn('a', 1, '2026-09-01'),
+      makeLogOn('b', 2, '2026-09-20'),
+    ];
     const blocks = groupLogsIntoWeekBlocks(logs, dayNumberOf);
     expect(Object.keys(blocks)).toEqual(['1']);
   });

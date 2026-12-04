@@ -29,6 +29,7 @@ import { setUserBlocked, useBlockedUsers } from '@hooks/useBlockedUsers';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { t } from '@lib/i18n';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import { findSavedRoutine } from '@lib/routines';
 import { animateLayout } from '@lib/layoutAnimation';
 import { hideId } from '@lib/moderation';
@@ -330,7 +331,7 @@ export function UserProfileScreen({
         setLoadingMeta(false);
       }
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setLoading(false);
       setLoadingMeta(false);
@@ -388,7 +389,7 @@ export function UserProfileScreen({
       });
       setActivityMore(hasMore);
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     }
   };
 
@@ -402,7 +403,7 @@ export function UserProfileScreen({
 
   const handleToggleFollow = async () => {
     if (!user) {
-      notifySignIn(t('Crea una cuenta para seguir'));
+      notifySignIn(t('Inicia sesión para seguir'));
       return;
     }
     const next = !following;
@@ -415,7 +416,7 @@ export function UserProfileScreen({
     } catch (e) {
       setFollowing(!next);
       setFollowers((n) => (n == null ? n : n + (next ? -1 : 1)));
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setBusyFollow(false);
     }
@@ -429,7 +430,7 @@ export function UserProfileScreen({
   const handleBlock = async () => {
     if (!user) {
       setBlocking(null);
-      notifySignIn(t('Crea una cuenta para bloquear'));
+      notifySignIn(t('Inicia sesión para bloquear'));
       return;
     }
     setBlocking('blocking');
@@ -440,7 +441,7 @@ export function UserProfileScreen({
       setFollowing(false);
       notify(t('Has bloqueado a {name}', { name: displayName }), 'success');
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setBlocking(null);
     }
@@ -456,7 +457,7 @@ export function UserProfileScreen({
       void load();
       void loadActivity();
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setBlocking(null);
     }
@@ -465,7 +466,7 @@ export function UserProfileScreen({
   const handleReport = async (reason: string) => {
     if (!user) {
       setReporting(null);
-      notifySignIn(t('Crea una cuenta para reportar'));
+      notifySignIn(t('Inicia sesión para reportar'));
       return;
     }
     setReporting('busy');
@@ -474,7 +475,7 @@ export function UserProfileScreen({
       await hideId(userId);
       notify(t('Gracias, lo revisaremos'), 'success');
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setReporting(null);
     }
@@ -507,7 +508,7 @@ export function UserProfileScreen({
   // tablón. Optimista, con vuelta atrás si falla (igual que en Comunidad).
   const handleToggleLike = async (routine: PublicRoutineSummary) => {
     if (!user) {
-      notifySignIn(t('Crea una cuenta para dar like'));
+      notifySignIn(t('Inicia sesión para dar like'));
       return;
     }
     const liked = !!routine.liked_by_me;
@@ -529,7 +530,7 @@ export function UserProfileScreen({
       else await likeRoutine(routine.id, user.id);
     } catch (e) {
       apply(liked);
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     }
   };
 
@@ -538,7 +539,7 @@ export function UserProfileScreen({
   const handleSave = async (routineId: string) => {
     // Sin cuenta no hay sync, y la rutina enlazada vive del sync.
     if (!user) {
-      notifySignIn(t('Crea una cuenta para añadir rutinas'));
+      notifySignIn(t('Inicia sesión para añadir rutinas'));
       return;
     }
     setSavingId(routineId);
@@ -564,7 +565,7 @@ export function UserProfileScreen({
       );
       recordRoutineSave(routineId, user.id).catch(() => {});
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setSavingId(null);
     }
@@ -865,7 +866,7 @@ export function UserProfileScreen({
           type={toast.type}
           actionLabel={
             toast.action === 'sign-in' && onOpenAccount
-              ? t('Crear cuenta')
+              ? t('Iniciar sesión')
               : undefined
           }
           onAction={

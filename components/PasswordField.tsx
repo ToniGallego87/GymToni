@@ -60,9 +60,39 @@ export function PasswordField({
   );
 }
 
+/**
+ * Usuario para el gestor de contraseñas donde no se escribe el email (cambiar
+ * la contraseña, o fijarla tras el código de recuperación). Sin él, al guardar
+ * la contraseña nueva el gestor cogía como usuario otro campo, como el código
+ * de un solo uso. Invisible y fuera del foco y de la accesibilidad: solo lo lee
+ * el autorrelleno.
+ */
+export function AutofillUsername({ email }: { email: string }) {
+  return (
+    <TextInput
+      style={styles.hiddenUsername}
+      value={email}
+      textContentType="username"
+      autoComplete="email"
+      focusable={false}
+      showSoftInputOnFocus={false}
+      caretHidden
+      pointerEvents="none"
+      importantForAccessibility="no"
+      accessibilityElementsHidden
+    />
+  );
+}
+
 const makeStyles = () =>
   StyleSheet.create({
     row: { justifyContent: 'center' },
+    hiddenUsername: {
+      position: 'absolute',
+      width: 1,
+      height: 1,
+      opacity: 0,
+    },
     input: {
       backgroundColor: theme.colors.backgroundElevated,
       borderRadius: theme.borderRadius.md,

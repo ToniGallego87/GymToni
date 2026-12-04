@@ -54,6 +54,7 @@ import {
 import { WorkoutLog, WorkoutDay, ExerciseLog } from '../../types';
 import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
+import { useExerciseNoteOf } from '@hooks/useExerciseNotes';
 import { useAfterFirstPaint } from '@hooks/useDeferredReady';
 import { theme, getTrainingAccent, getDisplayDayName } from '@lib/theme';
 import { t, fmtNum } from '@lib/i18n';
@@ -92,6 +93,9 @@ export function DetailScreen({
   const insets = useSafeAreaInsets();
   const { state, dispatch } = useWorkout();
   const resolveExerciseKey = useExerciseKeyResolver();
+  // La nota de cada ejercicio es de la rutina (la misma cada semana), no de
+  // este entreno: ver lib/exerciseNotes.ts.
+  const exerciseNoteOf = useExerciseNoteOf();
   // Las tarjetas entran un frame después de la vista: abrir un día pasado
   // responde al instante en vez de esperar a pintarlas todas.
   const contentReady = useAfterFirstPaint();
@@ -581,7 +585,10 @@ export function DetailScreen({
                   }
                   rawInput={selectedExercise?.rawInput || '-'}
                   parsedSets={selectedExercise?.parsedSets || []}
-                  notes={selectedExercise?.notes}
+                  notes={exerciseNoteOf(log.routineId, {
+                    name: exercise.name,
+                    catalogId: liveCatalogId(exercise.id) ?? exercise.catalogId,
+                  })}
                   previousSets={prevExercise?.parsedSets}
                   improvement={exerciseImprovement}
                   isDetail={true}
@@ -601,7 +608,10 @@ export function DetailScreen({
                   targetReps={target?.targetReps || undefined}
                   rawInput={exerciseLog.rawInput || '-'}
                   parsedSets={exerciseLog.parsedSets || []}
-                  notes={exerciseLog.notes}
+                  notes={exerciseNoteOf(log.routineId, {
+                    name: exerciseLog.exerciseName,
+                    catalogId: exerciseLog.catalogId,
+                  })}
                   isDetail={true}
                   accent={theme.colors.emoji_blue}
                   extra

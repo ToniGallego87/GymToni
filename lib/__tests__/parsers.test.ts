@@ -1,6 +1,5 @@
 import {
   parseSeriesString,
-  parseCardioString,
   formatParsedSet,
   formatSeriesString,
 } from '../parsers';
@@ -63,19 +62,6 @@ describe('parseSeriesString', () => {
       { weight: 60, reps: 8 },
       { weight: 65, reps: 6 },
     ]);
-  });
-});
-
-describe('parseCardioString', () => {
-  it('extrae tipo, duración y ritmo', () => {
-    const parsed = parseCardioString('Cinta: 22.5mins, 11.5kmh');
-    expect(parsed.type).toBe('Cinta');
-    expect(parsed.duration).toBe(22.5);
-    expect(parsed.pace).toContain('11.5');
-  });
-
-  it('usa tipo por defecto cuando no hay etiqueta', () => {
-    expect(parseCardioString('20 mins').type).toBe('Cardio');
   });
 });
 

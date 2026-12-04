@@ -1,6 +1,7 @@
 import {
   CardioLog,
   ExerciseLog,
+  ExerciseNote,
   WorkoutAppData,
   WorkoutDay,
   WorkoutExercise,
@@ -9,7 +10,11 @@ import {
 } from '../../types';
 import { generateId } from '../utils';
 import { isExtraExerciseId } from '../extraExercises';
-import { cardioEntriesFromRaw, entriesMatchRaw } from '../cardio';
+import {
+  cardioEntryDataOf,
+  formatCardioRaw,
+  reconcileCardioEntries,
+} from '../cardio';
 
 // Marca que distingue "datos guardados (aunque vacíos)" de "BD virgen".
 // Sin ella, borrar todas las rutinas resucitaría las de fábrica al reiniciar.
@@ -122,6 +127,25 @@ export interface CardioEntryRow {
   incline: number | null;
 }
 
+// Nota de un ejercicio en una rutina (v12, ver lib/exerciseNotes.ts).
+export interface ExerciseNoteRow {
+  id: string;
+  routines_id: string;
+  exercise_key: string;
+  text: string;
+  updated_at: number;
+}
+
+export function exerciseNoteToRow(note: ExerciseNote): ExerciseNoteRow {
+  return {
+    id: note.id,
+    routines_id: note.routineId,
+    exercise_key: note.exerciseKey,
+    text: note.text,
+    updated_at: note.updatedAt,
+  };
+}
+
 export interface DbRows {
   settings: SettingRow[];
   routines: RoutineRow[];
@@ -134,6 +158,8 @@ export interface DbRows {
   // Opcional: copias y filas de antes de las entradas estructuradas no lo
   // traen (el cardio se lee entonces de su texto).
   cardioEntries?: CardioEntryRow[];
+  // Opcional: copias de antes de las notas por rutina y ejercicio.
+  exerciseNotes?: ExerciseNoteRow[];
 }
 
 export interface RoutineRows {
@@ -254,7 +280,9 @@ export function logToRows(
         id: cardioId,
         workout_logs_id: log.id,
         type: log.cardio.type,
-        raw_input: log.cardio.rawInput ?? '',
+        // Mandan las entradas, pero el texto se sigue escribiendo (sacado de
+        // ellas) para los móviles sin actualizar, que solo leen el texto.
+        raw_input: formatCardioRaw(cardioEntryDataOf(log.cardio)),
         duration: log.cardio.duration ?? null,
         distance: log.cardio.distance ?? null,
         pace: log.cardio.pace ?? null,
@@ -278,10 +306,9 @@ export function logToRows(
     exerciseLogs,
     logSets,
     cardio,
-    // Siempre derivadas del texto mientras convivan (el texto manda: ver
-    // CardioLog.rawInput). Id determinista, como las series: `cardioId:orden`.
+    // Una fila por entrada. Id determinista, como las series: `cardioId:orden`.
     cardioEntries: log.cardio
-      ? cardioEntriesFromRaw(log.cardio.rawInput ?? '').map((entry, index) => ({
+      ? cardioEntryDataOf(log.cardio).map((entry, index) => ({
           id: `${cardioId}:${index + 1}`,
           cardio_logs_id: cardioId,
           workout_logs_id: log.id,
@@ -310,6 +337,9 @@ export function appDataToRows(
     logSets: [],
     cardioLogs: [],
     cardioEntries: [],
+    // Todas, también las de rutinas que no van en estas filas (la copia en la
+    // nube no sube las enlazadas, pero las notas de sus ejercicios son tuyas).
+    exerciseNotes: (data.exerciseNotes ?? []).map(exerciseNoteToRow),
   };
 
   if (data.activeRoutineId) {
@@ -501,14 +531,10 @@ export function rowsToAppData(rows: DbRows): WorkoutAppData {
     cardioByLog.set(row.workout_logs_id, {
       id: row.id,
       type: row.type,
-      rawInput: row.raw_input,
-      // Las filas solo valen si cuadran con el texto: un móvil sin actualizar
-      // edita solo el texto y deja las entradas viejas. Entonces manda el
-      // texto y las entradas se vuelven a derivar de él.
-      entries:
-        entries.length && entriesMatchRaw(entries, row.raw_input)
-          ? entries
-          : cardioEntriesFromRaw(row.raw_input),
+      // Mandan las filas si cuadran con el texto. Si no, el texto lo editó un
+      // móvil sin actualizar (deja las filas viejas) y manda él; sin filas (un
+      // cardio de antes), también.
+      entries: reconcileCardioEntries(entries, row.raw_input),
       duration: row.duration ?? undefined,
       distance: row.distance ?? undefined,
       pace: row.pace ?? undefined,
@@ -533,5 +559,15 @@ export function rowsToAppData(rows: DbRows): WorkoutAppData {
       notes: row.notes ?? undefined,
     }));
 
-  return { routines, activeRoutineId, selectedRoutineId, logs };
+  const exerciseNotes: ExerciseNote[] = (rows.exerciseNotes ?? []).map(
+    (row) => ({
+      id: row.id,
+      routineId: row.routines_id,
+      exerciseKey: row.exercise_key,
+      text: row.text ?? '',
+      updatedAt: Number(row.updated_at) || 0,
+    })
+  );
+
+  return { routines, activeRoutineId, selectedRoutineId, logs, exerciseNotes };
 }

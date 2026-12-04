@@ -4,6 +4,7 @@ import { AppModal, Button, OptionToggle } from '@components';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { t } from '@lib/i18n';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import { useSession } from '@lib/cloud/auth';
 import { loadMyProfile } from '@hooks/useMyProfile';
 import { getProfile, updateProfile } from '@lib/cloud/social';
@@ -82,7 +83,7 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
       await persistProfile();
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(cloudErrorMessage(e));
     } finally {
       setSavingProfile(false);
     }
@@ -172,7 +173,7 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
         {!user && (
           <Text style={styles.hint}>
             {t(
-              'El perfil público vive en tu cuenta: créala en Datos y nube para poder guardarlo.'
+              'El perfil público vive en tu cuenta: inicia sesión en Datos y nube para poder guardarlo.'
             )}
           </Text>
         )}

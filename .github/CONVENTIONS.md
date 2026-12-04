@@ -96,10 +96,14 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
 
 - Series: `{peso}x{reps}` — ej: `60x8`; la serie extra lleva `*` al final
   (`55x10*`) y `+` suma cargas combinadas. Inverso: `formatSeriesString`
-- Cardio: una entrada por disciplina, `{tipo}: {duración}mins, {pace}` — ej:
-  `Cinta: 22.5mins, 11.5kmh`; varias entradas se unen con `' | '` en
-  `cardio_logs.raw_input`, que convive con `cardio_entries` (una fila por entrada)
-  hasta retirarlo (ver ROADMAP)
+- Cardio: sin texto. Se guarda como entradas (`CardioLog.entries`, tabla
+  `cardio_entries`: disciplina con id fijo, minutos, velocidad, pendiente). El
+  texto de antes (`Cinta: 22.5mins, 11.5kmh | …` en `cardio_logs.raw_input`) es
+  legado: se sigue escribiendo, sacado de las entradas (`formatCardioRaw`, el
+  rótulo sin `:` ni `|`), para los móviles sin actualizar, que solo leen el
+  texto; al leer, si no es el que sale de las entradas y no cuadra con ellas,
+  manda él (`reconcileCardioEntries`: un móvil viejo edita solo el texto). No
+  quitarlo mientras queden móviles en 0.9.0 o anteriores
 - Soporta decimales en peso y duración
 
 ## Fechas, números y textos

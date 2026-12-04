@@ -1,5 +1,85 @@
 # UPDATES
 
+## Sin publicar
+
+### Arquitectura
+
+- **El cardio se guarda solo como entradas.** `CardioLog.entries` (filas de
+  `cardio_entries`) es la fuente de verdad: `CardioInputField` edita entradas en
+  vez de texto y `normalizeAppData` convierte el de las copias JSON antiguas
+  (`ensureCardioEntries`). Fuera `parseCardioString` y `withCardioEntries`.
+  Mientras queden móviles sin actualizar (0.9.0 y anteriores solo leen el
+  texto), `cardio_logs.raw_input` se sigue escribiendo, sacado de las entradas
+  (`formatCardioRaw`), y al leer (SQLite, nube, copia JSON) manda el texto si
+  no cuadra con las filas (`reconcileCardioEntries`): un móvil viejo que edita
+  solo el texto deja las filas atrasadas. Sin esto el cardio nuevo se veía
+  vacío en esos móviles y, al editarlo allí, se borraba de la nube.
+- **Restaurar o subir la copia sin red falla entera** en vez de saltarse las
+  entradas de cardio en silencio (`lib/cloud/backup.ts`).
+- **Notas por rutina y ejercicio** (`ExerciseNote`, tabla `exercise_notes`,
+  SQLite v12 y nube). Entidad propia con su entrada en el outbox
+  (`exercise_note`), pull tolerante si la tabla aún no existe, copia completa y
+  JSON; va aparte de `exercises` porque la nota es tuya aunque la rutina sea
+  enlazada. Clave = rutina + identidad del ejercicio (`resolveStoredKey` para
+  las guardadas por nombre que luego se vinculan al catálogo); vacía = borrada.
+  Las viejas (`exercise_logs.notes`) no se migran: se calculan juntas al leer
+  (`buildExerciseNoteIndex`), porque una conversión subida desde un móvil
+  pisaría la nota ya editada en otro. Sin la tabla en la nube la subida se
+  queda pendiente sin gastar intentos (`PushDeferred`), y el outbox guarda solo
+  el último cambio de cada nota. **Requiere el SQL nuevo** de
+  `supabase/schema.sql` (tabla, RLS y `sync_max_updated`).
+
+### Cambios
+
+- **La nota de un ejercicio es de la rutina, no de cada semana.** Sale cada vez
+  que se entrena ese ejercicio en esa rutina (en cualquier día que lo tenga) y
+  en el Detalle de los entrenos. Las notas de antes, una por semana, se ven
+  juntas con su fecha ("01/02 En polea, 07/02 Agarre cerrado", sin repetir la
+  misma; si solo hay una, sin fecha) hasta que se edita o se borra la nota. Fuera la cita de la nota de la
+  vez anterior en la tarjeta. Tope de 2.000 caracteres (antes 280). Se guarda
+  tras una pausa al escribir, al salir y al pasar la app a segundo plano.
+- **Iniciar sesión y crear cuenta, separados.** En Datos y nube, sin sesión,
+  se ve solo el login (email, contraseña con ojo, "¿Has olvidado la
+  contraseña?" y "¿No tienes cuenta? Crear cuenta"); las casillas legales y el
+  botón de alta van en el paso de crear cuenta (`authMode` en `DataScreen`).
+  Los avisos y botones para quien no tiene sesión (Perfil, Comunidad, rutina
+  pública, perfil ajeno) dicen "Iniciar sesión" en vez de "Crear cuenta", y el
+  texto del perfil sin cuenta se acorta para que quepa.
+- **El gestor de contraseñas guarda el email como usuario.** Al fijar la
+  contraseña tras el código de recuperación guardaba el código como usuario:
+  el campo del código queda fuera del autorrelleno (`importantForAutofill="no"`)
+  y `AutofillUsername` (en `components/PasswordField.tsx`) le da el email, ahí
+  y en el popup de cambiar la contraseña.
+- **"Ver hitos" solo en semanas con al menos la mitad de días.** Además de
+  estar cerrada (pasada, o la actual completa), la semana tiene que llevar
+  entrenados la mitad de los días de la rutina o más (3 de 5, 2 de 4):
+  `hasEnoughDaysForAchievements` en `lib/weeks.ts`.
+
+### Correcciones
+
+- **Título de las gráficas cortado ("Progreso /" y un hueco).** En Android,
+  `adjustsFontSizeToFit` con Anton a veces partía la última palabra a una
+  línea oculta. El título de `ChartCard` (Inicio y Cardio) pasa a `FitText`,
+  que cuenta las líneas reales y baja la letra hasta que cabe en una.
+- **Sin internet, "Sin conexión" en vez de errores crudos.** `lib/cloud/errors.ts`
+  (`isNetworkError`, que sale de `sync.ts`, y `cloudErrorMessage`) traduce los
+  fallos de red en todos los avisos de la nube (Comunidad, perfiles, rutinas
+  públicas, comentarios, likes, seguir, bloquear, foto, Datos y nube);
+  `authErrorMessage` los reconoce también. Antes salía, p. ej.,
+  "popular_routines: TypeError: Network request failed".
+- **Comunidad sin red enseña lo último visto.** Si falla la carga por red y no
+  hay copia reciente, el tablón y los contadores tiran de la copia de disco
+  aunque tenga más de 7 días (`readSocialCache(key, { anyAge: true })`); sin
+  ninguna copia, tarjeta "Sin conexión" con Reintentar. La copia vieja avisa
+  ("Sin conexión: es lo último que viste", con Reintentar) y no se queda en
+  memoria como si fuera reciente.
+- **Cardio: notas, kcal y nombres propios.** Editar una sesión ya no borra sus
+  notas ni la distancia. Las entradas de antes del 5 de julio con pendiente
+  que pasan a "Andar en cinta" cambian también de disciplina (sus kcal se
+  calculaban como correr). Un nombre propio con `:`, `|` o "10%" ya no cambia
+  al recargar: el texto de legado va sin esos separadores y, si es el que salió
+  de las entradas, mandan ellas. Importar un JSON pasa por `normalizeAppData`.
+
 ## Version 0.9.0 - 2026-11-22
 
 ### Arquitectura

@@ -211,11 +211,18 @@ GymToni/
   (`ParsedSet.extra`, `log_sets.is_extra`, "55x10\*" en el texto) y no puntúa
   en la mejora.
 - **Cardio**: por disciplina en `CardioInputField` (cinta andar/correr, bici,
-  elíptica…), con duración, velocidad/pendiente. Se guarda como `rawInput` y
-  también como filas de `cardio_entries` (una por entrada); mientras queden
-  móviles sin actualizar, si no cuadran manda el texto.
+  elíptica…), con duración, velocidad/pendiente. Se guarda como entradas
+  (`CardioLog.entries`, filas de `cardio_entries`, una por esfuerzo); el texto
+  `raw_input` de antes es legado: se sigue escribiendo, sacado de las entradas,
+  para los móviles sin actualizar, y al leer manda si un móvil viejo lo editó
+  (`reconcileCardioEntries`).
 - **Notas del ejercicio**: desde el ⋯ del panel del ejercicio, escritas en el
-  propio panel; en la ruleta, la casilla con nota lleva su icono.
+  propio panel; en la ruleta, la casilla con nota lleva su icono. Son de la
+  RUTINA y el ejercicio (`ExerciseNote`, tabla `exercise_notes`, local y en la
+  nube): la misma nota sale cada semana y en cualquier día de la rutina con ese
+  ejercicio, y también en el Detalle. Las de antes (una por entreno,
+  `ExerciseLog.notes`) no se tocan: sin nota propia se enseñan juntas con su
+  fecha (`lib/exerciseNotes.ts`).
 - **Nota de la sesión**: el contexto del día ("gym lleno, cambié banca por
   mancuernas"), al pie del registro. Mientras no haya nada escrito se pide
   desde el ⋯ de la barra en fuerza y con un botón al pie en cardio (cuya barra

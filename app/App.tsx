@@ -104,6 +104,7 @@ import { shiftAward, useAwards } from '@lib/awards';
 import { requestLevelPulse } from '@lib/levelPulse';
 import { setAchievementsOpener } from '@lib/achievementsLink';
 import { readJsonFromFile, downloadJsonFile } from '@lib/fileIO';
+import { normalizeAppData } from '@lib/normalize';
 import { isAutoBackupDue, readAutoBackup, runAutoBackup } from '@lib/backup';
 import {
   loadBodyWeight,
@@ -1245,6 +1246,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
       routines: state.routines,
       activeRoutineId: state.activeRoutineId,
       logs: state.logs,
+      exerciseNotes: state.exerciseNotes,
       cardioWeightHistory,
     };
     return JSON.stringify(payload, null, 2);
@@ -1292,11 +1294,20 @@ function AppContent({ onReady }: { onReady: () => void }) {
       payload.routines.find((routine) => routine.isActive)?.id ||
       payload.routines[0]?.id;
 
-    const importedData: WorkoutAppData = {
-      routines: payload.routines,
-      activeRoutineId,
-      logs: payload.logs,
-    };
+    // Por la normalización de siempre (lib/normalize.ts), como lo que se carga
+    // de la BD: sin ella, hasta reiniciar, la memoria tenía el fichero en bruto
+    // (cardio viejo sin entradas, cardios del mismo día sin juntar) y la BD lo
+    // normalizado. Las notas de ejercicio que no traiga (copias de antes) se
+    // quedan en vacío: valen las de cada semana (ver lib/exerciseNotes.ts).
+    const importedData: WorkoutAppData = normalizeAppData(
+      {
+        routines: payload.routines,
+        activeRoutineId,
+        logs: payload.logs,
+        exerciseNotes: payload.exerciseNotes,
+      },
+      { routines: [], logs: [] }
+    );
 
     dispatch({ type: 'SET_APP_DATA', payload: importedData });
     // SET_APP_DATA no se persiste en el wrapper (es también la acción de

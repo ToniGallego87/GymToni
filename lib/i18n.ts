@@ -184,10 +184,10 @@ register({
   'Tu foto y tu nombre son lo que ve la gente en Comunidad.':
     'Your photo and name are what people see in Community.',
   'Sin cuenta': 'No account',
-  'El perfil público vive en tu cuenta: sin ella no se puede completar. Créala en Datos y nube.':
-    'Your public profile lives in your account: without one it cannot be completed. Create it in Data & cloud.',
-  'El perfil público vive en tu cuenta: créala en Datos y nube para poder guardarlo.':
-    'Your public profile lives in your account: create one in Data & cloud to save it.',
+  'Inicia sesión para tener perfil público.':
+    'Sign in to have a public profile.',
+  'El perfil público vive en tu cuenta: inicia sesión en Datos y nube para poder guardarlo.':
+    'Your public profile lives in your account: sign in in Data & cloud to save it.',
   'Copias, exportar/importar y cuenta en la nube':
     'Backups, export/import and cloud account',
   Sincronizado: 'Synced',
@@ -562,8 +562,12 @@ register({
   'Email o contraseña incorrectos.': 'Wrong email or password.',
   'Confirma la cuenta con el código que te enviamos.':
     'Confirm your account with the code we sent you.',
-  'Crea una cuenta para guardar tus datos en la nube y usarlos en varios dispositivos. La app funciona igual sin cuenta.':
-    'Create an account to store your data in the cloud and use it on several devices. The app works the same without one.',
+  'Inicia sesión para guardar tus datos en la nube y usarlos en varios dispositivos. La app funciona igual sin cuenta.':
+    'Sign in to store your data in the cloud and use it on several devices. The app works the same without an account.',
+  'Crea la cuenta con tu email y una contraseña.':
+    'Create your account with your email and a password.',
+  '¿No tienes cuenta? Crear cuenta': 'No account? Create one',
+  '¿Ya tienes cuenta? Iniciar sesión': 'Already have an account? Sign in',
   'Tus cambios se sincronizan solos con la nube y con tus otros dispositivos.':
     'Your changes sync on their own with the cloud and your other devices.',
   'Última sincronización': 'Last sync',
@@ -843,6 +847,11 @@ register({
   '1 serie': '1 set',
   '{n} series': '{n} sets',
   'Sin rutinas de esa intensidad': 'No routines at that intensity',
+  'Sin conexión': 'No connection',
+  'Sin conexión: es lo último que viste':
+    'No connection: this is the last you saw',
+  'Cuando vuelvas a tener internet verás aquí las rutinas de la comunidad.':
+    "When you're back online you'll see the community's routines here.",
   'Intensidad de la rutina': 'Routine intensity',
   'Según las series planificadas en toda la semana.':
     'Based on the sets planned across the whole week.',
@@ -862,7 +871,7 @@ register({
   'Enviar comentario': 'Send comment',
   'Eliminar comentario': 'Delete comment',
   '¿Eliminar el comentario?': 'Delete this comment?',
-  'Crea una cuenta para comentar': 'Create an account to comment',
+  'Inicia sesión para comentar': 'Sign in to comment',
 
   // Publicar una rutina con el perfil en privado
   'Saldrás como «Anónimo»': 'You will show up as “Anonymous”',
@@ -902,7 +911,7 @@ register({
   'Reportar esta rutina': 'Report this routine',
   'Reportar este perfil': 'Report this profile',
   'Reportar comentario': 'Report comment',
-  'Crea una cuenta para reportar': 'Create an account to report',
+  'Inicia sesión para reportar': 'Sign in to report',
   'Gracias, lo revisaremos': 'Thanks, we will review it',
 
   // Buscador de la lista de ejercicios (progreso y catálogo)
@@ -1053,13 +1062,13 @@ register({
   'Rutina oculta para la comunidad': 'Routine hidden from the community',
   'Ocultar de la comunidad': 'Hide from the community',
   'Hacer visible para la comunidad': 'Make visible to the community',
-  'Crea una cuenta para seguir': 'Create an account to follow',
-  'Crea una cuenta para dar like': 'Create an account to like',
-  'Crea una cuenta para añadir rutinas': 'Create an account to add routines',
-  'Crea una cuenta para añadir rutinas, dar like y seguir a gente':
-    'Create an account to add routines, like and follow people',
-  'Crea una cuenta para seguir a gente y ver aquí sus rutinas.':
-    'Create an account to follow people and see their routines here.',
+  'Inicia sesión para seguir': 'Sign in to follow',
+  'Inicia sesión para dar like': 'Sign in to like',
+  'Inicia sesión para añadir rutinas': 'Sign in to add routines',
+  'Inicia sesión para añadir rutinas, dar like y seguir a gente':
+    'Sign in to add routines, like and follow people',
+  'Inicia sesión para seguir a gente y ver aquí sus rutinas.':
+    'Sign in to follow people and see their routines here.',
   '1 seguidor': '1 follower',
   '{n} seguidores': '{n} followers',
   'Aún no hay rutinas': 'No routines yet',
@@ -1358,7 +1367,7 @@ register({
 
 // Bloquear usuarios (perfil ajeno).
 register({
-  'Crea una cuenta para bloquear': 'Create an account to block',
+  'Inicia sesión para bloquear': 'Sign in to block',
   'Has bloqueado a {name}': 'You blocked {name}',
   'Has desbloqueado a {name}': 'You unblocked {name}',
   'Has bloqueado esta cuenta: no ves sus rutinas, comentarios ni actividad, y no puede seguirte ni comentar tus rutinas.':

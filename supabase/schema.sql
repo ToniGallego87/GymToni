@@ -143,8 +143,9 @@ create table if not exists public.cardio_logs (
   deleted         boolean not null default false
 );
 
--- Una fila por entrada de cardio, como log_sets para la fuerza. Convive con
--- cardio_logs.raw_input mientras haya móviles que solo entienden el texto.
+-- Una fila por entrada de cardio, como log_sets para la fuerza. Son la fuente
+-- de verdad: cardio_logs.raw_input es legado (se escribe sacado de ellas
+-- para los móviles sin actualizar; si no cuadra con las filas, manda él).
 -- discipline = id fijo del selector (treadmill-walk…), null para "Otro" (label).
 create table if not exists public.cardio_entries (
   id              text primary key,
@@ -161,6 +162,27 @@ create table if not exists public.cardio_entries (
   deleted         boolean not null default false
 );
 
+-- Nota de un ejercicio en una rutina (0.9.1): una por rutina y ejercicio, que
+-- sale cada vez que se entrena (lib/exerciseNotes.ts). Tuya aunque la rutina
+-- sea de otra persona (enlazada de Comunidad): por eso va aparte y no en
+-- exercises. exercise_key = identidad del ejercicio (lib/exerciseIdentity.ts).
+-- text vacío = nota borrada (manda sobre las viejas de exercise_logs.notes).
+create table if not exists public.exercise_notes (
+  id           text primary key,
+  user_id      uuid not null references auth.users(id) on delete cascade,
+  routines_id  text not null,
+  exercise_key text not null,
+  text         text not null default '',
+  updated_at   bigint not null default 0,
+  deleted      boolean not null default false
+);
+alter table public.exercise_notes drop constraint if exists exercise_notes_text_len;
+alter table public.exercise_notes add constraint exercise_notes_text_len check (
+  char_length(text) <= 2000
+  and char_length(exercise_key) <= 240
+  and char_length(routines_id) <= 100
+);
+
 -- Índices para el pull incremental (Fase 3): por usuario y updated_at.
 create index if not exists idx_routines_user      on public.routines(user_id, updated_at);
 create index if not exists idx_days_user          on public.workout_days(user_id, updated_at);
@@ -170,6 +192,7 @@ create index if not exists idx_exlogs_user        on public.exercise_logs(user_i
 create index if not exists idx_sets_user          on public.log_sets(user_id, updated_at);
 create index if not exists idx_cardio_user        on public.cardio_logs(user_id, updated_at);
 create index if not exists idx_centries_user      on public.cardio_entries(user_id, updated_at);
+create index if not exists idx_notes_user         on public.exercise_notes(user_id, updated_at);
 
 -- Sello de "¿hay algo nuevo?" para el sync: el mayor updated_at del usuario en
 -- todas sus tablas, en UNA petición. Si no supera el cursor local, el cliente
@@ -187,6 +210,7 @@ returns bigint language sql stable security invoker set search_path = public as 
     coalesce((select max(updated_at) from log_sets      where user_id = auth.uid()), 0),
     coalesce((select max(updated_at) from cardio_logs   where user_id = auth.uid()), 0),
     coalesce((select max(updated_at) from cardio_entries where user_id = auth.uid()), 0),
+    coalesce((select max(updated_at) from exercise_notes where user_id = auth.uid()), 0),
     coalesce((select updated_at      from user_settings where user_id = auth.uid()), 0)
   );
 $$;
@@ -205,6 +229,7 @@ alter table public.exercise_logs enable row level security;
 alter table public.log_sets      enable row level security;
 alter table public.cardio_logs   enable row level security;
 alter table public.cardio_entries enable row level security;
+alter table public.exercise_notes enable row level security;
 
 create policy "own profile" on public.profiles
   for all using (id = auth.uid()) with check (id = auth.uid());
@@ -227,6 +252,9 @@ create policy "own sets" on public.log_sets
 create policy "own cardio" on public.cardio_logs
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own cardio entries" on public.cardio_entries
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own exercise notes" on public.exercise_notes;
+create policy "own exercise notes" on public.exercise_notes
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Crear la fila de profile automáticamente al registrarse un usuario.

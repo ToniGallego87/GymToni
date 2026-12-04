@@ -1,4 +1,5 @@
 import { computeBadges, computeBadgeStats } from '../badges';
+import { cardioEntriesFromRaw, cardioLogFromEntries } from '../cardio';
 import { ParsedSet, WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 
 const DAY = 24 * 3600 * 1000;
@@ -60,7 +61,7 @@ describe('computeBadgeStats', () => {
       makeLog('a', 1, 0),
       makeLog('c', 1, 1, [], {
         cardioOnly: true,
-        cardio: { id: 'c1', type: 'run', rawInput: '30min 5km' },
+        cardio: cardioLogFromEntries('c1', cardioEntriesFromRaw('run: 30min')),
       }),
     ];
     const s = computeBadgeStats(logs, [makeRoutine(2)]);

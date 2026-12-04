@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { useSession } from '@lib/cloud/auth';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import { pruneAvatars, updateProfile, uploadAvatar } from '@lib/cloud/social';
 import { loadMyProfile, useMyProfile } from './useMyProfile';
 
@@ -68,7 +69,7 @@ export function useAvatarPicker(): {
       // falla no pasa nada: la próxima subida vuelve a limpiar.
       await pruneAvatars(user.id, avatar).catch(() => undefined);
     } catch (e) {
-      setError((e as Error).message);
+      setError(cloudErrorMessage(e));
     } finally {
       setPicking(false);
     }

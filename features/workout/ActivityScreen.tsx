@@ -126,11 +126,7 @@ export function ActivityScreen({
   // "34 hitos desde mar 2025": el total y desde cuándo, en una línea.
   const oldest = items[items.length - 1]?.happenedOn;
   const since = oldest
-    ? new Date(
-        Number(oldest.slice(0, 4)),
-        Number(oldest.slice(5, 7)) - 1,
-        1
-      )
+    ? new Date(Number(oldest.slice(0, 4)), Number(oldest.slice(5, 7)) - 1, 1)
         .toLocaleDateString(dateLocale, { month: 'short', year: 'numeric' })
         .replace('.', '')
     : '';

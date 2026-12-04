@@ -443,6 +443,21 @@ export function isWeekCompleted(
   return activeDays.every((day) => daysWithLogs.has(day.id));
 }
 
+/**
+ * ¿La semana da para hitos? Al menos la mitad de los días de la rutina
+ * entrenados (3 de 5, 2 de 4). Con menos, el póster celebraría una semana a
+ * medias.
+ */
+export function hasEnoughDaysForAchievements(
+  weekLogs: WorkoutLog[],
+  activeDays: WorkoutDay[]
+): boolean {
+  if (activeDays.length === 0) return false;
+  const daysWithLogs = new Set(weekLogs.map((log) => log.dayId));
+  const done = activeDays.filter((day) => daysWithLogs.has(day.id)).length;
+  return done * 2 >= activeDays.length;
+}
+
 /** Último log de cada día de una semana, indexado por `dayId`. */
 export function latestLogsByDayId(
   weekLogs: WorkoutLog[]

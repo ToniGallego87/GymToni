@@ -73,7 +73,15 @@ function buildAppData(): WorkoutAppData {
         cardio: {
           id: 'c1',
           type: 'cinta',
-          rawInput: '20min',
+          entries: [
+            {
+              discipline: null,
+              label: 'cinta',
+              minutes: 20,
+              speed: null,
+              incline: null,
+            },
+          ],
           duration: 20,
         },
       },
@@ -292,7 +300,7 @@ describe('serie extra (log_sets.is_extra)', () => {
 describe('entradas de cardio (cardio_entries)', () => {
   const withCardio = (rawInput: string): WorkoutAppData => {
     const data = buildAppData();
-    data.logs[0].cardio = { id: 'c1', type: 'Cardio', rawInput };
+    data.logs[0].cardio = { id: 'c1', type: 'Cardio', entries: [], rawInput };
     return data;
   };
 
@@ -353,10 +361,71 @@ describe('entradas de cardio (cardio_entries)', () => {
     ]);
   });
 
+  it('el texto se sigue escribiendo, sacado de las entradas (móviles viejos)', () => {
+    const rows = appDataToRows(
+      withCardio('Andar en cinta: 30min, 5.5kmh, 8% | Remo: 10min'),
+      stubId
+    );
+    expect(rows.cardioLogs[0].raw_input).toBe(
+      'Andar en cinta: 30min, 5.5kmh, 8% | Remo: 10min'
+    );
+  });
+
   it('si un móvil viejo cambió solo el texto, manda el texto', () => {
     const rows = appDataToRows(withCardio('Elíptica: 15min'), stubId);
     rows.cardioLogs[0].raw_input = 'Elíptica: 40min';
     const restored = rowsToAppData(rows);
-    expect(restored.logs[0].cardio?.entries?.[0].minutes).toBe(40);
+    expect(restored.logs[0].cardio?.entries[0].minutes).toBe(40);
+  });
+
+  it('sin texto (escrito por una versión que lo vaciaba), mandan las filas', () => {
+    const rows = appDataToRows(withCardio('Elíptica: 15min'), stubId);
+    rows.cardioLogs[0].raw_input = '';
+    const restored = rowsToAppData(rows);
+    expect(restored.logs[0].cardio?.entries[0].minutes).toBe(15);
+  });
+
+  it('un cardio de antes, sin filas, se lee de su texto', () => {
+    const rows = appDataToRows(withCardio('Elíptica: 15min'), stubId);
+    rows.cardioEntries = [];
+    rows.cardioLogs[0].raw_input = 'Elíptica: 40min';
+    const restored = rowsToAppData(rows);
+    expect(restored.logs[0].cardio?.entries[0]).toMatchObject({
+      discipline: 'elliptical',
+      minutes: 40,
+    });
+    expect(restored.logs[0].cardio?.rawInput).toBeUndefined();
+  });
+});
+
+describe('notas por rutina y ejercicio (exercise_notes)', () => {
+  it('ida y vuelta, también las de rutinas que no van en las filas', () => {
+    const data = buildAppData();
+    data.exerciseNotes = [
+      {
+        id: 'n1',
+        routineId: 'r1',
+        exerciseKey: 'cat:bench',
+        text: 'Agarre',
+        updatedAt: 7,
+      },
+      // De una rutina enlazada (no está en data.routines): se conserva.
+      {
+        id: 'n2',
+        routineId: 'ajena',
+        exerciseKey: 'name:remo',
+        text: '',
+        updatedAt: 8,
+      },
+    ];
+    const rows = appDataToRows(data, stubId);
+    expect(rows.exerciseNotes).toHaveLength(2);
+    expect(rowsToAppData(rows).exerciseNotes).toEqual(data.exerciseNotes);
+  });
+
+  it('sin notas (copias de antes) vuelve una lista vacía', () => {
+    const rows = appDataToRows(buildAppData(), stubId);
+    delete rows.exerciseNotes;
+    expect(rowsToAppData(rows).exerciseNotes).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import {
+  ExerciseNote,
   WorkoutAppData,
   WorkoutDay,
   WorkoutLog,
@@ -10,6 +11,7 @@ import {
   CardioLogRow,
   DbRows,
   ExerciseLogRow,
+  ExerciseNoteRow,
   ExerciseRow,
   LogSetRow,
   RoutineRow,
@@ -21,6 +23,7 @@ import {
   WorkoutLogRow,
   appDataToRows,
   dayToRows,
+  exerciseNoteToRow,
   logToRows,
   routineToRows,
   rowsToAppData,
@@ -32,7 +35,12 @@ import { seedRestDuration } from '../restTimerStore';
 
 // Entidades que se sincronizan con la nube (sync artesanal, Fase 1). El sync
 // (Fase 3) vacía sync_outbox; aquí solo se encolan las operaciones.
-type SyncEntity = 'routine' | 'workout_day' | 'workout_log' | 'settings';
+type SyncEntity =
+  | 'routine'
+  | 'workout_day'
+  | 'workout_log'
+  | 'settings'
+  | 'exercise_note';
 type SyncOp = 'upsert' | 'delete';
 
 // Encola una operación en sync_outbox dentro de la MISMA transacción que la
@@ -244,8 +252,13 @@ function getDb(): Promise<SQLiteDatabase> {
         // mejora. Anulable (la bajada de una nube sin la columna trae NULL); lo
         // anterior se queda a NULL, que se lee como "no es extra".
         try {
-          await db.execAsync('ALTER TABLE log_sets ADD COLUMN is_extra INTEGER');
+          await db.execAsync(
+            'ALTER TABLE log_sets ADD COLUMN is_extra INTEGER'
+          );
         } catch {}
+        // v12: notas por rutina y ejercicio (exercise_notes, creada por
+        // SCHEMA_SQL). Las viejas por entreno se quedan donde están y se leen
+        // juntas mientras no haya nota nueva (ver lib/exerciseNotes.ts).
         await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
       }
       return db;
@@ -421,6 +434,7 @@ export async function loadAppDataFromDb(): Promise<WorkoutAppData | null> {
     logSets,
     cardioLogs,
     cardioEntries,
+    exerciseNotes,
   ] = await Promise.all([
     db.getAllAsync<RoutineRow>('SELECT * FROM routines'),
     db.getAllAsync<WorkoutDayRow>('SELECT * FROM workout_days'),
@@ -430,6 +444,7 @@ export async function loadAppDataFromDb(): Promise<WorkoutAppData | null> {
     db.getAllAsync<LogSetRow>('SELECT * FROM log_sets'),
     db.getAllAsync<CardioLogRow>('SELECT * FROM cardio_logs'),
     db.getAllAsync<CardioEntryRow>('SELECT * FROM cardio_entries'),
+    db.getAllAsync<ExerciseNoteRow>('SELECT * FROM exercise_notes'),
   ]);
 
   const rows: DbRows = {
@@ -442,6 +457,7 @@ export async function loadAppDataFromDb(): Promise<WorkoutAppData | null> {
     logSets,
     cardioLogs,
     cardioEntries,
+    exerciseNotes,
   };
 
   return rowsToAppData(rows);
@@ -470,6 +486,7 @@ export async function saveAppDataToDb(data: WorkoutAppData): Promise<void> {
         'DELETE FROM exercises;' +
         'DELETE FROM workout_days;' +
         'DELETE FROM routines;' +
+        'DELETE FROM exercise_notes;' +
         'DELETE FROM settings;'
     );
 
@@ -599,6 +616,18 @@ export async function saveAppDataToDb(data: WorkoutAppData): Promise<void> {
         row.incline,
       ]
     );
+    await bulkInsert(
+      txn,
+      'INSERT OR REPLACE INTO exercise_notes (id, routines_id, exercise_key, text, updated_at) VALUES (?, ?, ?, ?, ?)',
+      rows.exerciseNotes ?? [],
+      (row) => [
+        row.id,
+        row.routines_id,
+        row.exercise_key,
+        row.text,
+        row.updated_at,
+      ]
+    );
   });
 }
 
@@ -617,6 +646,7 @@ export async function clearAppDataInDb(): Promise<void> {
         'DELETE FROM exercises;' +
         'DELETE FROM workout_days;' +
         'DELETE FROM routines;' +
+        'DELETE FROM exercise_notes;' +
         'DELETE FROM settings;'
     );
     await txn.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', [
@@ -781,6 +811,11 @@ export async function dbDeleteRoutine(routineId: string): Promise<void> {
       routineId,
     ]);
     await txn.runAsync('DELETE FROM routines WHERE id = ?', [routineId]);
+    // Las notas de sus ejercicios se van con ella (en la nube, al subir el
+    // borrado de la rutina: pushRoutineDelete).
+    await txn.runAsync('DELETE FROM exercise_notes WHERE routines_id = ?', [
+      routineId,
+    ]);
     await enqueueOutbox(txn, 'routine', routineId, 'delete', null);
   });
 }
@@ -844,6 +879,32 @@ export async function dbDeleteWorkoutLog(logId: string): Promise<void> {
     ]);
     await txn.runAsync('DELETE FROM workout_logs WHERE id = ?', [logId]);
     await enqueueOutbox(txn, 'workout_log', logId, 'delete', null);
+  });
+}
+
+// Nota de un ejercicio en una rutina: se guarda entera (sustituye por id).
+export async function dbUpsertExerciseNote(note: ExerciseNote): Promise<void> {
+  const db = await getDb();
+  const row = exerciseNoteToRow(note);
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
+      'INSERT OR REPLACE INTO exercise_notes (id, routines_id, exercise_key, text, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [row.id, row.routines_id, row.exercise_key, row.text, row.updated_at]
+    );
+    // Solo cuenta el último cambio de la nota (la entrada lleva la nota
+    // entera): las anteriores sin subir sobran. Así la cola no crece aunque la
+    // nube tarde en tener la tabla (ver PushDeferred en lib/cloud/sync.ts).
+    await txn.runAsync(
+      "DELETE FROM sync_outbox WHERE entity = 'exercise_note' AND entity_id = ?",
+      [note.id]
+    );
+    await enqueueOutbox(
+      txn,
+      'exercise_note',
+      note.id,
+      'upsert',
+      JSON.stringify(row)
+    );
   });
 }
 
@@ -950,6 +1011,8 @@ export interface PendingLocalIds {
    * podría saber que pertenecen a un día que aún no se ha subido.
    */
   exercises?: string[];
+  /** Notas de ejercicio con un cambio local sin subir. */
+  notes?: string[];
 }
 
 // Qué tiene el outbox pendiente de subir ahora mismo. El pull lo consulta para
@@ -964,6 +1027,8 @@ export async function getPendingOutboxIds(): Promise<PendingLocalIds> {
     if (row.entity === 'routine') pending.routines.push(row.entity_id);
     else if (row.entity === 'workout_day') pending.days.push(row.entity_id);
     else if (row.entity === 'workout_log') pending.logs.push(row.entity_id);
+    else if (row.entity === 'exercise_note')
+      (pending.notes ??= []).push(row.entity_id);
   }
   const dayHolders = [...pending.days, ...pending.routines];
   if (dayHolders.length) {
@@ -1070,6 +1135,7 @@ export interface RemoteChanges {
   logSets: RemoteTableChange;
   cardioLogs: RemoteTableChange;
   cardioEntries: RemoteTableChange;
+  exerciseNotes: RemoteTableChange;
   settings: { active: string | null; selected: string | null } | null;
 }
 
@@ -1220,6 +1286,11 @@ const REMOTE_TABLES: {
       'incline',
       'updated_at',
     ],
+  },
+  {
+    key: 'exerciseNotes',
+    table: 'exercise_notes',
+    cols: ['id', 'routines_id', 'exercise_key', 'text', 'updated_at'],
   },
 ];
 

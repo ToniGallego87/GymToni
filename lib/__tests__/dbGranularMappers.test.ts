@@ -108,7 +108,7 @@ describe('logToRows', () => {
         timestamp: 250,
       },
     ],
-    cardio: { id: 'c1', type: 'cinta', rawInput: '20', duration: 20 },
+    cardio: { id: 'c1', type: 'cinta', entries: [], duration: 20 },
   };
 
   it('mantiene las FK directas (sin sanear) y numera las series', () => {

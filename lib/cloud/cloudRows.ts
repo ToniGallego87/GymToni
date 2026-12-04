@@ -1,4 +1,10 @@
-import type { ExerciseRow, RoutineRow, WorkoutDayRow } from '../db/mappers';
+import type {
+  ExerciseNoteRow,
+  ExerciseRow,
+  RoutineRow,
+  WorkoutDayRow,
+} from '../db/mappers';
+import { EXERCISE_NOTE_MAX_LENGTH } from '../exerciseNotes';
 import { truncateText } from '../utils';
 
 // Filas del PLAN (rutina, días, ejercicios) tal como suben a la nube. Lo
@@ -32,6 +38,8 @@ export const CLOUD_TEXT_LIMITS = {
   activityIcon: 64,
   activityRoutineId: 100,
   activityRoutineName: 200,
+  exerciseKey: 240,
+  exerciseNote: EXERCISE_NOTE_MAX_LENGTH,
 } as const;
 
 /**
@@ -112,6 +120,25 @@ export function cloudExerciseRow(
       name: clampText(row.name, CLOUD_TEXT_LIMITS.exerciseName),
       target_reps: clampText(row.target_reps, CLOUD_TEXT_LIMITS.targetReps),
       catalog_id: clampText(row.catalog_id, CLOUD_TEXT_LIMITS.catalogId),
+    },
+    userId,
+    now
+  );
+}
+
+// Nota de un ejercicio en una rutina (lib/exerciseNotes.ts). La clave lleva el
+// nombre del ejercicio cuando no es del catálogo: se recorta como el nombre.
+export function cloudExerciseNoteRow(
+  row: ExerciseNoteRow,
+  userId: string,
+  now: number
+): Row {
+  return own(
+    {
+      id: row.id,
+      routines_id: row.routines_id,
+      exercise_key: clampText(row.exercise_key, CLOUD_TEXT_LIMITS.exerciseKey),
+      text: clampText(row.text ?? '', CLOUD_TEXT_LIMITS.exerciseNote),
     },
     userId,
     now

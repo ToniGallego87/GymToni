@@ -46,7 +46,9 @@ export function parseSeriesString(input: string): ParsedSet[] {
         reps <= MAX_SET_REPS
       ) {
         sets.push(
-          trimmed.endsWith('*') ? { weight, reps, extra: true } : { weight, reps }
+          trimmed.endsWith('*')
+            ? { weight, reps, extra: true }
+            : { weight, reps }
         );
       }
     }
@@ -68,46 +70,6 @@ export function formatSeriesString(sets: ParsedSet[]): string {
         : `${s.weight}x${s.reps}${s.extra ? '*' : ''}`
     )
     .join(', ');
-}
-
-/**
- * Parsea string de cardio formato "Cinta: 22.5mins, 11.5kmh"
- * Extrae: tipo, duración (minutos), velocidad/ritmo
- */
-export interface ParsedCardio {
-  type: string;
-  duration?: number;
-  pace?: string;
-  rawInput: string;
-}
-
-export function parseCardioString(input: string): ParsedCardio {
-  const parsed: ParsedCardio = {
-    type: 'Cardio',
-    rawInput: input,
-  };
-
-  if (!input || !input.trim()) return parsed;
-
-  // Buscar tipo (Cinta, Bici, Elíptica, etc)
-  const typeMatch = input.match(/^([^:]+):/);
-  if (typeMatch) {
-    parsed.type = typeMatch[1].trim();
-  }
-
-  // Buscar duración en minutos
-  const durationMatch = input.match(/(\d+(?:\.\d+)?)\s*mins?/i);
-  if (durationMatch) {
-    parsed.duration = parseFloat(durationMatch[1]);
-  }
-
-  // Buscar velocidad/ritmo
-  const paceMatch = input.match(/(\d+(?:\.\d+)?)\s*(?:km\/h|kmh|bpm|rpm)/i);
-  if (paceMatch) {
-    parsed.pace = paceMatch[0];
-  }
-
-  return parsed;
 }
 
 /**

@@ -55,6 +55,21 @@ export function exerciseKeyOf(ref: ExerciseRef): string {
     : NAME_PREFIX + slugExerciseName(ref.name);
 }
 
+/**
+ * Clave guardada (en una nota, por ejemplo) → la que le toca hoy: un nombre
+ * propio que desde entonces se ha vinculado al catálogo pasa a su `cat:`. El
+ * nombre de una clave `name:` ya está normalizado, y normalizarlo otra vez no
+ * lo cambia.
+ */
+export function resolveStoredKey(
+  key: string,
+  resolve: ExerciseKeyResolver
+): string {
+  return key.startsWith(NAME_PREFIX)
+    ? resolve({ name: key.slice(NAME_PREFIX.length) })
+    : key;
+}
+
 /** Id del catálogo de una clave `cat:`; undefined si es un ejercicio propio. */
 export function catalogIdOfKey(key: string): string | undefined {
   return key.startsWith(CATALOG_PREFIX)

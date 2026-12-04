@@ -88,8 +88,15 @@ interface Envelope<T> {
 /**
  * Lee una copia; `null` si no hay, no se puede leer, ya caducó o es de otra
  * cuenta. Sin cuenta resuelta, vale la de la sesión guardada (ver arriba).
+ *
+ * `anyAge`: vale aunque haya caducado. Es para cuando la red ya ha fallado: el
+ * plazo evita pintar de entrada algo viejo mientras llega lo bueno, pero sin
+ * conexión lo bueno no llega, y lo último visto es mejor que una pantalla vacía.
  */
-export async function readSocialCache<T>(key: string): Promise<T | null> {
+export async function readSocialCache<T>(
+  key: string,
+  options?: { anyAge?: boolean }
+): Promise<T | null> {
   try {
     const reader = owner;
     const raw = await AsyncStorage.getItem(PREFIX + key);
@@ -98,7 +105,7 @@ export async function readSocialCache<T>(key: string): Promise<T | null> {
     if (
       !parsed ||
       typeof parsed.savedAt !== 'number' ||
-      Date.now() - parsed.savedAt > MAX_AGE_MS ||
+      (!options?.anyAge && Date.now() - parsed.savedAt > MAX_AGE_MS) ||
       typeof parsed.owner === 'undefined'
     ) {
       return null;

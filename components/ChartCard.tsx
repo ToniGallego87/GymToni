@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { antonCenterNudge } from '@lib/textStyles';
+import { FitText } from './FitText';
 import { GradientFill } from './GradientFill';
 import { TrendDelta } from './TrendDelta';
 
@@ -82,14 +83,19 @@ export function ChartCard({
               size={18}
               color={theme.colors.text}
             />
-            <Text
+            {/* FitText y no `adjustsFontSizeToFit`: en Android, con Anton, a
+                veces medía la caja para el título entero pero partía la última
+                palabra a una segunda línea que `numberOfLines` ocultaba
+                ("Progreso /" y un hueco). FitText cuenta las líneas reales y
+                baja la letra hasta que cabe en una. */}
+            <FitText
+              key={title}
               style={styles.title}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
+              maxLines={1}
+              minFontSize={14}
             >
               {title}
-            </Text>
+            </FitText>
             {expandable && (
               <MaterialCommunityIcons
                 name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -209,6 +215,9 @@ const makeStyles = () =>
       letterSpacing: 0.5,
       color: theme.colors.text,
       lineHeight: 28,
+      // Una línea de alto aunque FitText, mientras mide, lo deje en dos: así la
+      // cabecera no da un salto en esos fotogramas.
+      maxHeight: 28,
       includeFontPadding: false,
       textAlignVertical: 'center',
       flexShrink: 1,

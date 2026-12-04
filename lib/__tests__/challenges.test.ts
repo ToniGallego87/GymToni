@@ -3,6 +3,7 @@ import {
   computeChallenges,
   daysLeftInWeek,
 } from '../challenges';
+import { cardioEntriesFromRaw, cardioLogFromEntries } from '../cardio';
 import { ParsedSet, WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 
 // Semana natural fija: lunes 2026-09-14 … domingo 2026-09-20.
@@ -64,7 +65,7 @@ const cardio = (id: string, date: string, rawInput: string): WorkoutLog =>
   makeLog(id, 1, date, [], {
     cardioOnly: true,
     exercises: [],
-    cardio: { id: `c-${id}`, type: 'Correr', rawInput },
+    cardio: cardioLogFromEntries(`c-${id}`, cardioEntriesFromRaw(rawInput)),
   });
 
 function byId(logs: WorkoutLog[], routines: WorkoutRoutine[]) {

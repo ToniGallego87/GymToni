@@ -1,6 +1,7 @@
 import {
   parseCardioEntries,
-  withCardioEntries,
+  cardioEntriesFromRaw,
+  cardioLogFromEntries,
   cardioSessionFromLog,
   isoWeekKey,
   isoWeekRange,
@@ -30,7 +31,7 @@ const makeLog = (id: string, date: string, rawInput: string): WorkoutLog => ({
   dayId: 'd1',
   date,
   exercises: [],
-  cardio: { id: `c-${id}`, type: 'Cardio', rawInput },
+  cardio: cardioLogFromEntries(`c-${id}`, cardioEntriesFromRaw(rawInput)),
   createdAt: new Date(`${date}T00:00:00`).valueOf(),
   updatedAt: 0,
 });
@@ -484,7 +485,7 @@ describe('splitMixedCardioLogs', () => {
 
     expect(created).toHaveLength(1);
     expect(created[0].id).toBe('L1-cardio');
-    expect(created[0].cardio?.rawInput).toBe('Cinta: 20min, 10kmh');
+    expect(created[0].cardio).toEqual(mixed().cardio);
     expect(created[0].dayId).toBe(CARDIO_ONLY_DAY_ID);
     expect(created[0].cardioOnly).toBe(true);
     expect(created[0].exercises).toEqual([]);
@@ -537,7 +538,7 @@ describe('splitMixedCardioLogs', () => {
 });
 
 describe('cardio con entradas estructuradas', () => {
-  it('la sesión sale igual desde las entradas que desde el texto', () => {
+  it('un cardio de legado (solo texto) se lee igual que con entradas', () => {
     const raw =
       'Andar en cinta: 30min, 5.5kmh, 10% | Bici estática: 20min, 22kmh';
     const base: WorkoutLog = {
@@ -548,11 +549,11 @@ describe('cardio con entradas estructuradas', () => {
       exercises: [],
       createdAt: 1,
       updatedAt: 1,
-      cardio: { id: 'c1', type: 'Cardio', rawInput: raw },
+      cardio: { id: 'c1', type: 'Cardio', entries: [], rawInput: raw },
     };
     const structured: WorkoutLog = {
       ...base,
-      cardio: withCardioEntries(base.cardio!),
+      cardio: cardioLogFromEntries('c1', cardioEntriesFromRaw(raw)),
     };
     const fromText = cardioSessionFromLog(base)!;
     const fromEntries = cardioSessionFromLog(structured)!;

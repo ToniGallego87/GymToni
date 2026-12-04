@@ -10,9 +10,12 @@ import { dateKey, getLogTimestamp, getToday } from './utils';
  * experiencia independiente: sesiones → semanas (calendario ISO) → progreso de
  * kcalorías quemadas semana a semana.
  *
- * Fuente de datos: `log.cardio.rawInput`, que puede contener varias entradas
- * unidas por " | " (ej: "Cinta: 22min, 11kmh | Bici: 30min"). Parseamos todas,
- * no solo la primera (a diferencia de parseCardioString en parsers.ts).
+ * Fuente de datos: `log.cardio.entries`, una entrada por esfuerzo (disciplina
+ * con id fijo, minutos, velocidad y pendiente). El texto de antes
+ * (`rawInput`, "Cinta: 22min, 11kmh | Bici: 30min") es legado: se sigue
+ * escribiendo en la BD, sacado de las entradas (`formatCardioRaw`), para los
+ * móviles sin actualizar, y al leer manda si no cuadra con ellas
+ * (`reconcileCardioEntries`): un móvil viejo edita solo el texto.
  */
 
 /** Peso asumido para estimar kcal (la app no guarda el peso del usuario). */
@@ -219,7 +222,7 @@ export function parseCardioEntry(raw: string): CardioEntry {
   };
 }
 
-/** Parsea el rawInput completo de un log en sus entradas de cardio. */
+/** Parsea un texto de cardio de legado en sus entradas. */
 export function parseCardioEntries(rawInput: string): CardioEntry[] {
   if (!rawInput || !rawInput.trim()) return [];
   return rawInput
@@ -255,9 +258,10 @@ export function disciplineIdFromLabel(label: string): string | null {
 }
 
 /**
- * Entradas estructuradas de un texto de cardio: lo que se guarda en la tabla
- * `cardio_entries`, una fila por esfuerzo. Se deriva al GUARDAR, no en cada
- * lectura.
+ * Entradas de un texto de cardio de LEGADO (`rawInput`): datos de antes de las
+ * entradas (la migración v9 de SQLite, las filas de la nube sin entradas, las
+ * copias JSON antiguas) y el texto que ha editado un móvil sin actualizar (ver
+ * `reconcileCardioEntries`).
  */
 export function cardioEntriesFromRaw(rawInput: string): CardioEntryData[] {
   return parseCardioEntries(rawInput).map((e) => {
@@ -273,25 +277,28 @@ export function cardioEntriesFromRaw(rawInput: string): CardioEntryData[] {
   });
 }
 
-/** El cardio con sus entradas estructuradas al día con su texto. */
-export function withCardioEntries<T extends { rawInput: string }>(
-  cardio: T
-): T & { entries: CardioEntryData[] } {
-  return { ...cardio, entries: cardioEntriesFromRaw(cardio.rawInput ?? '') };
+/**
+ * El texto de legado de unas entradas ("Elíptica: 15min | Correr en cinta:
+ * 20min, 10kmh, 2%"). Se sigue escribiendo en `cardio_logs.raw_input` mientras
+ * haya móviles sin actualizar (0.9.0 y anteriores), que solo leen el texto: sin
+ * él veían el cardio vacío y, al editarlo, borraban las entradas de la nube.
+ * El rótulo va sin ':' ni '|', que en el texto separan nombre y valores y unas
+ * entradas de otras: con ellos un móvil viejo partiría la entrada.
+ */
+export function formatCardioRaw(entries: CardioEntryData[]): string {
+  return entries
+    .map((e) => {
+      const values: string[] = [];
+      if (e.minutes != null) values.push(`${e.minutes}min`);
+      if (e.speed != null) values.push(`${e.speed}kmh`);
+      if (e.incline != null) values.push(`${e.incline}%`);
+      const label = e.label.replace(/[:|]/g, ' ').replace(/\s+/g, ' ').trim();
+      return `${label}: ${values.join(', ')}`.trim();
+    })
+    .join(' | ');
 }
 
-const sameEntry = (a: CardioEntryData, b: CardioEntryData): boolean =>
-  a.discipline === b.discipline &&
-  (a.discipline != null || a.label === b.label) &&
-  a.minutes === b.minutes &&
-  a.speed === b.speed &&
-  a.incline === b.incline;
-
-/**
- * ¿Las entradas guardadas cuadran con el texto? Mientras convivan los dos, un
- * móvil sin actualizar edita SOLO el texto y deja las filas viejas: si no
- * cuadran, manda el texto.
- */
+/** ¿Las entradas guardadas cuadran con el texto? */
 export function entriesMatchRaw(
   entries: CardioEntryData[],
   rawInput: string
@@ -299,28 +306,91 @@ export function entriesMatchRaw(
   const derived = cardioEntriesFromRaw(rawInput);
   return (
     derived.length === entries.length &&
-    derived.every((entry, i) => sameEntry(entry, entries[i]))
+    derived.every((entry, i) => sameCardioEntry(entry, entries[i]))
   );
 }
 
 /**
- * Entradas de un cardio para calcular y pintar: las estructuradas si las hay
- * (rótulo traducido desde el id), o el texto troceado si no (datos de antes).
+ * Entradas de un cardio leído (SQLite, nube o copia JSON) con su texto. Mientras
+ * convivan, un móvil sin actualizar edita SOLO el texto y deja las filas viejas:
+ * si no cuadran, manda el texto. Sin texto (o sin filas), lo que haya.
  */
-export function cardioEntriesOf(cardio: CardioLog | undefined): CardioEntry[] {
+export function reconcileCardioEntries(
+  entries: CardioEntryData[] | undefined,
+  rawInput: string | undefined
+): CardioEntryData[] {
+  const raw = rawInput?.trim() ? rawInput : '';
+  // El texto es justo el que sale de las entradas: se escribieron juntos y
+  // nadie lo ha tocado. Mandan ellas, aunque trocearlo no las devuelva iguales
+  // (un rótulo propio como "Cinta 10%" se leería como pendiente).
+  if (
+    entries?.length &&
+    (!raw || raw === formatCardioRaw(entries) || entriesMatchRaw(entries, raw))
+  ) {
+    return entries;
+  }
+  return raw ? cardioEntriesFromRaw(raw) : entries ?? [];
+}
+
+/**
+ * Entradas guardadas de un cardio: las suyas, o (dato viejo sin entradas) las de
+ * su texto de legado.
+ */
+export function cardioEntryDataOf(
+  cardio: Pick<CardioLog, 'entries' | 'rawInput'> | undefined
+): CardioEntryData[] {
   if (!cardio) return [];
-  if (!cardio.entries?.length) return parseCardioEntries(cardio.rawInput ?? '');
-  return cardio.entries.map((entry) => {
-    const known = CARDIO_DISCIPLINES.find((d) => d.id === entry.discipline);
-    return {
-      type: known ? t(known.label) : entry.label,
-      minutes: entry.minutes,
-      speed: entry.speed,
-      pendiente: entry.incline,
-      raw: '',
-      discipline: entry.discipline,
-    };
-  });
+  if (cardio.entries?.length) return cardio.entries;
+  return cardio.rawInput ? cardioEntriesFromRaw(cardio.rawInput) : [];
+}
+
+/**
+ * Un cardio a partir de sus entradas. `type` y `duration` son columnas
+ * descriptivas de `cardio_logs` (la primera disciplina y los minutos totales);
+ * nada las lee para calcular.
+ */
+export function cardioLogFromEntries(
+  id: string,
+  entries: CardioEntryData[],
+  notes?: string
+): CardioLog {
+  const minutes = entries.reduce((sum, e) => sum + (e.minutes ?? 0), 0);
+  return {
+    id,
+    type: entries[0]?.label ?? 'Cardio',
+    entries,
+    duration: minutes || undefined,
+    notes,
+  };
+}
+
+/** Una entrada guardada lista para calcular y pintar (rótulo traducido). */
+export function toCardioEntry(entry: CardioEntryData): CardioEntry {
+  const known = CARDIO_DISCIPLINES.find((d) => d.id === entry.discipline);
+  return {
+    type: known ? t(known.label) : entry.label,
+    minutes: entry.minutes,
+    speed: entry.speed,
+    pendiente: entry.incline,
+    raw: '',
+    discipline: entry.discipline,
+  };
+}
+
+/** ¿Dos entradas guardadas son el mismo esfuerzo? */
+export const sameCardioEntry = (
+  a: CardioEntryData,
+  b: CardioEntryData
+): boolean =>
+  a.discipline === b.discipline &&
+  (a.discipline != null || a.label === b.label) &&
+  a.minutes === b.minutes &&
+  a.speed === b.speed &&
+  a.incline === b.incline;
+
+/** Entradas de un cardio para calcular y pintar. */
+export function cardioEntriesOf(cardio: CardioLog | undefined): CardioEntry[] {
+  return cardioEntryDataOf(cardio).map(toCardioEntry);
 }
 
 /**
@@ -470,8 +540,12 @@ export function splitMixedCardioLogs(
 
   logs.forEach((log) => {
     // Mixto = tiene cardio Y tiene fuerza. Un log de solo cardio ya está bien.
-    const raw = log.cardio?.rawInput?.trim();
-    if (!raw || isCardioOnlyLog(log) || log.exercises.length === 0) return;
+    if (
+      !cardioEntryDataOf(log.cardio).length ||
+      isCardioOnlyLog(log) ||
+      log.exercises.length === 0
+    )
+      return;
 
     const cardioId = `${log.id}${SPLIT_CARDIO_SUFFIX}`;
     // La fuerza se queda sin el cardio.
@@ -593,11 +667,12 @@ export function cardioSessionFromLog(
   const date = log.date || dateKey(new Date(log.createdAt));
 
   // Reclasificación retroactiva: entradas antiguas con pendiente = andar en cinta.
+  // Con su id también: las kcal miran antes el id que el rótulo.
   const entries = parsed.map((e) =>
     e.pendiente != null &&
     date <= TREADMILL_WALK_CUTOFF &&
     !e.type.toLowerCase().includes('andar')
-      ? { ...e, type: TREADMILL_WALK_LABEL }
+      ? { ...e, type: TREADMILL_WALK_LABEL, discipline: 'treadmill-walk' }
       : e
   );
 

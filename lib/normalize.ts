@@ -1,12 +1,20 @@
 import {
+  CardioEntryData,
   ExerciseLog,
   ParsedSet,
   WorkoutAppData,
   WorkoutLog,
   WorkoutRoutine,
 } from '../types';
-import { isCardioOnlyLog, withCardioEntries } from './cardio';
-import { parseCardioString, parseSeriesString } from './parsers';
+import {
+  cardioEntryDataOf,
+  cardioLogFromEntries,
+  isCardioOnlyLog,
+  reconcileCardioEntries,
+  sameCardioEntry,
+} from './cardio';
+import { parseSeriesString } from './parsers';
+import { sanitizeExerciseNotes } from './exerciseNotes';
 
 /**
  * Ensures the isActive flag on each routine matches the given activeRoutineId.
@@ -227,21 +235,37 @@ export function mergeDuplicateDayLogs(logs: WorkoutLog[]): WorkoutLog[] {
     .map((log) => mergedById.get(log.id) ?? log);
 }
 
-const CARDIO_ENTRY_SEPARATOR = ' | ';
-
-function cardioEntries(log: WorkoutLog): string[] {
-  return (log.cardio?.rawInput ?? '')
-    .split('|')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
+/**
+ * Cardio con texto de legado (copia JSON antigua) → entradas. Si trae las dos
+ * cosas y no cuadran, manda el texto (lo editó un móvil sin actualizar: ver
+ * `reconcileCardioEntries`). Tras esto todo cardio en memoria tiene `entries` y
+ * ya no lleva texto.
+ */
+export function ensureCardioEntries(logs: WorkoutLog[]): WorkoutLog[] {
+  return logs.map((log) => {
+    if (!log.cardio) return log;
+    if (log.cardio.entries?.length && log.cardio.rawInput === undefined)
+      return log;
+    const { rawInput, ...cardio } = log.cardio;
+    return {
+      ...log,
+      cardio: {
+        ...cardio,
+        entries: reconcileCardioEntries(log.cardio.entries, rawInput),
+      },
+    };
+  });
 }
 
 /** Entradas de `entries` que no están en `pool` (multiconjunto: cuenta repetidas). */
-function missingEntries(entries: string[], pool: string[]): string[] {
+function missingEntries(
+  entries: CardioEntryData[],
+  pool: CardioEntryData[]
+): CardioEntryData[] {
   const left = [...pool];
-  const missing: string[] = [];
+  const missing: CardioEntryData[] = [];
   for (const entry of entries) {
-    const index = left.indexOf(entry);
+    const index = left.findIndex((e) => sameCardioEntry(e, entry));
     if (index >= 0) left.splice(index, 1);
     else missing.push(entry);
   }
@@ -269,7 +293,8 @@ function joinDistinct(values: (string | undefined)[]): string | undefined {
 export function mergeSameDateCardioLogs(logs: WorkoutLog[]): WorkoutLog[] {
   const byDate = new Map<string, WorkoutLog[]>();
   for (const log of logs) {
-    if (!isCardioOnlyLog(log) || !cardioEntries(log).length) continue;
+    if (!isCardioOnlyLog(log) || !cardioEntryDataOf(log.cardio).length)
+      continue;
     const group = byDate.get(log.date);
     if (group) group.push(log);
     else byDate.set(log.date, [log]);
@@ -288,20 +313,19 @@ export function mergeSameDateCardioLogs(logs: WorkoutLog[]): WorkoutLog[] {
     );
     const [base, ...rest] = sorted;
 
-    const entries = cardioEntries(base);
+    const entries = [...cardioEntryDataOf(base.cardio)];
     for (const log of rest) {
-      entries.push(...missingEntries(cardioEntries(log), entries));
+      entries.push(...missingEntries(cardioEntryDataOf(log.cardio), entries));
       dropped.add(log.id);
     }
 
-    const rawInput = entries.join(CARDIO_ENTRY_SEPARATOR);
     mergedById.set(base.id, {
       ...base,
-      cardio: withCardioEntries({
-        ...parseCardioString(rawInput),
-        id: base.cardio!.id,
-        notes: joinDistinct(sorted.map((log) => log.cardio?.notes)),
-      }),
+      cardio: cardioLogFromEntries(
+        base.cardio!.id,
+        entries,
+        joinDistinct(sorted.map((log) => log.cardio?.notes))
+      ),
       notes: joinDistinct(sorted.map((log) => log.notes)),
       updatedAt: Date.now(),
     });
@@ -370,8 +394,11 @@ export function normalizeAppData(
     // fuerza: desde 0.8.1 una sesión de solo cardio es un registro propio.
     logs: mergeSameDateCardioLogs(
       mergeDuplicateDayLogs(
-        repairDuplicatedSets(dedupeExerciseLogs(ensureParsedSets(rawLogs)))
+        repairDuplicatedSets(
+          dedupeExerciseLogs(ensureCardioEntries(ensureParsedSets(rawLogs)))
+        )
       )
     ),
+    exerciseNotes: sanitizeExerciseNotes(payload?.exerciseNotes),
   };
 }

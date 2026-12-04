@@ -6,6 +6,7 @@ import {
   dbSetActiveRoutine,
   dbSetSelectedRoutine,
   dbUpdateDay,
+  dbUpsertExerciseNote,
   dbUpsertRoutine,
   dbUpsertWorkoutLog,
 } from './db';
@@ -21,6 +22,7 @@ function toAppData(state: WorkoutState): WorkoutAppData {
     activeRoutineId: state.activeRoutineId,
     selectedRoutineId: state.selectedRoutineId,
     logs: state.logs,
+    exerciseNotes: state.exerciseNotes,
   };
 }
 
@@ -122,6 +124,9 @@ export function persistAction(action: WorkoutAction, next: WorkoutState): void {
       break;
     case 'UPDATE_DAY':
       enqueue(() => dbUpdateDay(action.payload.routineId, action.payload.day));
+      break;
+    case 'SET_EXERCISE_NOTE':
+      enqueue(() => dbUpsertExerciseNote(action.payload));
       break;
     default:
       break;

@@ -11,7 +11,7 @@ jest.mock('../supabase', () => ({ supabase: {} }));
 jest.mock('../db', () => ({}));
 jest.mock('../db/mappers', () => ({}));
 
-import { dropPendingLocal } from '../cloud/sync';
+import { dropPendingLocal, isMissingTableError } from '../cloud/sync';
 import type { PendingLocalIds, RemoteChanges } from '../db';
 
 // Regresión de la pérdida de cardio de 0.8.1.
@@ -34,6 +34,7 @@ const vacio = (): RemoteChanges => ({
   logSets: { upserts: [], deletes: [] },
   cardioLogs: { upserts: [], deletes: [] },
   cardioEntries: { upserts: [], deletes: [] },
+  exerciseNotes: { upserts: [], deletes: [] },
   settings: null,
 });
 
@@ -42,6 +43,22 @@ const pendiente = (logs: string[] = []): PendingLocalIds => ({
   days: [],
   logs,
   exercises: [],
+});
+
+describe('dropPendingLocal: notas de ejercicio', () => {
+  it('la nota con cambios sin subir no la pisa lo que baja la nube', () => {
+    const changes = vacio();
+    changes.exerciseNotes.upserts = [
+      { id: 'n1', text: 'vieja de la nube' },
+      { id: 'n2', text: 'otra' },
+    ];
+    changes.exerciseNotes.deletes = [{ id: 'n1' }, { id: 'n3' }];
+
+    const out = dropPendingLocal(changes, { ...pendiente(), notes: ['n1'] });
+
+    expect(out.exerciseNotes.upserts.map((r) => r.id)).toEqual(['n2']);
+    expect(out.exerciseNotes.deletes.map((r) => r.id)).toEqual(['n3']);
+  });
 });
 
 describe('dropPendingLocal: borrados de hijos', () => {
@@ -105,5 +122,28 @@ describe('dropPendingLocal: borrados de hijos', () => {
     const out = dropPendingLocal(changes, pendiente(['log1']));
 
     expect(out.workoutLogs.deletes.map((r) => r.id)).toEqual(['log2']);
+  });
+});
+
+describe('isMissingTableError: nota sin la tabla en la nube', () => {
+  it('reconoce la tabla que falta (se deja pendiente, no se descarta)', () => {
+    expect(
+      isMissingTableError(
+        new Error(
+          "exercise_notes upsert: Could not find the table 'public.exercise_notes' in the schema cache"
+        )
+      )
+    ).toBe(true);
+    expect(
+      isMissingTableError(
+        new Error('relation "public.exercise_notes" does not exist')
+      )
+    ).toBe(true);
+  });
+
+  it('otro error sí cuenta como intento', () => {
+    expect(isMissingTableError(new Error('violates check constraint'))).toBe(
+      false
+    );
   });
 });

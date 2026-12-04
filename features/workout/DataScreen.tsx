@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmModal,
   SignOutConfirmModal,
+  AutofillUsername,
   PasswordField,
   FloatingBackButton,
   getFloatingBackButtonMetrics,
@@ -25,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkout } from '@hooks/useWorkout';
 import { theme } from '@lib/theme';
 import { t, dateLocale, formatAgo } from '@lib/i18n';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import {
   getAutoBackupEnabled,
   setAutoBackupEnabled,
@@ -138,6 +140,10 @@ export function DataScreen({
   const [lastBackupAt, setLastBackupAt] = useState(() => getLastAutoBackupAt());
   const [lastSync, setLastSync] = useState<number | null>(null);
   const [email, setEmail] = useState('');
+  // Sin sesión, el bloque de cuenta enseña o el login o el alta, nunca los dos:
+  // juntos, las casillas legales del alta y su botón se leían como parte del
+  // login. Se entra por el login; el alta es un paso aparte, con su enlace.
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   // Crear cuenta pide aceptar Términos y Política (con el consentimiento para
   // guardar entrenos y peso, que pueden ser datos de salud). Se leen sin salir
   // de aquí (`LegalModal`), así no se pierde lo ya escrito.
@@ -199,6 +205,7 @@ export function DataScreen({
     activeRoutineId: state.activeRoutineId,
     selectedRoutineId: state.selectedRoutineId,
     logs: state.logs,
+    exerciseNotes: state.exerciseNotes,
   });
 
   const handleAuth = async (mode: 'signin' | 'signup') => {
@@ -225,6 +232,14 @@ export function DataScreen({
           : await signIn(email, password);
       if (error) {
         notify(authErrorMessage(error), 'error');
+        // Ya tiene cuenta: al login, como en la otra respuesta de abajo.
+        const code = (error as { code?: string }).code;
+        if (
+          mode === 'signup' &&
+          (code === 'user_already_exists' || code === 'email_exists')
+        ) {
+          setAuthMode('signin');
+        }
       } else if (
         mode === 'signup' &&
         !data.session &&
@@ -234,6 +249,7 @@ export function DataScreen({
         // tiene cuenta confirmada (para no revelar qué emails existen). No envía
         // ningún correo, así que no hay que mandar al usuario a esperar un código.
         notify(t('Ese email ya tiene cuenta. Inicia sesión.'), 'error');
+        setAuthMode('signin');
       } else if (mode === 'signup' && !data.session) {
         setPending({ kind: 'signup', email: email.trim() });
         setCode('');
@@ -244,7 +260,7 @@ export function DataScreen({
         notify(t('Sesión iniciada'), 'success');
       }
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setBusyAction(null);
     }
@@ -412,7 +428,7 @@ export function DataScreen({
         setLastSync(await getLastSync(user.id));
         if (announce) notify(t('Sincronizado'), 'success');
       } catch (e) {
-        if (announce) notify((e as Error).message, 'error');
+        if (announce) notify(cloudErrorMessage(e), 'error');
       } finally {
         setBusyAction(null);
       }
@@ -675,7 +691,7 @@ export function DataScreen({
       setLastSync(await getLastSync(user.id));
       notify(t('Copia subida a la nube'), 'success');
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setBusyAction(null);
     }
@@ -701,7 +717,7 @@ export function DataScreen({
       setLastSync(await getLastSync(user.id));
       notify(t('Datos restaurados desde la nube'), 'success');
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setBusyAction(null);
     }
@@ -772,11 +788,17 @@ export function DataScreen({
                     setCode(v.replace(/\D/g, '').slice(0, OTP_MAX_LENGTH))
                   }
                   keyboardType="number-pad"
+                  // iOS propone el código del correo. En Android el campo va
+                  // fuera del autorrelleno (si no, el gestor de contraseñas
+                  // guarda el código como usuario), así que ahí la pista de
+                  // código no serviría de nada.
                   textContentType="oneTimeCode"
-                  autoComplete="one-time-code"
+                  autoComplete={Platform.OS === 'ios' ? 'one-time-code' : 'off'}
+                  importantForAutofill="no"
                   maxLength={OTP_MAX_LENGTH}
                 />
               )}
+              {recovering && <AutofillUsername email={pending.email} />}
               {recovering && (
                 <PasswordField
                   value={newPassword}
@@ -877,10 +899,14 @@ export function DataScreen({
           ) : (
             <>
               <Text style={styles.actionSubtitle}>
-                {t(
-                  'Crea una cuenta para guardar tus datos en la nube y usarlos en varios dispositivos. La app funciona igual sin cuenta.'
-                )}
+                {authMode === 'signup'
+                  ? t('Crea la cuenta con tu email y una contraseña.')
+                  : t(
+                      'Inicia sesión para guardar tus datos en la nube y usarlos en varios dispositivos. La app funciona igual sin cuenta.'
+                    )}
               </Text>
+              {/* `username` para el gestor de contraseñas: es lo que guarda
+                  como usuario junto a la contraseña. */}
               <TextInput
                 style={styles.input}
                 placeholder={t('Email')}
@@ -890,50 +916,71 @@ export function DataScreen({
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoCorrect={false}
+                textContentType="username"
+                autoComplete="email"
               />
-              <TextInput
-                style={styles.input}
-                placeholder={t('Contraseña')}
-                placeholderTextColor={theme.colors.textMuted}
+              <PasswordField
                 value={password}
                 onChangeText={setPassword}
-                secureTextEntry
-                autoCapitalize="none"
+                placeholder={t('Contraseña')}
+                isNew={authMode === 'signup'}
               />
-              <Button
-                title={
-                  busyAction === 'signin' ? t('Entrando…') : t('Iniciar sesión')
-                }
-                onPress={() => handleAuth('signin')}
-                disabled={busy}
-                size="large"
-              />
-              {/* Solo cuentan para "Crear cuenta": van justo encima de él. */}
-              <LegalAcceptanceChecks
-                acceptedTerms={acceptedTerms}
-                onToggleTerms={() => setAcceptedTerms((v) => !v)}
-                acceptedHealth={acceptedHealth}
-                onToggleHealth={() => setAcceptedHealth((v) => !v)}
-                onOpenDoc={setLegalDoc}
-              />
-              <Button
-                title={
-                  busyAction === 'signup' ? t('Creando…') : t('Crear cuenta')
-                }
-                variant="secondary"
-                onPress={() => handleAuth('signup')}
-                disabled={busy}
-              />
-              <Button
-                title={
-                  busyAction === 'recover'
-                    ? t('Enviando…')
-                    : t('¿Has olvidado la contraseña?')
-                }
-                variant="secondary"
-                onPress={handleForgotPassword}
-                disabled={busy}
-              />
+              {authMode === 'signup' ? (
+                <>
+                  <LegalAcceptanceChecks
+                    acceptedTerms={acceptedTerms}
+                    onToggleTerms={() => setAcceptedTerms((v) => !v)}
+                    acceptedHealth={acceptedHealth}
+                    onToggleHealth={() => setAcceptedHealth((v) => !v)}
+                    onOpenDoc={setLegalDoc}
+                  />
+                  <Button
+                    title={
+                      busyAction === 'signup'
+                        ? t('Creando…')
+                        : t('Crear cuenta')
+                    }
+                    onPress={() => handleAuth('signup')}
+                    disabled={busy}
+                    size="large"
+                  />
+                  <Button
+                    title={t('¿Ya tienes cuenta? Iniciar sesión')}
+                    variant="secondary"
+                    onPress={() => setAuthMode('signin')}
+                    disabled={busy}
+                  />
+                </>
+              ) : (
+                <>
+                  <Button
+                    title={
+                      busyAction === 'signin'
+                        ? t('Entrando…')
+                        : t('Iniciar sesión')
+                    }
+                    onPress={() => handleAuth('signin')}
+                    disabled={busy}
+                    size="large"
+                  />
+                  <Button
+                    title={
+                      busyAction === 'recover'
+                        ? t('Enviando…')
+                        : t('¿Has olvidado la contraseña?')
+                    }
+                    variant="secondary"
+                    onPress={handleForgotPassword}
+                    disabled={busy}
+                  />
+                  <Button
+                    title={t('¿No tienes cuenta? Crear cuenta')}
+                    variant="secondary"
+                    onPress={() => setAuthMode('signup')}
+                    disabled={busy}
+                  />
+                </>
+              )}
             </>
           )}
         </View>
@@ -1281,6 +1328,7 @@ export function DataScreen({
         }}
       >
         <View style={styles.modalFields}>
+          {!!user?.email && <AutofillUsername email={user.email} />}
           <PasswordField
             value={currentPassword}
             onChangeText={setCurrentPassword}

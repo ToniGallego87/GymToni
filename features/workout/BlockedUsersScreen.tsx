@@ -22,6 +22,7 @@ import {
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { t } from '@lib/i18n';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import { useSession } from '@lib/cloud/auth';
 import { getProfilesByIds, ProfileLite } from '@lib/cloud/social';
 import { registerSocialMemoryCache } from '@lib/socialCache';
@@ -108,7 +109,7 @@ export function BlockedUsersScreen({
         type: 'success',
       });
     } catch (e) {
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     } finally {
       setBusyId(null);
     }

@@ -65,8 +65,28 @@ export interface ExerciseLog {
   order: number;
   rawInput: string;
   parsedSets: ParsedSet[];
+  // LEGADO: nota de este ejercicio en ESTE entreno (hasta 0.9). La nota pasó a
+  // ser de la rutina y el ejercicio (`ExerciseNote`): esta ya no se escribe,
+  // se conserva tal cual al reguardar el entreno y, mientras el ejercicio no
+  // tenga nota propia, las de todas las semanas se enseñan juntas con su fecha
+  // (ver lib/exerciseNotes.ts).
   notes?: string;
   timestamp: number;
+}
+
+/**
+ * Nota de un ejercicio en una rutina: sale en ese ejercicio cada vez que se
+ * entrena la rutina, en cualquier día que lo tenga. Es tuya aunque la rutina
+ * sea de otra persona (enlazada de Comunidad), por eso no va dentro de la
+ * rutina. `exerciseKey` es la identidad del ejercicio (lib/exerciseIdentity).
+ * Borrar la nota es dejarla vacía: así manda sobre las notas viejas por semana.
+ */
+export interface ExerciseNote {
+  id: string;
+  routineId: string;
+  exerciseKey: string;
+  text: string;
+  updatedAt: number;
 }
 
 /**
@@ -86,12 +106,16 @@ export interface CardioEntryData {
 export interface CardioLog {
   id: string;
   type: string;
-  // Texto editable ("Andar en cinta: 20min, 5kmh | …"). Convive con `entries`
-  // mientras haya móviles sin actualizar que solo entienden el texto: hasta
-  // entonces, si los dos no cuadran, manda el texto.
-  rawInput: string;
-  // Las entradas estructuradas, derivadas del texto al guardar.
-  entries?: CardioEntryData[];
+  // Las entradas (una por esfuerzo): la fuente de verdad del cardio, lo que se
+  // registra, se edita y se calcula.
+  entries: CardioEntryData[];
+  // LEGADO: el texto de antes de las entradas ("Andar en cinta: 20min, 5kmh |
+  // …"). En memoria no vive: `normalizeAppData` lo convierte en entradas al
+  // cargar una copia JSON antigua. En `cardio_logs.raw_input` se sigue
+  // escribiendo, sacado de las entradas, para los móviles sin actualizar
+  // (`formatCardioRaw`); si al leer no cuadra con las filas, manda él
+  // (`reconcileCardioEntries`).
+  rawInput?: string;
   duration?: number;
   distance?: number;
   pace?: string;
@@ -132,6 +156,9 @@ export interface WorkoutAppData {
   // de la activa: seleccionar una rutina no la activa (ver WorkoutContext).
   selectedRoutineId?: string;
   logs: WorkoutLog[];
+  // Notas por rutina y ejercicio. Opcional: las copias de antes no las traen
+  // (entonces valen las notas por semana de los entrenos, ver ExerciseLog).
+  exerciseNotes?: ExerciseNote[];
 }
 
 export type WorkoutState = WorkoutAppData;
@@ -150,4 +177,5 @@ export type WorkoutAction =
       type: 'UPDATE_DAY';
       payload: { routineId: string; dayId: string; day: WorkoutDay };
     }
+  | { type: 'SET_EXERCISE_NOTE'; payload: ExerciseNote }
   | { type: 'CLEAR_DATA' };

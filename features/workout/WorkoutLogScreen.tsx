@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
+  AppState,
   View,
   Text,
   StyleSheet,
@@ -25,6 +26,8 @@ import {
 } from 'react-native-safe-area-context';
 import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
+import { useExerciseNoteOf } from '@hooks/useExerciseNotes';
+import { nextExerciseNote, upsertExerciseNote } from '@lib/exerciseNotes';
 import { useAfterFirstPaint } from '@hooks/useDeferredReady';
 // expo-notifications does not support web; load it only on native platforms
 const Notifications: typeof import('expo-notifications') | null =
@@ -67,17 +70,17 @@ import {
   takenStrengthDates,
 } from '@lib/weeks';
 import {
+  cardioEntryDataOf,
+  cardioLogFromEntries,
   isCardioOnlyLog,
   lastCardioEntryByDiscipline,
   recentCustomDisciplines,
   weightForTimestamp,
-  withCardioEntries,
 } from '@lib/cardio';
 import {
   MAX_SET_REPS,
   MAX_SET_WEIGHT_KG,
   formatSeriesString,
-  parseCardioString,
   parseSeriesString,
 } from '@lib/parsers';
 import {
@@ -94,6 +97,7 @@ import {
   WorkoutDay,
   WorkoutLog,
   ExerciseLog,
+  CardioEntryData,
   CardioLog,
   ParsedSet,
   WorkoutExercise,
@@ -153,6 +157,9 @@ interface WorkoutLogScreenProps {
   // Abrir la ficha de la rutina a la que pertenece este día (con él desplegado).
   onOpenRoutine?: () => void;
 }
+
+// Pausa tras la última tecla antes de guardar la nota de un ejercicio.
+const NOTE_SAVE_DELAY_MS = 600;
 
 // Lado de la × que salta el descanso. El icono ES el botón (disco lleno con el
 // aspa recortada), así que el tamaño del dibujo y el del control coinciden.
@@ -285,6 +292,14 @@ export function WorkoutLogScreen({
   const [sessionCardioId] = useState(
     () => existingLog?.cardio?.id ?? generateId()
   );
+  // Lo del cardio que esta pantalla no edita (notas que junta la fusión de
+  // sesiones del mismo día, distancia, ritmo): se conserva al guardar, o
+  // rehacer el cardio desde las entradas lo borraba.
+  const [sessionCardioKept] = useState(() => ({
+    notes: existingLog?.cardio?.notes,
+    distance: existingLog?.cardio?.distance,
+    pace: existingLog?.cardio?.pace,
+  }));
   // Mismo motivo para `createdAt` (con él se ordenan y agrupan las semanas): si
   // se recalcula en cada guardado, la sesión se va desplazando hacia delante.
   const [sessionCreatedAt] = useState(
@@ -375,20 +390,17 @@ export function WorkoutLogScreen({
     {} as Record<string, ParsedSet[]>
   );
 
-  const initialNotes = sessionExercises.reduce(
-    (acc, ex) => {
-      if (existingLog) {
-        const exerciseLog = existingLog.exercises.find(
-          (e: ExerciseLog) => e.exerciseId === ex.id
-        );
-        if (exerciseLog && exerciseLog.notes) {
-          return { ...acc, [ex.id]: exerciseLog.notes };
-        }
-      }
-      return acc;
-    },
-    {} as Record<string, string>
-  );
+  // Notas VIEJAS de este entreno (una por ejercicio y semana, hasta 0.9). Ya no
+  // se escriben, pero se conservan al reguardar el entreno: son las que se
+  // enseñan juntas mientras el ejercicio no tenga nota propia (ver
+  // lib/exerciseNotes.ts), y en los móviles sin actualizar.
+  const [legacyExerciseNotes] = useState<Record<string, string>>(() => {
+    const notes: Record<string, string> = {};
+    for (const exerciseLog of existingLog?.exercises ?? []) {
+      if (exerciseLog.notes) notes[exerciseLog.exerciseId] = exerciseLog.notes;
+    }
+    return notes;
+  });
 
   // El cardio ya NO se fusiona con la fuerza: son dos sesiones distintas del
   // mismo día, cada una con su log, su nota y su borrado. Antes un día con las
@@ -396,9 +408,9 @@ export function WorkoutLogScreen({
   // fuerza, o al revés), y eso ataba las dos: el registro de fuerza pedía
   // cardio al pie, el detalle de un entreno lo mostraba, borrar la fuerza
   // preguntaba por el cardio y la nota era la misma para las dos.
-  const initialCardioInput = cardioOnly
-    ? (existingLog?.cardio?.rawInput ?? '').trim()
-    : '';
+  const initialCardioEntries = cardioOnly
+    ? cardioEntryDataOf(existingLog?.cardio)
+    : [];
 
   // Estado para almacenar las series agregadas por cada ejercicio
   const [exerciseSets, setExerciseSets] =
@@ -408,12 +420,11 @@ export function WorkoutLogScreen({
   const exerciseSetsRef = useRef(exerciseSets);
   exerciseSetsRef.current = exerciseSets;
 
-  const [exerciseNotes, setExerciseNotes] =
-    useState<Record<string, string>>(initialNotes);
-  const [cardioInput, setCardioInput] = useState(initialCardioInput);
+  const [cardioEntries, setCardioEntries] =
+    useState<CardioEntryData[]>(initialCardioEntries);
   // Nota de la SESIÓN: el contexto del día ("gym lleno, cambié banca por
   // mancuernas"), lo único que explica los datos raros al revisar el histórico.
-  // Distinta de las notas por ejercicio (exerciseNotes) y, desde que cardio y
+  // Distinta de las notas por ejercicio (de la rutina, getExerciseNote) y, desde que cardio y
   // fuerza son sesiones aparte, propia de CADA una: la nota del cardio ya no es
   // la del entreno de fuerza de ese mismo día.
   const [sessionNote, setSessionNote] = useState(
@@ -445,6 +456,82 @@ export function WorkoutLogScreen({
       routine.days.some((d) => d.id === selectedDay.id)
     );
     return owningRoutine?.id || state.activeRoutineId || '';
+  };
+
+  // ── Nota de cada ejercicio: de la rutina, no de este entreno ──────────────
+  // Sale cada vez que se entrena el ejercicio en esta rutina (lib/exerciseNotes).
+  // Lo tecleado se ve al momento (`noteDrafts`) y se guarda en la rutina tras
+  // una pausa (cada tecla sería una escritura en la BD y una subida a la nube),
+  // o al salir de la pantalla.
+  const exerciseNoteOf = useExerciseNoteOf();
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const getExerciseNote = (exercise: WorkoutExercise): string =>
+    noteDrafts[exercise.id] ??
+    exerciseNoteOf(getRoutineIdForDay(), {
+      name: exercise.name,
+      catalogId: exercise.catalogId,
+    });
+  // Lo pendiente de guardar, por ejercicio, y la lista de notas al día aunque
+  // el reducer aún no haya repintado (dos guardados seguidos no deben crear dos
+  // notas para el mismo ejercicio).
+  const pendingNotesRef = useRef<
+    Record<string, { exercise: WorkoutExercise; text: string }>
+  >({});
+  const noteSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedNotesRef = useRef(state.exerciseNotes);
+  savedNotesRef.current = state.exerciseNotes;
+  const flushExerciseNotes = () => {
+    if (noteSaveTimerRef.current) {
+      clearTimeout(noteSaveTimerRef.current);
+      noteSaveTimerRef.current = null;
+    }
+    const pending = Object.values(pendingNotesRef.current);
+    if (!pending.length) return;
+    // Sin rutina (el día ya no está en ninguna y no hay activa) la nota no
+    // tiene dónde guardarse: se queda pendiente en vez de tirarla.
+    const routineId = getRoutineIdForDay();
+    if (!routineId) return;
+    pendingNotesRef.current = {};
+    for (const { exercise, text } of pending) {
+      const note = nextExerciseNote(
+        savedNotesRef.current,
+        routineId,
+        { name: exercise.name, catalogId: exercise.catalogId },
+        // Solo espacios = sin nota (vacía, que manda sobre las viejas).
+        text.trim() ? text : '',
+        resolveExerciseKey,
+        Date.now(),
+        generateId
+      );
+      savedNotesRef.current = upsertExerciseNote(savedNotesRef.current, note);
+      dispatch({ type: 'SET_EXERCISE_NOTE', payload: note });
+    }
+  };
+  const flushExerciseNotesRef = useRef(flushExerciseNotes);
+  flushExerciseNotesRef.current = flushExerciseNotes;
+  // Se guarda también al salir de la pantalla y al irse la app a segundo
+  // plano: cerrarla justo al escribir (o que Android la mate en segundo plano)
+  // no debe perder la nota.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') flushExerciseNotesRef.current();
+    });
+    return () => {
+      subscription.remove();
+      flushExerciseNotesRef.current();
+    };
+  }, []);
+  const handleExerciseNoteChange = (
+    exercise: WorkoutExercise,
+    text: string
+  ) => {
+    setNoteDrafts((prev) => ({ ...prev, [exercise.id]: text }));
+    pendingNotesRef.current[exercise.id] = { exercise, text };
+    if (noteSaveTimerRef.current) clearTimeout(noteSaveTimerRef.current);
+    noteSaveTimerRef.current = setTimeout(
+      () => flushExerciseNotesRef.current(),
+      NOTE_SAVE_DELAY_MS
+    );
   };
 
   // ¿Semana de descarga? La marca vive en cada log del bloque (semana). Se decide
@@ -1244,19 +1331,24 @@ export function WorkoutLogScreen({
         order: ex.order,
         rawInput,
         parsedSets: exSets,
-        // Vaciar la nota es borrarla: no se guarda una cadena vacía.
-        notes: exerciseNotes[ex.id]?.trim() || undefined,
+        // La nota vieja de este entreno, intacta (la de ahora es de la rutina).
+        notes: legacyExerciseNotes[ex.id],
         // Hora de su última serie; sin series, la del inicio de la sesión.
         timestamp: exerciseStampRef.current[ex.id] ?? sessionStartRef.current,
       };
     });
 
-    // Con sus entradas estructuradas (una fila por esfuerzo, como las series).
-    const cardioLog: CardioLog | undefined = cardioInput.trim()
-      ? withCardioEntries({
-          ...(parseCardioString(cardioInput) as Omit<CardioLog, 'id'>),
-          id: sessionCardioId,
-        })
+    // Una entrada por esfuerzo (como las series); sin entradas no hay cardio.
+    const cardioLog: CardioLog | undefined = cardioEntries.length
+      ? {
+          ...cardioLogFromEntries(
+            sessionCardioId,
+            cardioEntries,
+            sessionCardioKept.notes
+          ),
+          distance: sessionCardioKept.distance,
+          pace: sessionCardioKept.pace,
+        }
       : undefined;
 
     // Al reasignar la fecha hay que mover también `createdAt`: es con lo que se
@@ -1356,10 +1448,11 @@ export function WorkoutLogScreen({
     setPendingDeload(isDeloadSession ? 'unmark' : 'mark');
   };
 
-  // Las series se autoguardan al añadirlas/borrarlas, pero el cardio y las notas
-  // no persisten al teclearse: sin esto, salir con "Volver" tras escribir un
-  // cardio o una nota los perdería. Se vuelca el estado en cuanto cambian (si ya
-  // hay algo que guardar), de modo que salir por cualquier vía es seguro.
+  // Las series se autoguardan al añadirlas/borrarlas, pero el cardio y la nota
+  // de la sesión no persisten al teclearse: sin esto, salir con "Volver" tras
+  // escribir un cardio o una nota los perdería. Se vuelca el estado en cuanto
+  // cambian (si ya hay algo que guardar), de modo que salir por cualquier vía es
+  // seguro. Las notas de los ejercicios van aparte, a la rutina.
   const cardioNotesMountedRef = useRef(false);
   useEffect(() => {
     if (!cardioNotesMountedRef.current) {
@@ -1370,7 +1463,7 @@ export function WorkoutLogScreen({
       log ||
       existingLog ||
       hasInsertedData ||
-      cardioInput.trim() ||
+      cardioEntries.length ||
       sessionNote.trim()
     ) {
       autoSaveWorkout(exerciseSets);
@@ -1378,12 +1471,7 @@ export function WorkoutLogScreen({
     // Solo depende de cardio y notas a propósito: las series ya persisten por su
     // cuenta y añadir exerciseSets aquí duplicaría el guardado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardioInput, exerciseNotes, sessionNote]);
-
-  // Nota de un ejercicio: se escribe en su tarjeta y se autoguarda (el efecto
-  // de cardio y notas la vuelca). Vaciarla es borrarla.
-  const handleExerciseNoteChange = (exerciseId: string, text: string) =>
-    setExerciseNotes((prev) => ({ ...prev, [exerciseId]: text }));
+  }, [cardioEntries, sessionNote]);
 
   // Fecha del subtítulo: la misma forma que el historial y el Detalle.
   const getSubtitleDate = (): string => weekdayDayMonth(selectedDate);
@@ -1549,7 +1637,7 @@ export function WorkoutLogScreen({
   );
   // En cardio, los retos de cardio en cuanto hay algo apuntado (se autoguarda
   // al meterlo): no hay "día terminado" que esperar.
-  const hasCardioInput = cardioOnly && !!cardioInput.trim();
+  const hasCardioInput = cardioOnly && cardioEntries.length > 0;
   const sessionChallenges = useMemo(() => {
     if (!allExercisesDone && !hasCardioInput) return null;
     const category = cardioOnly ? 'cardio' : 'strength';
@@ -1842,7 +1930,8 @@ export function WorkoutLogScreen({
                         done: sets.filter(
                           (s) => s.weight !== -1 && s.reps !== -1 && !s.extra
                         ).length,
-                        hasNote: !!exerciseNotes[id]?.trim(),
+                        hasNote:
+                          !!exercise && !!getExerciseNote(exercise).trim(),
                         target: effectiveTargetSets(exercise?.targetSets),
                         completed,
                         trend:
@@ -1946,9 +2035,9 @@ export function WorkoutLogScreen({
                           handleFinishExercise(exercise.id)
                         }
                         onNotesChange={(text) =>
-                          handleExerciseNoteChange(exercise.id, text)
+                          handleExerciseNoteChange(exercise, text)
                         }
-                        notes={exerciseNotes[exercise.id]}
+                        notes={getExerciseNote(exercise)}
                         draft={inputDraftsRef.current[exercise.id]}
                         onDraftChange={(next) => {
                           inputDraftsRef.current[exercise.id] = next;
@@ -2007,8 +2096,8 @@ export function WorkoutLogScreen({
             lo que ataba las dos cosas en un mismo log. */}
             {cardioOnly && (
               <CardioInputField
-                value={cardioInput}
-                onChangeText={setCardioInput}
+                entries={cardioEntries}
+                onChangeEntries={setCardioEntries}
                 accent={dayAccent}
                 lastEntries={lastCardioEntries}
                 customDisciplines={customCardioDisciplines}

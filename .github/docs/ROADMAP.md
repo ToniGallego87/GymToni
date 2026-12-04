@@ -61,7 +61,7 @@ requisito previo de anuncios, suscripción e iOS.
 
 ## Funcionalidades a simplificar
 
-- [ ] **Cardio: retirar el texto `raw_input` cuando todos los móviles lo
+- [x] **Cardio: retirar el texto `raw_input` cuando todos los móviles lo
       entiendan** — desde la 0.8.5 el cardio se guarda también en
       `cardio_entries` (una fila por entrada), pero el texto sigue siendo la
       verdad: si las filas no cuadran con él, manda el texto, porque un móvil
@@ -377,16 +377,17 @@ primero porque sin ellas no se publica.
       (verificado con curl). Falta probarlo en el móvil (aviso pendiente →
       cerrar sesión → entrar: sigue ahí).
       **Esfuerzo:** medio.
-- [ ] **Pedir la contraseña antes de borrar la cuenta** — en el popup de
+- [x] **Pedir la contraseña antes de borrar la cuenta** — en el popup de
       "Eliminar la cuenta", además de la casilla, pedir la contraseña y
       comprobarla antes de llamar a la función. Las tiendas no lo exigen.
       **Por qué:** protege una acción irreversible si alguien coge el móvil
       desbloqueado.
       **Archivos:** `features/workout/DataScreen.tsx` (`handleDeleteAccount`,
       popup de borrar), `lib/cloud/auth.ts` (`signIn`).
-      **Estado (2026-11-04):** hecho en código; falta probarlo en el móvil.
+      **Estado (2026-12-02):** probado en el móvil (con contraseña mala no
+      deja borrar).
       **Esfuerzo:** bajo.
-- [ ] **Cambiar la contraseña con la sesión iniciada** — hoy solo se cambia
+- [x] **Cambiar la contraseña con la sesión iniciada** — hoy solo se cambia
       cerrando sesión y usando "¿Has olvidado la contraseña?". Un "Cambiar
       contraseña" en el bloque de sesión de Datos y nube, con la misma
       contraseña nueva con ojo que la recuperación (`updatePassword` ya
@@ -396,7 +397,7 @@ primero porque sin ellas no se publica.
       era débil) no debería exigir salir de la cuenta.
       **Archivos:** `features/workout/DataScreen.tsx` (rama `session && user`
       del bloque de cuenta), `components/PasswordField.tsx`, `lib/cloud/auth.ts`.
-      **Estado (2026-11-04):** hecho en código; falta probarlo en el móvil.
+      **Estado (2026-12-02):** probado en el móvil.
       **Esfuerzo:** bajo.
 - [ ] **Sesión guardada al arrancar sin red** — al abrir la app sin conexión y
       con el token caducado, Supabase da una sesión vacía aunque siga guardada:
@@ -435,7 +436,7 @@ primero porque sin ellas no se publica.
       **Estado (2026-11-07):** hecho en código con la marca en el store
       (`fromCloud` en `useMyProfile`), sin SQL; falta probarlo en el móvil.
       **Esfuerzo:** bajo.
-- [ ] **"Cerrar sesión" sin red y con el token caducado** — supabase-js, sin
+- [x] **"Cerrar sesión" sin red y con el token caducado** — supabase-js, sin
       red y con el token caducado, devuelve el error sin borrar la sesión
       guardada: el popup terminaba y se seguía dentro. Ahora, si la sesión
       sigue guardada, se borra de este móvil igualmente (los demás
@@ -445,8 +446,8 @@ primero porque sin ellas no se publica.
       **Archivos:** `lib/cloud/auth.ts:108` (`signOut`, plan B con
       `_removeSession`), `components/SignOutConfirmModal.tsx` (`handleConfirm`),
       `components/AccountDeletionPrompt.tsx` (`handleSignOut`).
-      **Estado (2026-11-07):** hecho en código; falta probarlo en el móvil
-      (modo avión con la sesión de más de una hora → "Cerrar sesión").
+      **Estado (2026-12-02):** probado en el móvil (reloj adelantado 2 h +
+      modo avión → "Cerrar sesión": sale y sigue fuera al volver la red).
       **Esfuerzo:** bajo.
 - [ ] **Copias de Comunidad por cuenta** — las copias sociales (tablón, listas
       de seguir, perfiles ajenos, rutinas públicas) van marcadas con la cuenta

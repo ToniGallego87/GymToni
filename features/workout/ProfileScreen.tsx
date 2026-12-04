@@ -382,19 +382,18 @@ export function ProfileScreen({
                     ? t(
                         'Tu foto y tu nombre son lo que ve la gente en Comunidad.'
                       )
-                    : t(
-                        'El perfil público vive en tu cuenta: sin ella no se puede completar. Créala en Datos y nube.'
-                      )}
+                    : t('Inicia sesión para tener perfil público.')}
                 </Text>
               )}
             </View>
           </View>
           {/* Sin cuenta el perfil público no se puede completar: el único
-              botón del cuerpo es el que lleva a crearla. Con cuenta, editar
+              botón del cuerpo lleva a iniciar sesión (y desde ahí, a crearla).
+              Con cuenta, editar
               vive en el lápiz de la esquina de esta tarjeta. */}
           {!profileUnknown && !hasAccount && (
             <Button
-              title={t('Crear cuenta')}
+              title={t('Iniciar sesión')}
               variant="primary"
               size="medium"
               onPress={() => onOpenAccount?.()}

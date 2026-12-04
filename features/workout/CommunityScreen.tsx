@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -36,6 +36,7 @@ import {
 import { subscribeTheme } from '@lib/themeStore';
 import { t } from '@lib/i18n';
 import { useSession } from '@lib/cloud/auth';
+import { cloudErrorMessage, isOfflineError } from '@lib/cloud/errors';
 import {
   isSocialCacheOwner,
   readSocialCache,
@@ -158,16 +159,23 @@ function storeBoard(
   );
 }
 
-/** Siembra `boardCache` desde el disco. Devuelve lo sembrado, o null. */
-async function hydrateBoard(tab: Tab) {
+/**
+ * Siembra `boardCache` desde el disco. Devuelve lo sembrado, o null. `anyAge`:
+ * vale aunque haya caducado (la red ya ha fallado, ver `readSocialCache`). Esa
+ * copia vieja se enseña, pero NO se siembra: en memoria contaría como buena el
+ * resto de la sesión y se saltaría el tope de 7 días al volver a la pestaña.
+ */
+async function hydrateBoard(tab: Tab, anyAge = false) {
   if (boardCache[tab]) return boardCache[tab];
-  const stored = await readSocialCache<StoredBoard>(`board_${tab}`);
+  const stored = await readSocialCache<StoredBoard>(`board_${tab}`, {
+    anyAge,
+  });
   if (!stored?.items?.length) return null;
   const board = {
     items: stored.items,
     avatars: new Map(stored.avatars ?? []),
   };
-  boardCache[tab] = board;
+  if (!anyAge) boardCache[tab] = board;
   return board;
 }
 
@@ -202,6 +210,9 @@ export function CommunityScreen({
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
 
   const [tab, setTab] = useState<Tab>('popular');
+  // Pestaña a la vista ahora mismo, para las cargas que terminan tarde.
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
   const [intensity, setIntensity] = useState<IntensityFilter>('all');
   // Raíl de intensidad desplegado (lo abre su botón del raíl de pestañas).
   const [intensityOpen, setIntensityOpen] = useState(false);
@@ -225,13 +236,19 @@ export function CommunityScreen({
   // Segundo tramo de la carga (fotos, series y comentarios): el tablón ya está
   // pintado, pero las tarjetas aún van a cambiar. Una rueda al pie lo dice.
   const [loadingMeta, setLoadingMeta] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // `offline`: el fallo es de red; se enseña "Sin conexión" en vez del mensaje
+  // crudo ("popular_routines: TypeError: Network request failed").
+  const [error, setError] = useState<{
+    message: string;
+    offline: boolean;
+  } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [toast, setToast] = useState<{
     message: string;
     type: 'success' | 'error';
-    // Aviso con salida: "inicia sesión para…" lleva a la pantalla de cuenta.
-    action?: 'sign-in';
+    // Aviso con salida: "inicia sesión para…" lleva a la pantalla de cuenta;
+    // el de la copia vieja sin red, a reintentar.
+    action?: 'sign-in' | 'retry';
   } | null>(null);
 
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
@@ -258,6 +275,8 @@ export function CommunityScreen({
         setLoading(true);
         setError(null);
       }
+      // La lista ya está pintada con lo recién traído.
+      let listShown = false;
       try {
         let rows: RoutineItem[] = [];
         if (tab === 'popular') {
@@ -306,6 +325,7 @@ export function CommunityScreen({
           setItems(rows);
           setLoading(false);
         }
+        listShown = true;
         if (rows.length && !background) setLoadingMeta(true);
         const avs = await getProfilesByIds(rows.map((r) => r.owner_id));
         if (stale()) return;
@@ -335,8 +355,28 @@ export function CommunityScreen({
           // Sin totales: las tarjetas se quedan sin distintivo.
         }
       } catch (e) {
-        if (!background) {
-          setError((e as Error).message);
+        // Si la lista ya llegó y lo que falla es lo de después (fotos), se
+        // queda la lista buena: ni copia vieja ni error encima.
+        if (!background && !listShown) {
+          const offline = isOfflineError(e);
+          // Sin red y sin copia reciente: lo último que se vio, aunque tenga
+          // más de una semana, antes que una pantalla vacía.
+          const old = offline ? await hydrateBoard(tab, true) : null;
+          // Cambio de cuenta o de pestaña mientras se leía el disco: lo que
+          // hay en pantalla ya es de otra carga.
+          if (stale() || tabRef.current !== tab) return;
+          if (old) {
+            setItems(old.items);
+            setAvatars(old.avatars);
+            // Que no pase por actual: puede tener semanas.
+            setToast({
+              message: t('Sin conexión: es lo último que viste'),
+              type: 'error',
+              action: 'retry',
+            });
+          } else {
+            setError({ message: cloudErrorMessage(e), offline });
+          }
           setLoading(false);
         }
       } finally {
@@ -484,7 +524,13 @@ export function CommunityScreen({
 
         await refreshCommunityNews(user.id);
       } catch {
-        // Sin red: no se avisa esta vez.
+        // Sin red: no se avisa esta vez, y los contadores son los últimos que
+        // se vieron aunque tengan más de una semana (mejor que "—").
+        const old = await readSocialCache<{
+          followers: number;
+          following: number;
+        }>(`counts_${user.id}`, { anyAge: true });
+        if (alive && old) setSocialCounts((prev) => prev ?? old);
       }
     });
     return () => {
@@ -500,7 +546,7 @@ export function CommunityScreen({
 
   const handleToggleLike = async (item: RoutineItem) => {
     if (!user) {
-      notifySignIn(t('Crea una cuenta para dar like'));
+      notifySignIn(t('Inicia sesión para dar like'));
       return;
     }
     const liked = !!item.liked_by_me;
@@ -530,7 +576,7 @@ export function CommunityScreen({
             : r
         )
       );
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     }
   };
 
@@ -541,7 +587,7 @@ export function CommunityScreen({
     // Sin cuenta no hay sync, y una rutina enlazada vive del sync (sigue los
     // cambios de su autor): sin sesión el enlace quedaría congelado.
     if (!user) {
-      notifySignIn(t('Crea una cuenta para añadir rutinas'));
+      notifySignIn(t('Inicia sesión para añadir rutinas'));
       return;
     }
     setSavingId(item.id);
@@ -568,7 +614,7 @@ export function CommunityScreen({
       );
       recordRoutineSave(item.id, user.id).catch(() => {});
     } catch (e) {
-      notify((e as Error).message, 'error');
+      notify(cloudErrorMessage(e), 'error');
     } finally {
       setSavingId(null);
     }
@@ -794,12 +840,12 @@ export function CommunityScreen({
             <Text style={styles.meName}>{t('Sin cuenta')}</Text>
             <Text style={styles.noAccountHint}>
               {t(
-                'Crea una cuenta para añadir rutinas, dar like y seguir a gente'
+                'Inicia sesión para añadir rutinas, dar like y seguir a gente'
               )}
             </Text>
           </View>
           <Button
-            title={t('Crear cuenta')}
+            title={t('Iniciar sesión')}
             onPress={onOpenAccount}
             variant="primary"
             size="small"
@@ -1091,10 +1137,25 @@ export function CommunityScreen({
       <PublicRoutineCardSkeleton />
       <PublicRoutineCardSkeleton />
     </View>
+  ) : error?.offline ? (
+    <View style={styles.card}>
+      <GradientFill accent={theme.colors.primaryLine} />
+      <Text style={styles.emptyTitle}>{t('Sin conexión')}</Text>
+      <Text style={styles.hint}>
+        {t(
+          'Cuando vuelvas a tener internet verás aquí las rutinas de la comunidad.'
+        )}
+      </Text>
+      <Button
+        title={t('Reintentar')}
+        onPress={() => load(false)}
+        variant="secondary"
+      />
+    </View>
   ) : error ? (
     <View style={styles.card}>
       <GradientFill accent={theme.colors.error} />
-      <Text style={styles.hint}>{error}</Text>
+      <Text style={styles.hint}>{error.message}</Text>
       <Button
         title={t('Reintentar')}
         onPress={() => load(false)}
@@ -1128,7 +1189,7 @@ export function CommunityScreen({
             )
           : user
           ? t('Sigue a alguien para ver aquí sus rutinas públicas.')
-          : t('Crea una cuenta para seguir a gente y ver aquí sus rutinas.')}
+          : t('Inicia sesión para seguir a gente y ver aquí sus rutinas.')}
       </Text>
       {/* Sin sesión, "Siguiendo" no puede llenarse: la salida es la cuenta,
           y su botón ya está arriba, en la tarjeta de invitación. */}
@@ -1235,12 +1296,16 @@ export function CommunityScreen({
           message={toast.message}
           type={toast.type}
           actionLabel={
-            toast.action === 'sign-in' && onOpenAccount
-              ? t('Crear cuenta')
+            toast.action === 'retry'
+              ? t('Reintentar')
+              : toast.action === 'sign-in' && onOpenAccount
+              ? t('Iniciar sesión')
               : undefined
           }
           onAction={
-            toast.action === 'sign-in' && onOpenAccount
+            toast.action === 'retry'
+              ? () => load(false)
+              : toast.action === 'sign-in' && onOpenAccount
               ? onOpenAccount
               : undefined
           }

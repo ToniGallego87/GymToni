@@ -2,8 +2,10 @@ import type { WorkoutAppData } from '../../types';
 import { supabase } from '../supabase';
 import { t } from '../i18n';
 import { upsertTolerant } from './optionalColumns';
+import { isNetworkError } from './errors';
 import {
   cloudDayRow,
+  cloudExerciseNoteRow,
   cloudExerciseRow,
   cloudRoutineRow,
   own,
@@ -21,6 +23,7 @@ import {
   LogSetRow,
   CardioEntryRow,
   CardioLogRow,
+  ExerciseNoteRow,
   SETTING_ACTIVE_ROUTINE_ID,
   SETTING_SELECTED_ROUTINE_ID,
   SETTING_INITIALIZED,
@@ -141,14 +144,29 @@ export async function backupToCloud(
     await tombstoneMissing(table, tableRows, userId, now);
   }
   // Entradas de cardio: tabla nueva. Si aún no existe en la nube, la copia
-  // sigue valiendo (el texto de cardio_logs lleva el dato).
+  // sigue valiendo (el texto de cardio_logs lleva el dato). Sin red, falla.
   try {
     const entryRows = (rows.cardioEntries ?? []).map(mine);
     await upsertAll('cardio_entries', entryRows);
     await tombstoneMissing('cardio_entries', entryRows, userId, now);
   } catch (error) {
+    if (isNetworkError(error)) throw error;
     console.warn(
       'cardio_entries:',
+      error instanceof Error ? error.message : error
+    );
+  }
+  // Notas por rutina y ejercicio: tabla nueva, mismo trato.
+  try {
+    const noteRows = (rows.exerciseNotes ?? []).map((n) =>
+      cloudExerciseNoteRow(n, userId, now)
+    );
+    await upsertAll('exercise_notes', noteRows);
+    await tombstoneMissing('exercise_notes', noteRows, userId, now);
+  } catch (error) {
+    if (isNetworkError(error)) throw error;
+    console.warn(
+      'exercise_notes:',
       error instanceof Error ? error.message : error
     );
   }
@@ -229,8 +247,16 @@ export async function restoreFromCloud(
     fetchTable('log_sets'),
     fetchTable('cardio_logs'),
   ]);
-  // Tolerante, como en el backup: sin la tabla, el cardio sale de su texto.
-  const cardioEntries = await fetchTable('cardio_entries').catch(() => []);
+  // Tolerante, como en el backup: sin la tabla, el cardio sale de su texto. Sin
+  // red no: la restauración falla entera en vez de dar por buena una a medias.
+  const cardioEntries = await fetchTable('cardio_entries').catch((e) => {
+    if (isNetworkError(e)) throw e;
+    return [];
+  });
+  const exerciseNotes = await fetchTable('exercise_notes').catch((e) => {
+    if (isNetworkError(e)) throw e;
+    return [];
+  });
 
   const { data: us } = await supabase
     .from('user_settings')
@@ -262,6 +288,7 @@ export async function restoreFromCloud(
     logSets: logSets as unknown as LogSetRow[],
     cardioLogs: cardioLogs as unknown as CardioLogRow[],
     cardioEntries: cardioEntries as unknown as CardioEntryRow[],
+    exerciseNotes: exerciseNotes as unknown as ExerciseNoteRow[],
   };
   return rowsToAppData(rows);
 }

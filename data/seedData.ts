@@ -1,4 +1,5 @@
-import { parseCardioString, parseSeriesString } from '@lib/parsers';
+import { cardioEntriesFromRaw, cardioLogFromEntries } from '@lib/cardio';
+import { parseSeriesString } from '@lib/parsers';
 import { CardioLog, ExerciseLog, WorkoutLog } from '../types';
 import { WORKOUT_ROUTINES } from './workoutDays';
 
@@ -39,10 +40,7 @@ function createCardioLog(
 ): CardioLog | undefined {
   if (!rawInput?.trim()) return undefined;
 
-  return {
-    id: `${id}-cardio`,
-    ...parseCardioString(rawInput),
-  };
+  return cardioLogFromEntries(`${id}-cardio`, cardioEntriesFromRaw(rawInput));
 }
 
 function createSeedLog(entry: {
@@ -2142,7 +2140,7 @@ const ROUTINE_3_LOGS = [
 
 // Historial de ejemplo. Solo existe en DESARROLLO: en release la app arranca
 // vacía (ver `getSeedAppData`), pero construirlo costaba igual en cada arranque
-// —cada entrada pasa por `parseSeriesString`/`parseCardioString`— para tirarlo
+// —cada entrada pasa por `parseSeriesString`/`cardioEntriesFromRaw`— para tirarlo
 // después. Con `__DEV__` en falso, Metro además puede eliminar la rama entera.
 export const INITIAL_LOGS: WorkoutLog[] = !__DEV__
   ? []

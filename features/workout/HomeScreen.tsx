@@ -35,6 +35,7 @@ import {
   currentWeekDayState,
   getWeekImprovement,
   groupLogsIntoWeekBlocks,
+  hasEnoughDaysForAchievements,
   isDeloadBlock,
   isWeekCompleted,
   logsBeforeBlock,
@@ -1141,10 +1142,16 @@ export function HomeScreen({
                 // Los hitos solo tienen sentido en una semana ya cerrada: una
                 // pasada, o la actual si ya tiene todos sus días. Y una semana
                 // cerrada ya no se marca como descarga: los dos botones se
-                // turnan.
+                // turnan. Además hace falta al menos la mitad de los días
+                // entrenados: con menos no hay semana que celebrar.
                 const weekClosed = !isCurrentWeek || weekCompleted;
                 const canShowWeekAchievement =
-                  weekClosed && !!onShowWeekAchievement;
+                  weekClosed &&
+                  !!onShowWeekAchievement &&
+                  hasEnoughDaysForAchievements(
+                    completionGroupedByBlock[block] || [],
+                    activeDays
+                  );
                 const canToggleDeload = isCurrentWeek && !weekCompleted;
 
                 return (

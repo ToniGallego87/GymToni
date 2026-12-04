@@ -40,6 +40,7 @@ import type { GymIconName } from '../../components';
 import { WorkoutDay, WorkoutRoutine } from '../../types';
 import { getDisplayDayName, getTrainingAccent, theme } from '@lib/theme';
 import { t } from '@lib/i18n';
+import { cloudErrorMessage } from '@lib/cloud/errors';
 import {
   buildWorkoutExercises,
   createEmptyExercise,
@@ -482,7 +483,7 @@ export function RoutineDetailScreen({
       });
     } catch (e) {
       setIsPublic(!next);
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
     } finally {
       setPublishing(false);
     }
@@ -523,7 +524,7 @@ export function RoutineDetailScreen({
       await updateProfile(user.id, { display_name: name, is_public: true });
       await loadMyProfile(user.id, true);
     } catch (e) {
-      setToast({ message: (e as Error).message, type: 'error' });
+      setToast({ message: cloudErrorMessage(e), type: 'error' });
       setPublishing(false);
       return;
     }
