@@ -51,6 +51,7 @@ import {
 } from '@lib/cloud/auth';
 import { backupToCloud, restoreFromCloud } from '@lib/cloud/backup';
 import { syncNow, markSynced, getLastSync } from '@lib/cloud/sync';
+import { getOpenSpace, getSpaceOwner, markSpaceSynced } from '@lib/dataSpace';
 import { clearOutbox } from '@lib/db';
 import { saveAppData, loadAppData } from '@lib/storage';
 import type { WorkoutAppData } from '../../types';
@@ -405,6 +406,17 @@ export function DataScreen({
     if (data) dispatch({ type: 'SET_APP_DATA', payload: data });
   }, [dispatch]);
 
+  // ¿Están abiertos los datos de ESTA cuenta? (lib/spaces.ts) Al iniciar sesión
+  // hay un momento con los de sin cuenta aún abiertos, y si el cambio de
+  // espacio falla se quedan: subir, bajar o sincronizar entonces cruzaría lo de
+  // un espacio con la nube de otra cuenta ("Subir copia" la dejaría como espejo
+  // de lo de sin cuenta).
+  const spaceIsMine = (userId: string): boolean => {
+    if (getSpaceOwner() === userId) return true;
+    notify(t('Espera a que se carguen los datos de tu cuenta.'), 'error');
+    return false;
+  };
+
   const doSync = useCallback(
     async (announce: boolean) => {
       if (!user) return;
@@ -421,12 +433,28 @@ export function DataScreen({
         }
         return;
       }
+      if (getSpaceOwner() !== user.id) {
+        if (announce) {
+          notify(t('Espera a que se carguen los datos de tu cuenta.'), 'error');
+        }
+        return;
+      }
       setBusyAction('sync');
       try {
-        const { pulled } = await syncNow(user.id);
+        const { pulled, complete } = await syncNow(user.id);
         if (pulled > 0) await refreshFromDb();
+        if (complete) markSpaceSynced();
         setLastSync(await getLastSync(user.id));
-        if (announce) notify(t('Sincronizado'), 'success');
+        // Sin completar: ya había un sync en marcha o se cortó sin red. Lo
+        // pendiente sigue en la cola y sube en el próximo.
+        if (announce) {
+          notify(
+            complete
+              ? t('Sincronizado')
+              : t('No se ha podido sincronizar todo. Se reintentará sola.'),
+            complete ? 'success' : 'error'
+          );
+        }
       } catch (e) {
         if (announce) notify(cloudErrorMessage(e), 'error');
       } finally {
@@ -576,7 +604,7 @@ export function DataScreen({
     closeAccountModals();
     notify(
       t(
-        'Se eliminará en {n} días. Si cambias de idea, inicia sesión antes. Tus datos siguen en este móvil.',
+        'Se eliminará en {n} días. Si cambias de idea, inicia sesión antes y recuperarás tus datos.',
         { n: ACCOUNT_DELETION_GRACE_DAYS }
       ),
       'success'
@@ -680,7 +708,16 @@ export function DataScreen({
   // ── Reemplazar o borrar ──────────────────────────────────────────────────
 
   const handleCloudBackup = async () => {
-    if (!user) return;
+    if (!user || !spaceIsMine(user.id)) return;
+    // La copia deja la nube como ESPEJO de lo del móvil: con un espacio que aún
+    // no ha bajado su nube (cuenta recién entrada aquí), borraría lo de arriba.
+    if (getOpenSpace().awaitingCloud) {
+      notify(
+        t('Espera a que se sincronice tu cuenta antes de subir una copia.'),
+        'error'
+      );
+      return;
+    }
     setBusyAction('cloud-backup');
     try {
       const at = await backupToCloud(currentAppData(), user.id);
@@ -700,6 +737,7 @@ export function DataScreen({
   const handleRestore = async () => {
     if (!user) return;
     setShowRestoreConfirm(false);
+    if (!spaceIsMine(user.id)) return;
     setBusyAction('restore');
     try {
       const at = Date.now();
@@ -714,6 +752,7 @@ export function DataScreen({
       // Ya tenemos todo el estado de la nube: fija el cursor a este instante para
       // que el sync incremental parta de aquí y no vuelva a bajarlo entero.
       await markSynced(user.id, at);
+      markSpaceSynced();
       setLastSync(await getLastSync(user.id));
       notify(t('Datos restaurados desde la nube'), 'success');
     } catch (e) {
@@ -1266,13 +1305,13 @@ export function DataScreen({
 
       {/* Borrar la cuenta: al acabar el plazo es irreversible, así que además
           de confirmar hay que marcar que se entiende. Lo del móvil se queda
-          (la app va sin cuenta). */}
+          con la cuenta (lib/spaces.ts): se ofrece exportarlo antes. */}
       <ConfirmModal
         visible={showDeleteAccount}
         icon="account-remove-outline"
         title={t('Eliminar la cuenta')}
         message={t(
-          'Tu cuenta se oculta ahora y se borrará en {n} días; hasta entonces puedes recuperarla iniciando sesión. Se borrarán tu email, perfil, foto, entrenos, rutinas privadas, actividad, likes y seguidores. Tus rutinas públicas y tus comentarios se quedan en Comunidad sin tu nombre, como «Cuenta eliminada»: revisa que no incluyan datos personales. Lo que hay en este móvil se queda.',
+          'Tu cuenta se oculta ahora y se borrará en {n} días; hasta entonces puedes recuperarla iniciando sesión. Se borrarán tu email, perfil, foto, entrenos, rutinas privadas, actividad, likes y seguidores. Tus rutinas públicas y tus comentarios se quedan en Comunidad sin tu nombre, como «Cuenta eliminada»: revisa que no incluyan datos personales. Tus datos de este móvil se quedan con la cuenta: vuelven si la recuperas. Si los quieres guardar, expórtalos antes.',
           { n: ACCOUNT_DELETION_GRACE_DAYS }
         )}
         confirmLabel={
@@ -1298,6 +1337,16 @@ export function DataScreen({
             placeholder={t('Contraseña')}
           />
           {forgotButton}
+          <Button
+            title={
+              busyAction === 'export'
+                ? t('Exportando…')
+                : t('Exportar mis datos')
+            }
+            variant="secondary"
+            onPress={() => handleAction('export', onExportData)}
+            disabled={busy}
+          />
           {!!modalError && (
             <Text style={styles.modalError} accessibilityLiveRegion="polite">
               {modalError}

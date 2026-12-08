@@ -519,12 +519,12 @@ register({
   // Eliminar la cuenta (Datos y nube)
   'Eliminar la cuenta': 'Delete account',
   'Eliminando…': 'Deleting…',
-  'Tu cuenta se oculta ahora y se borrará en {n} días; hasta entonces puedes recuperarla iniciando sesión. Se borrarán tu email, perfil, foto, entrenos, rutinas privadas, actividad, likes y seguidores. Tus rutinas públicas y tus comentarios se quedan en Comunidad sin tu nombre, como «Cuenta eliminada»: revisa que no incluyan datos personales. Lo que hay en este móvil se queda.':
-    'Your account is hidden now and will be deleted in {n} days; until then you can recover it by signing in. Your email, profile, photo, workouts, private routines, activity, likes and followers will be deleted. Your public routines and comments stay in Community without your name, as “Deleted account”: check they contain no personal data. What is on this phone stays.',
+  'Tu cuenta se oculta ahora y se borrará en {n} días; hasta entonces puedes recuperarla iniciando sesión. Se borrarán tu email, perfil, foto, entrenos, rutinas privadas, actividad, likes y seguidores. Tus rutinas públicas y tus comentarios se quedan en Comunidad sin tu nombre, como «Cuenta eliminada»: revisa que no incluyan datos personales. Tus datos de este móvil se quedan con la cuenta: vuelven si la recuperas. Si los quieres guardar, expórtalos antes.':
+    'Your account is hidden now and will be deleted in {n} days; until then you can recover it by signing in. Your email, profile, photo, workouts, private routines, activity, likes and followers will be deleted. Your public routines and comments stay in Community without your name, as “Deleted account”: check they contain no personal data. Your data on this phone stays with the account: it comes back if you recover it. If you want to keep it, export it first.',
   'Entiendo que pasado el plazo no se puede deshacer':
     'I understand that after this period it cannot be undone',
-  'Se eliminará en {n} días. Si cambias de idea, inicia sesión antes. Tus datos siguen en este móvil.':
-    'It will be deleted in {n} days. If you change your mind, sign in before then. Your data is still on this phone.',
+  'Se eliminará en {n} días. Si cambias de idea, inicia sesión antes y recuperarás tus datos.':
+    'It will be deleted in {n} days. If you change your mind, sign in before then and you will get your data back.',
   'Cuenta eliminada': 'Deleted account',
   'Cuenta pendiente de eliminar': 'Account pending deletion',
   'Pediste eliminar esta cuenta. Se borrará el {date}, salvo que la recuperes ahora.':
@@ -586,8 +586,8 @@ register({
   'No se ha podido renovar la sesión (sin conexión o la nube no responde). Sigue abierta y se renovará sola; lo que hagas mientras tanto se subirá entonces.':
     'Could not renew the session (no connection or the cloud is not responding). You are still signed in and it will renew by itself; anything you do meanwhile will be uploaded then.',
   'Cerrando sesión…': 'Signing out…',
-  'Tus entrenos y rutinas se quedan en este móvil y en la nube. Para volver a sincronizar y usar Comunidad tendrás que iniciar sesión otra vez.':
-    'Your workouts and routines stay on this phone and in the cloud. To sync again and use Community you will need to sign in again.',
+  'Tus entrenos y rutinas se guardan con tu cuenta, en este móvil y en la nube, y vuelven al iniciar sesión otra vez. Sin sesión, la app empieza vacía.':
+    'Your workouts and routines are kept with your account, on this phone and in the cloud, and come back when you sign in again. Signed out, the app starts empty.',
   Contraseña: 'Password',
   'Guardando…': 'Saving…',
   'Backup guardado en el dispositivo': 'Backup saved on the device',
@@ -1415,4 +1415,17 @@ register({
     'I consent to my workouts and body weight, which may be health data, being stored in the cloud with my account.',
   'Hace falta tu consentimiento para guardar tus entrenos en la nube':
     'Your consent is needed to store your workouts in the cloud',
+  '¿Añadir lo de este móvil a tu cuenta?':
+    'Add what is on this phone to your account?',
+  'En este móvil hay {routines} y {logs} sin cuenta. Si los añades, se guardan con tu cuenta y en la nube. Si no, se quedan aquí para cuando uses la app sin sesión.':
+    'This phone has {routines} and {logs} without an account. If you add them, they are kept with your account and in the cloud. If not, they stay here for when you use the app signed out.',
+  'Añadir a mi cuenta': 'Add to my account',
+  'Dejarlos sin cuenta': 'Keep them without an account',
+  'Espera a que se sincronice tu cuenta antes de subir una copia.':
+    'Wait for your account to sync before uploading a backup.',
+  'Exportar mis datos': 'Export my data',
+  'Espera a que se carguen los datos de tu cuenta.':
+    'Wait for your account data to load.',
+  'No se ha podido sincronizar todo. Se reintentará sola.':
+    'Could not sync everything. It will retry on its own.',
 });

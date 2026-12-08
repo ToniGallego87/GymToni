@@ -8,6 +8,7 @@ import {
 } from '@lib/cloud/social';
 import { registerSyncUser, syncNow } from '@lib/cloud/sync';
 import { loadAppData } from '@lib/storage';
+import { markSpaceSynced, useSpaceOwner } from '@lib/dataSpace';
 
 // Sincronización de fondo (Fase 3). Mientras haya sesión, sincroniza al iniciar
 // sesión, al volver la app a primer plano y deja el usuario registrado para el
@@ -35,7 +36,12 @@ export function useCloudSync(
   // válido supabase-js pide como anónimo, la RLS lo rechaza y el outbox acaba
   // descartando cambios tras sus reintentos. Lo hecho mientras tanto espera en
   // el outbox y sube al renovarse (el efecto vuelve a correr con la cuenta).
-  const userId = restoring ? null : user?.id ?? null;
+  // Y solo con el espacio de datos de esa cuenta abierto y cargado (ver
+  // lib/spaces.ts): mientras se cambia de espacio, el sync espera.
+  const spaceOwner = useSpaceOwner();
+  const sessionUserId = restoring ? null : user?.id ?? null;
+  const userId =
+    sessionUserId && spaceOwner === sessionUserId ? sessionUserId : null;
   // Evita relanzar mientras uno está en vuelo (el motor ya tiene su mutex, pero
   // así no encolamos recargas de estado innecesarias).
   const inFlight = useRef(false);
@@ -55,7 +61,7 @@ export function useCloudSync(
       if (inFlight.current) return;
       inFlight.current = true;
       try {
-        const { pulled } = await syncNow(userId);
+        const { pulled, complete } = await syncNow(userId);
         if (cancelled) return;
         let current = routinesRef.current;
         if (pulled > 0) {
@@ -71,6 +77,9 @@ export function useCloudSync(
         for (const routine of changed) {
           dispatch({ type: 'UPDATE_ROUTINE', payload: routine });
         }
+        // Con lo bajado ya en pantalla: un espacio recién estrenado deja de
+        // esperar a su nube (ver `awaitingCloud` en lib/dataSpace.ts).
+        if (complete) markSpaceSynced();
         // Recuento de "la han añadido N personas": apunta las de la comunidad
         // que tienes (también las añadidas antes de existir el recuento).
         await recordOwnedRoutineSaves(current, userId);

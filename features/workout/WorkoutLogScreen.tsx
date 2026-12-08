@@ -156,6 +156,9 @@ interface WorkoutLogScreenProps {
   onBack: () => void;
   // Abrir la ficha de la rutina a la que pertenece este día (con él desplegado).
   onOpenRoutine?: () => void;
+  // Abrir la evolución de un ejercicio (Progreso por ejercicio) por su clave,
+  // desde el ⋯ de su panel. Se vuelve a este registro.
+  onOpenExerciseProgress?: (exerciseKey: string) => void;
 }
 
 // Pausa tras la última tecla antes de guardar la nota de un ejercicio.
@@ -225,6 +228,7 @@ export function WorkoutLogScreen({
   initialDate,
   onBack,
   onOpenRoutine,
+  onOpenExerciseProgress,
 }: WorkoutLogScreenProps) {
   // La pantalla no se apaga mientras se registra: entre serie y serie pasan
   // minutos y desbloquear el móvil con las manos ocupadas es la fricción del
@@ -2038,6 +2042,14 @@ export function WorkoutLogScreen({
                           handleExerciseNoteChange(exercise, text)
                         }
                         notes={getExerciseNote(exercise)}
+                        onOpenHistory={
+                          onOpenExerciseProgress && previousLog
+                            ? () =>
+                                onOpenExerciseProgress(
+                                  resolveExerciseKey(exercise)
+                                )
+                            : undefined
+                        }
                         draft={inputDraftsRef.current[exercise.id]}
                         onDraftChange={(next) => {
                           inputDraftsRef.current[exercise.id] = next;

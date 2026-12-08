@@ -61,27 +61,18 @@ requisito previo de anuncios, suscripción e iOS.
 
 ## Funcionalidades a simplificar
 
-- [x] **Cardio: retirar el texto `raw_input` cuando todos los móviles lo
-      entiendan** — desde la 0.8.5 el cardio se guarda también en
-      `cardio_entries` (una fila por entrada), pero el texto sigue siendo la
-      verdad: si las filas no cuadran con él, manda el texto, porque un móvil
-      sin actualizar solo edita el texto. Cuando no quede ninguno, invertir:
-      las filas mandan, `CardioInputField` edita entradas en vez de texto y
-      `raw_input` deja de escribirse. (El histórico ya se sube a
-      `cardio_entries` en el primer sync de cada cuenta con la versión nueva;
-      lo viejo no se borra.) Las filas salieron publicadas en la 0.8.5
-      (2026-10-11): falta esperar a que no quede ningún móvil con la 0.8.2 o
-      anterior sincronizando la misma cuenta, o hacerlo ya dejaría su cardio
-      vacío.
-      **Por qué:** es lo que quita de verdad el troceo de texto y la
-      comprobación de que filas y texto cuadran; hasta entonces es una red de
-      seguridad que se paga en cada lectura.
-      **Archivos:** `lib/db/mappers.ts:509` (`entriesMatchRaw` en
-      `rowsToAppData`), `lib/cardio.ts:310` (`cardioEntriesOf`) y
-      `cardioEntriesFromRaw`, `components/CardioInputField.tsx:139` (el texto
-      partido por `' | '`), `features/workout/WorkoutLogScreen.tsx:1101`
-      (donde se construye el cardio).
-      **Esfuerzo:** medio.
+- [ ] **Cardio: dejar de escribir `raw_input`** — las entradas ya mandan
+      (`CardioInputField` las edita, sin publicar tras la 0.9.0), pero el texto
+      se sigue escribiendo y, si no cuadra con las filas, manda al leer: un
+      móvil con la 0.9.0 o anterior solo edita el texto. Cuando no quede
+      ninguno sincronizando la misma cuenta, quitar `formatCardioRaw` al
+      guardar y `reconcileCardioEntries` al leer (SQLite, nube y copia JSON).
+      **Por qué:** quita el troceo de texto y la comprobación de que filas y
+      texto cuadran, que se paga en cada lectura.
+      **Archivos:** `lib/db/mappers.ts:285` (escribe `raw_input`) y `:537`
+      (`reconcileCardioEntries`), `lib/cardio.ts:288` (`formatCardioRaw`) y
+      `:266` (`cardioEntriesFromRaw`), `lib/db/index.ts:139` (migración v9).
+      **Esfuerzo:** bajo.
 
 ## Nuevas funcionalidades
 
@@ -97,9 +88,12 @@ primero porque sin ellas no se publica.
       otros pasan a un usuario reservado "Cuenta eliminada", con sus likes,
       guardados y sitio en el tablón, y los ids no quedan libres. **Lo privado
       se borra siempre**: email, perfil, foto, entrenos, ajustes, actividad y
-      seguidores. Lo que hay en el móvil no se toca. La confirmación y la
-      política de privacidad lo explican, avisando de que el nombre y la
-      descripción de una rutina pública pueden contener datos personales.
+      seguidores. Lo que hay en el móvil se queda en el espacio de la cuenta
+      (ver "Datos del móvil por cuenta"): vuelve si se recupera, y el popup
+      ofrece exportarlo antes; pasado el plazo, ese fichero ya no lo abre
+      nadie. La confirmación y la política de privacidad lo explican, avisando
+      de que el nombre y la descripción de una rutina pública pueden contener
+      datos personales.
       Más una URL pública para pedirlo sin la app, que va en la ficha de Play:
       basta una página sencilla en el dominio propio o, mientras no lo haya,
       en GitHub Pages.
@@ -119,22 +113,57 @@ primero porque sin ellas no se publica.
       (`DELETED_ACCOUNT_ID`), `components/AccountDeletionPrompt.tsx`,
       `features/workout/DataScreen.tsx` (`handleDeleteAccount`).
       **Esfuerzo:** alto.
-- [ ] **[Lanzamiento] Otra cuenta en el mismo móvil** — los datos del móvil
-      conservan sus ids, y esos ids siguen ocupados en la nube por la cuenta
-      anterior (durante los 30 días de gracia, o por "Cuenta eliminada" en sus
-      rutinas públicas). Al entrar con otra cuenta, "Subir copia" falla (ya con
-      un aviso claro), el sync descarta esos cambios tras 5 intentos y publicar
-      una de esas rutinas no hace nada. Pasa igual al cambiar de cuenta sin
-      borrar ninguna. **Decisión pendiente:** propuesta, detectar que cambia el
-      dueño de los datos locales y darles ids nuevos, manteniendo las
-      referencias del historial; toca todos los entrenos, así que necesita
-      tests y copia previa.
-      **Por qué:** quien borra su cuenta y crea otra se queda sin copia en la
-      nube, aunque la app le diga que sus datos siguen en el móvil.
-      **Archivos:** `lib/cloud/backup.ts` (`upsertAll`), `lib/cloud/sync.ts`
-      (`cloudUpsert`, descarte del outbox), `lib/cloud/social.ts`
-      (`setRoutinePublic`), `lib/db/mappers.ts` (`appDataToRows`).
-      **Esfuerzo:** alto.
+- [ ] **[Lanzamiento] Datos del móvil por cuenta** — una vez ligados a una
+      cuenta, los datos del móvil (rutinas, entrenos, notas, cola de cambios y
+      cursor del sync) son SOLO de esa cuenta: al cerrar sesión no se ven (el
+      móvil pasa a un espacio sin cuenta, vacío) y vuelven al iniciar sesión.
+      Un fichero SQLite por cuenta y otro sin cuenta; al cambiar la sesión se
+      cambia de fichero. Hoy hay una sola BD y una sola cola: al entrar la
+      cuenta B tras cerrar la A, se sube a B lo editado sin sesión, se mezcla
+      lo de B con lo de A, "Subir copia" subiría lo de A a B y, como los ids
+      siguen ocupados en la nube por A, el sync acaba descartando esos cambios
+      tras 5 intentos y publicar una de esas rutinas no hace nada. Casos:
+      - **Primer inicio de sesión con datos sin cuenta:** si la cuenta ya
+        tiene datos en la nube, preguntar si se añade lo del móvil; si no,
+        se adoptan sin preguntar.
+      - **Borrar la cuenta:** los datos se quedan en su fichero y vuelven si
+        se recupera dentro del plazo; antes de confirmar, ofrecer exportar.
+      - **Sesión que se cierra sola** (caducada, revocada): solo cambia de
+        fichero, no se pierde nada.
+      - **Copias automáticas** del móvil, por cuenta; **ajustes del
+        dispositivo** (tema, idioma, descanso) se quedan para todos.
+      - **Texto** del popup de cerrar sesión: los datos vuelven al entrar.
+      - **Importar una copia JSON de otra cuenta** sigue trayendo ids ocupados
+        en la nube; si molesta, darles ids nuevos al importar (toca todo el
+        historial: tests y copia previa).
+      **Por qué:** en un móvil compartido o vendido, una cuenta no debe ver
+      los entrenos de otra ni mezclarlos con los suyos, y lo de cada cuenta
+      tiene que seguir siendo suyo al salir y volver a entrar.
+      **Archivos:** `lib/db/index.ts:101` (`DB_NAME`) y `:167`
+      (`openDatabaseAsync`), `lib/cloud/sync.ts:908` (`syncNow`, cursor por
+      usuario) y `registerSyncUser`, `hooks/useCloudSync.ts`,
+      `hooks/useMyProfile.ts:207` (`useForgetSignedOutAccount`),
+      `lib/cloud/backup.ts:116` (`backupToCloud`), `lib/backup.ts:63`
+      (`listAutoBackups`), `components/SignOutConfirmModal.tsx:49`,
+      `features/workout/DataScreen.tsx:552` (`handleDeleteAccount`),
+      `app/App.tsx` (hidratación).
+      **Estado (2026-12-08):** hecho en código (`lib/dataSpace.ts`,
+      `lib/spaces.ts`, `hooks/useDataSpace.ts`), salvo dar ids nuevos al
+      importar una copia de otra cuenta. Probado en el móvil (2026-12-08,
+      f43d4924), todo bien: actualizar con sesión (todo igual), cerrar sesión
+      (app vacía, texto nuevo del popup), volver a entrar con "Dejarlos sin
+      cuenta" (vuelve la cuenta y la rutina sin cuenta se queda fuera) y con
+      "Añadir a mi cuenta" (se suma a la cuenta, sin subir de nivel, y el
+      espacio sin cuenta queda vacío), y peso, retos y copia automática
+      separados por espacio. Con una cuenta de prueba: crearla con datos sin
+      cuenta (se los queda sin preguntar y sincroniza) y eliminarla (popup
+      con "Exportar mis datos", app vacía; al entrar y recuperarla vuelven
+      sus datos). **Pendiente de probar:** entrar en una cuenta con datos en
+      la nube por primera vez en un móvil que tiene datos sin cuenta: debe
+      preguntar, y con "Dejarlos sin cuenta" baja solo lo de la nube. Hace
+      falta otro móvil (o reinstalar); sirve la cuenta de prueba
+      `tonisupersonico+prueba@gmail.com`, que tiene una rutina en la nube.
+      **Esfuerzo:** medio.
 - [ ] **[Lanzamiento] Política de privacidad real y Data Safety** — la actual
       dice "GymBro no recopila ningún dato, no tiene servidores": ya es falso
       (email, entrenos, peso, fotos, contenido social en Supabase). Reescribirla
@@ -163,7 +192,11 @@ primero porque sin ellas no se publica.
         años (la del consentimiento digital en España); la región de Supabase
         no se dice (mirarla en el panel y concretarla); y "revisamos los
         reportes lo antes posible" es un compromiso que hay que cumplir (Apple
-        pide atenderlos a tiempo).
+        pide atenderlos a tiempo). Y el apartado del borrado dice "Los datos
+        de tu dispositivo no se tocan": con "Datos del móvil por cuenta" se
+        quedan guardados con la cuenta en el móvil (vuelven si se recupera,
+        y no se ven sin ella); conviene decirlo así y recomendar exportarlos
+        antes. Cambiar el texto pide subir `LEGAL_VERSION`.
       - **Publicar `privacy-policy.html` y `terms.html` en una URL** (GitHub
         Pages del repo o el dominio propio de "Supabase y dominio listos para
         producción") y poner la de la política en Play y en la App Store.
@@ -344,6 +377,9 @@ primero porque sin ellas no se publica.
       `lib/socialCache.ts` (`clearSocialCache`), `hooks/useMyProfile.ts`
       (`useForgetSignedOutAccount`).
       **Estado (2026-11-04):** hecho en código; falta probarlo en el móvil.
+      Con "Datos del móvil por cuenta" (2026-12-08) una salida sola además
+      cambia al espacio sin cuenta: al probarlo, la app debe quedar vacía y
+      al volver a entrar, estar todo.
       **Esfuerzo:** bajo.
 - [ ] **Los avisos de Comunidad sobreviven a cerrar sesión** — lo ya visto
       (seguidores y "me gusta" de tus rutinas) se guarda en
@@ -377,28 +413,6 @@ primero porque sin ellas no se publica.
       (verificado con curl). Falta probarlo en el móvil (aviso pendiente →
       cerrar sesión → entrar: sigue ahí).
       **Esfuerzo:** medio.
-- [x] **Pedir la contraseña antes de borrar la cuenta** — en el popup de
-      "Eliminar la cuenta", además de la casilla, pedir la contraseña y
-      comprobarla antes de llamar a la función. Las tiendas no lo exigen.
-      **Por qué:** protege una acción irreversible si alguien coge el móvil
-      desbloqueado.
-      **Archivos:** `features/workout/DataScreen.tsx` (`handleDeleteAccount`,
-      popup de borrar), `lib/cloud/auth.ts` (`signIn`).
-      **Estado (2026-12-02):** probado en el móvil (con contraseña mala no
-      deja borrar).
-      **Esfuerzo:** bajo.
-- [x] **Cambiar la contraseña con la sesión iniciada** — hoy solo se cambia
-      cerrando sesión y usando "¿Has olvidado la contraseña?". Un "Cambiar
-      contraseña" en el bloque de sesión de Datos y nube, con la misma
-      contraseña nueva con ojo que la recuperación (`updatePassword` ya
-      existe) y cerrando las demás sesiones al terminar
-      (`signOutOtherDevices`).
-      **Por qué:** cambiar la contraseña sin olvidarla (porque se filtró, o
-      era débil) no debería exigir salir de la cuenta.
-      **Archivos:** `features/workout/DataScreen.tsx` (rama `session && user`
-      del bloque de cuenta), `components/PasswordField.tsx`, `lib/cloud/auth.ts`.
-      **Estado (2026-12-02):** probado en el móvil.
-      **Esfuerzo:** bajo.
 - [ ] **Sesión guardada al arrancar sin red** — al abrir la app sin conexión y
       con el token caducado, Supabase da una sesión vacía aunque siga guardada:
       la app se pinta como si no hubiera cuenta y el sync se para hasta que
@@ -413,7 +427,9 @@ primero porque sin ellas no se publica.
       `features/workout/DataScreen.tsx` (texto y "Sincronizar ahora").
       **Estado (2026-11-07):** hecho en código; falta probarlo en el móvil
       (sesión de más de una hora → modo avión → cerrar y abrir la app: debe
-      seguir la cuenta; quitar el modo avión: a los ~30 s sincroniza sola).
+      seguir la cuenta, con sus datos y no la app vacía, porque el espacio se
+      elige por la sesión guardada; quitar el modo avión: a los ~30 s
+      sincroniza sola).
       **Esfuerzo:** medio.
 - [ ] **El nivel no debe bajar el XP de la nube** — el efecto que sube nivel
       y XP al perfil público compara contra `profile.xp` de la copia local del
@@ -428,26 +444,16 @@ primero porque sin ellas no se publica.
       ejecutar SQL). Detectado en la 3.ª revisión de código del 2026-11-07.
       **Por qué:** quien entrena en dos móviles no debería ver su nivel
       público bajar (ni que lo vean otros) por abrir el móvil que va por detrás.
-      **Archivos:** `hooks/useAccountLevel.ts:213-232` (subida del nivel,
+      **Archivos:** `hooks/useAccountLevel.ts:217-251` (subida del nivel,
       compara con `profile?.xp`), `hooks/useMyProfile.ts:57`
       (`readCachedProfile`, la copia que se pinta primero) y `:223`
       (`useReloadProfileOnSessionRestore`), `supabase/schema.sql:26-31`
       (columnas `level` / `xp`, donde iría el trigger).
       **Estado (2026-11-07):** hecho en código con la marca en el store
       (`fromCloud` en `useMyProfile`), sin SQL; falta probarlo en el móvil.
-      **Esfuerzo:** bajo.
-- [x] **"Cerrar sesión" sin red y con el token caducado** — supabase-js, sin
-      red y con el token caducado, devuelve el error sin borrar la sesión
-      guardada: el popup terminaba y se seguía dentro. Ahora, si la sesión
-      sigue guardada, se borra de este móvil igualmente (los demás
-      dispositivos siguen dentro), y si ni así se puede, el popup lo dice.
-      **Por qué:** quien pulsa "Cerrar sesión" da por hecho que ha salido, y en
-      un móvil prestado o vendido eso importa.
-      **Archivos:** `lib/cloud/auth.ts:108` (`signOut`, plan B con
-      `_removeSession`), `components/SignOutConfirmModal.tsx` (`handleConfirm`),
-      `components/AccountDeletionPrompt.tsx` (`handleSignOut`).
-      **Estado (2026-12-02):** probado en el móvil (reloj adelantado 2 h +
-      modo avión → "Cerrar sesión": sale y sigue fuera al volver la red).
+      Desde "Datos del móvil por cuenta" (2026-12-08) tampoco sube con los
+      datos de otro espacio abiertos ni, en una cuenta recién entrada en el
+      móvil, antes de su primer sync completo (`awaitingCloud`).
       **Esfuerzo:** bajo.
 - [ ] **Copias de Comunidad por cuenta** — las copias sociales (tablón, listas
       de seguir, perfiles ajenos, rutinas públicas) van marcadas con la cuenta
@@ -463,7 +469,8 @@ primero porque sin ellas no se publica.
       `features/workout/UserProfileScreen.tsx` (`profileCache`).
       **Estado (2026-11-07):** hecho en código; falta probarlo en el móvil
       (cerrar sesión y entrar con otra cuenta sin cerrar la app; abrir
-      Comunidad sin red).
+      Comunidad sin red). Se prueba a la vez que "Datos del móvil por
+      cuenta": mismo recorrido.
       **Esfuerzo:** bajo.
 
 ## Descartado por restricciones del proyecto

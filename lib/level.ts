@@ -45,9 +45,7 @@ const LEVEL_STEP_INCREMENT_XP = 2;
  */
 export function xpForLevel(level: number): number {
   const n = Math.max(0, level - 1);
-  return (
-    n * LEVEL_FIRST_STEP_XP + (LEVEL_STEP_INCREMENT_XP * n * (n - 1)) / 2
-  );
+  return n * LEVEL_FIRST_STEP_XP + (LEVEL_STEP_INCREMENT_XP * n * (n - 1)) / 2;
 }
 
 /** Nivel que dan `xp` puntos: el mayor cuyo umbral no supera `xp`. */
@@ -89,6 +87,12 @@ function subscribe(listener: Listener): () => void {
 
 export function getChallengeWins(): string[] {
   return wins;
+}
+
+/** Vuelve a leerlos tras cambiar de espacio de datos (son de la persona). */
+export function reloadChallengeWins(): void {
+  wins = getStoredChallengeWins();
+  for (const listener of Array.from(listeners)) listener();
 }
 
 /** Retos superados (claves `id@periodo`), reactivo. */

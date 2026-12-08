@@ -20,6 +20,7 @@ import { useExerciseKeyResolver } from './useExerciseKeyResolver';
 import { publishActivity } from '@lib/cloud/activity';
 import { getStoredSeenBadges, setStoredSeenBadges } from '@lib/appSettings';
 import { useSession } from '@lib/cloud/auth';
+import { useSpaceOwner } from '@lib/dataSpace';
 import { updateProfile } from '@lib/cloud/social';
 import { loadMyProfile, useMyProfile } from './useMyProfile';
 import { logsForAwards, useOpenWorkoutLog } from '@lib/openWorkout';
@@ -213,7 +214,12 @@ export function useRecordAccountLevel(enabled: boolean): void {
   // Solo comparando con el perfil que ha dado la nube en esta sesión: la copia
   // local (arranque, o sesión que esperaba a la red) puede ir por detrás de otro
   // móvil, y subir contra ella bajaba el nivel público.
-  const { user } = useSession();
+  // Solo con los datos de ESA cuenta abiertos (lib/dataSpace.ts): con los de
+  // otro espacio en pantalla (cambiando de cuenta) se subirían a su perfil.
+  const { user: sessionUser } = useSession();
+  const spaceOwner = useSpaceOwner();
+  const user =
+    sessionUser && spaceOwner === sessionUser.id ? sessionUser : null;
   const { profile, fromCloud } = useMyProfile();
   const pushedXp = useRef<string | null>(null);
   const profileRetryKey = useRef<string | null>(null);

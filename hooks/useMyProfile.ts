@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { unstable_batchedUpdates } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setStoredPublishedActivity } from '@lib/appSettings';
 import { hasStoredSession, useSession } from '@lib/cloud/auth';
 import { clearSocialCache } from '@lib/socialCache';
 import {
@@ -176,10 +175,10 @@ function migrateAvatarOnce(
 
 /**
  * Olvida en este móvil lo de una cuenta sin sesión: su nombre, bio y foto no
- * deben quedarse en el dispositivo. También las copias sociales y la
- * marca de Actividad publicada, que no va por usuario: con otra cuenta en el
- * móvil, esos hitos no se publicarían. Rutinas y entrenos no se tocan. Nunca
- * falla: quien la llama ya ha hecho lo importante.
+ * deben quedarse en el dispositivo. También las copias sociales. Rutinas,
+ * entrenos y la marca de Actividad publicada no se tocan: son del espacio de
+ * datos de la cuenta, que se cierra al salir y vuelve al entrar
+ * (lib/spaces.ts). Nunca falla: quien la llama ya ha hecho lo importante.
  */
 async function forgetAccountOnDevice(userId: string): Promise<void> {
   if (state.userId === userId) {
@@ -187,11 +186,6 @@ async function forgetAccountOnDevice(userId: string): Promise<void> {
   }
   await AsyncStorage.removeItem(cacheKey(userId)).catch(() => {});
   await clearSocialCache().catch(() => {});
-  try {
-    setStoredPublishedActivity([]);
-  } catch {
-    // Un ajuste local sin guardar no cambia nada de lo importante.
-  }
 }
 
 // Última cuenta con sesión en este móvil, para saber de quién limpiar. En disco

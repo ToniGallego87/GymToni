@@ -46,7 +46,7 @@ export function SignOutConfirmModal({
       message={
         problem ??
         t(
-          'Tus entrenos y rutinas se quedan en este móvil y en la nube. Para volver a sincronizar y usar Comunidad tendrás que iniciar sesión otra vez.'
+          'Tus entrenos y rutinas se guardan con tu cuenta, en este móvil y en la nube, y vuelven al iniciar sesión otra vez. Sin sesión, la app empieza vacía.'
         )
       }
       confirmLabel={busy ? t('Cerrando sesión…') : t('Cerrar sesión')}

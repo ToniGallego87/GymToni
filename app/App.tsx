@@ -58,6 +58,7 @@ import {
 } from '@features/workout';
 import {
   AccountDeletionPrompt,
+  ConfirmModal,
   AwardModal,
   WhatsNewModal,
   UpdateAvailableModal,
@@ -133,6 +134,10 @@ import { subscribeTheme } from '@lib/themeStore';
 import { t, useLanguageVersion } from '@lib/i18n';
 import { CHANGELOG, ChangelogEntry } from '@data/changelog';
 import { useCloudSync } from '@hooks/useCloudSync';
+import { useDataSpace } from '@hooks/useDataSpace';
+import { markSpaceReady, useOpenSpace } from '@lib/dataSpace';
+import { initDataSpace } from '@lib/spaces';
+import { storedSessionUserId } from '@lib/cloud/storedSession';
 import {
   useCommunityNews,
   useCommunityNewsRefresh,
@@ -473,6 +478,9 @@ function AppContent({ onReady }: { onReady: () => void }) {
         console.error('Error iniciando la sesión:', error);
       }
       try {
+        // Qué espacio de datos se abre (lib/spaces.ts): el de la cuenta de la
+        // sesión guardada, o el de sin cuenta. Antes de tocar la BD.
+        initDataSpace(await storedSessionUserId());
         // El peso corporal se lee A LA VEZ que los datos y bajo el splash: los
         // retos (kcal de cardio) dependen de él. Leído después, en la fase 2,
         // obligaba a recalcular los retos y repintar media app justo cuando el
@@ -515,6 +523,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
         if (firstInstall) setIsFirstInstall(true);
         setHydrated(true);
       });
+      // Con sus datos ya en la app, el espacio puede sincronizarse.
+      markSpaceReady();
     };
 
     hydrateState();
@@ -523,6 +533,18 @@ function AppContent({ onReady }: { onReady: () => void }) {
       isMounted = false;
     };
   }, [dispatch]);
+
+  // Cambio de espacio de datos al cerrar o iniciar sesión (lib/spaces.ts): la
+  // app pasa a enseñar lo de la cuenta nueva (o lo de sin cuenta) desde Inicio.
+  const handleSpaceSwitched = React.useCallback(
+    (data: WorkoutAppData) => {
+      unstable_batchedUpdates(() => {
+        dispatch({ type: 'SET_APP_DATA', payload: data });
+        setScreen({ type: 'home' });
+      });
+    },
+    [dispatch]
+  );
 
   // Popup de novedades: se muestra la primera vez que se abre la app tras
   // actualizar a una versión con changelog. En una instalación nueva no hay
@@ -1548,6 +1570,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
     >
       {/* Sin UI y fuera de AppContent a propósito (ver el aviso de arriba). */}
       <CloudSync enabled={background} />
+      <DataSpaceSwitch onSwitched={handleSpaceSwitched} />
       <AccountLevelRecorder />
       <View ref={themeCaptureRef} style={styles.container} collapsable={false}>
         <AccountDeletionPrompt />
@@ -1694,6 +1717,15 @@ function AppContent({ onReady }: { onReady: () => void }) {
             initialDate={screen.initialDate}
             onBack={() => backFromWorkoutLog(screen)}
             onOpenRoutine={() => openRoutineOfDay(screen.day.id, screen)}
+            // Evolución del ejercicio desde su ⋯. Se vuelve a este registro
+            // (`goBackTo` lo retoma con las series metidas hasta ahora).
+            onOpenExerciseProgress={(exerciseKey) =>
+              setScreen({
+                type: 'exercise-progress',
+                initialExerciseKey: exerciseKey,
+                back: screen,
+              })
+            }
           />
         )}
 
@@ -2020,8 +2052,62 @@ function CloudSync({ enabled }: { enabled: boolean }) {
  * `CloudSync`: escucha sesión, perfil y peso.
  */
 function AccountLevelRecorder() {
-  useRecordAccountLevel(true);
+  // Uno por espacio de datos y dueño (`key`; el fichero sin cuenta puede pasar a
+  // una cuenta tal cual): lo visto de uno (el último nivel) no vale para otro, o
+  // entrar en la cuenta se anunciaría como subida de nivel. Y
+  // parado mientras el espacio no tiene todo lo suyo (ver `awaitingCloud`).
+  const space = useOpenSpace();
+  return (
+    <AccountLevelRecorderFor
+      key={`${space.file}:${space.owner ?? ''}`}
+      enabled={space.ready && !space.awaitingCloud}
+    />
+  );
+}
+
+function AccountLevelRecorderFor({ enabled }: { enabled: boolean }) {
+  useRecordAccountLevel(enabled);
   return null;
+}
+
+// "1 rutina" / "3 rutinas": la clave del plural lleva `{n}`.
+const countLabel = (n: number, one: string, many: string): string =>
+  n === 1 ? t(one) : t(many, { n });
+
+/**
+ * Sigue a la sesión con el espacio de datos (lib/spaces.ts) y pregunta si lo
+ * que hay sin cuenta pasa a la cuenta que entra. Aparte de AppContent por lo
+ * mismo que `CloudSync`: escucha la sesión. Solo se monta ya hidratada.
+ */
+function DataSpaceSwitch({
+  onSwitched,
+}: {
+  onSwitched: (data: WorkoutAppData) => void;
+}) {
+  const { question, answer } = useDataSpace(true, onSwitched);
+  return (
+    <ConfirmModal
+      visible={question !== null}
+      icon="cellphone-arrow-down"
+      title={t('¿Añadir lo de este móvil a tu cuenta?')}
+      message={t(
+        'En este móvil hay {routines} y {logs} sin cuenta. Si los añades, se guardan con tu cuenta y en la nube. Si no, se quedan aquí para cuando uses la app sin sesión.',
+        {
+          routines: countLabel(
+            question?.routines ?? 0,
+            '1 rutina',
+            '{n} rutinas'
+          ),
+          logs: countLabel(question?.logs ?? 0, '1 entreno', '{n} entrenos'),
+        }
+      )}
+      confirmLabel={t('Añadir a mi cuenta')}
+      confirmVariant="primary"
+      cancelLabel={t('Dejarlos sin cuenta')}
+      onConfirm={() => answer(true)}
+      onCancel={() => answer(false)}
+    />
+  );
 }
 
 /**

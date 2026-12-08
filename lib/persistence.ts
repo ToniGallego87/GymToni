@@ -41,6 +41,18 @@ function enqueue(operation: () => Promise<void>): void {
   schedulePush();
 }
 
+/**
+ * Espera a que se escriba todo lo despachado hasta ahora. Antes de cambiar de
+ * espacio de datos (lib/spaces.ts): lo último que se tocó es del espacio que
+ * se cierra y tiene que acabar en su fichero.
+ */
+export function flushPersistence(): Promise<void> {
+  return writeChain.then(
+    () => undefined,
+    () => undefined
+  );
+}
+
 let webSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingWebData: WorkoutAppData | null = null;
 

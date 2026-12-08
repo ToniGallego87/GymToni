@@ -57,6 +57,8 @@ const INPUT_HEIGHT = 56;
 const TIMES_GLYPH_LINE = 28;
 // Línea de la nota del ejercicio: su alto mínimo (una línea).
 const NOTE_LINE_HEIGHT = 18;
+// Botones redondos de la nota (borrar / terminar).
+const NOTE_ACTION_SIZE = 26;
 
 // Motivo por el que "Añadir serie" no se pudo completar, para que el padre
 // muestre el aviso correcto en vez de un "rellena los datos" genérico.
@@ -99,6 +101,9 @@ interface ExerciseInputFieldProps {
   // borrarla es vaciarla.
   onNotesChange: (text: string) => void;
   notes?: string;
+  // Abrir la evolución del ejercicio (Progreso por ejercicio) desde el ⋯. Solo
+  // llega si ya hay histórico que enseñar.
+  onOpenHistory?: () => void;
   // La última vez que se hizo este ejercicio (de este día o, si aquí no hay,
   // de otra rutina u otro día): es lo que enseña "Anterior" y su primera
   // serie es la sugerencia. Enseñar una sesión y proponer desde otra
@@ -154,6 +159,7 @@ export function ExerciseInputField({
   onFinishExercise,
   onNotesChange,
   notes,
+  onOpenHistory,
   previousLog,
   referenceSource,
   suggestTargetReps = false,
@@ -1093,6 +1099,17 @@ export function ExerciseInputField({
                 label: hasNote ? t('Editar nota') : t('Añadir nota'),
                 onPress: openNote,
               },
+              // Histórico del ejercicio (su gráfica y récords) sin salir a
+              // Perfil a buscarlo. Solo si ya se ha hecho alguna vez.
+              ...(onOpenHistory
+                ? [
+                    {
+                      icon: 'chart-line',
+                      label: t('Ver evolución'),
+                      onPress: onOpenHistory,
+                    } as AnchorMenuItem,
+                  ]
+                : []),
               // Cronómetro SIEMPRE: es una acción del ⋯, no estorba a nadie, y
               // antes solo existía si el objetivo llevaba escrita una unidad de
               // tiempo — justo en los isométricos donde más falta hace.
@@ -1368,26 +1385,29 @@ const makeStyles = () =>
       borderWidth: 1,
       borderColor: theme.colors.border,
       paddingHorizontal: 10,
-      paddingVertical: 8,
+      paddingVertical: 6,
     },
+    // Todo se alinea a la PRIMERA línea, centrada en la altura de los botones
+    // redondos (26): con una línea la nota queda centrada en su caja, y con
+    // varias el icono y la papelera se quedan arriba, junto a esa primera.
     noteOwnIcon: {
-      marginTop: 2,
+      marginTop: (NOTE_ACTION_SIZE - 15) / 2,
     },
     noteOwnInput: {
       flex: 1,
       padding: 0,
+      marginVertical: (NOTE_ACTION_SIZE - NOTE_LINE_HEIGHT) / 2,
       fontSize: 13,
       lineHeight: NOTE_LINE_HEIGHT,
       fontStyle: 'italic',
     },
     // Borrar / terminar la nota: botones redondos pequeños a la derecha.
     noteAction: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
+      width: NOTE_ACTION_SIZE,
+      height: NOTE_ACTION_SIZE,
+      borderRadius: NOTE_ACTION_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: -3,
     },
     noteActionDone: {
       backgroundColor: theme.colors.primaryFill,

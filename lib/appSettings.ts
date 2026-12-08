@@ -5,6 +5,12 @@
 // `setLanguage`), sin reiniciar.
 // Sin imports duros de react-native/expo-sqlite: este módulo también se evalúa
 // en jest (node), donde cae a los valores por defecto.
+//
+// Los ajustes de la PERSONA (retos, logros vistos, Actividad publicada, copias
+// automáticas) van por espacio de datos (`spaceKey`, ver lib/dataSpace.ts); los
+// del móvil (tema, idioma, descanso, recordatorios), no.
+
+import { spaceKey, type SpaceOwner } from './dataSpace';
 
 export type ThemeMode = 'dark' | 'light';
 export type Language = 'es' | 'en';
@@ -121,13 +127,13 @@ export function setWorkoutRemindersEnabled(enabled: boolean): void {
 
 /** Marca de tiempo (ms) del último backup automático, o 0 si nunca. */
 export function getLastAutoBackupAt(): number {
-  const raw = readSetting(LAST_AUTO_BACKUP_KEY);
+  const raw = readSetting(spaceKey(LAST_AUTO_BACKUP_KEY));
   const value = raw ? parseInt(raw, 10) : 0;
   return Number.isFinite(value) ? value : 0;
 }
 
 export function setLastAutoBackupAt(timestamp: number): void {
-  writeSetting(LAST_AUTO_BACKUP_KEY, String(timestamp));
+  writeSetting(spaceKey(LAST_AUTO_BACKUP_KEY), String(timestamp));
 }
 
 // Descanso por defecto entre series, en segundos. Es un ajuste de la PERSONA
@@ -151,7 +157,7 @@ export function setStoredRestTimerSeconds(seconds: number): void {
 const CHALLENGE_WINS_KEY = 'challengeWins';
 
 export function getStoredChallengeWins(): string[] {
-  const raw = readSetting(CHALLENGE_WINS_KEY);
+  const raw = readSetting(spaceKey(CHALLENGE_WINS_KEY));
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
@@ -164,7 +170,7 @@ export function getStoredChallengeWins(): string[] {
 }
 
 export function setStoredChallengeWins(wins: string[]): void {
-  writeSetting(CHALLENGE_WINS_KEY, JSON.stringify(wins));
+  writeSetting(spaceKey(CHALLENGE_WINS_KEY), JSON.stringify(wins));
 }
 
 // Logros (insignias) de los que ya se ha avisado, por id. Sirve solo para no
@@ -175,7 +181,7 @@ export function setStoredChallengeWins(wins: string[]): void {
 const SEEN_BADGES_KEY = 'seenBadges';
 
 export function getStoredSeenBadges(): string[] | null {
-  const raw = readSetting(SEEN_BADGES_KEY);
+  const raw = readSetting(spaceKey(SEEN_BADGES_KEY));
   if (raw === null || raw === undefined) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -188,7 +194,12 @@ export function getStoredSeenBadges(): string[] | null {
 }
 
 export function setStoredSeenBadges(ids: string[]): void {
-  writeSetting(SEEN_BADGES_KEY, JSON.stringify(ids));
+  writeSetting(spaceKey(SEEN_BADGES_KEY), JSON.stringify(ids));
+}
+
+/** Vuelve a "nunca guardado": la próxima vez se siembra sin avisar. */
+export function clearStoredSeenBadges(): void {
+  removeSetting(spaceKey(SEEN_BADGES_KEY));
 }
 
 // Hitos de la Actividad ya publicados en la nube, por clave `kind:ref` (ver
@@ -198,7 +209,7 @@ export function setStoredSeenBadges(ids: string[]): void {
 const PUBLISHED_ACTIVITY_KEY = 'publishedActivity';
 
 export function getStoredPublishedActivity(): string[] {
-  const raw = readSetting(PUBLISHED_ACTIVITY_KEY);
+  const raw = readSetting(spaceKey(PUBLISHED_ACTIVITY_KEY));
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
@@ -211,7 +222,7 @@ export function getStoredPublishedActivity(): string[] {
 }
 
 export function setStoredPublishedActivity(keys: string[]): void {
-  writeSetting(PUBLISHED_ACTIVITY_KEY, JSON.stringify(keys));
+  writeSetting(spaceKey(PUBLISHED_ACTIVITY_KEY), JSON.stringify(keys));
 }
 
 // ¿Ya se separaron los registros que llevaban fuerza y cardio en un mismo log?
@@ -223,9 +234,55 @@ export function setStoredPublishedActivity(keys: string[]): void {
 const CARDIO_SPLIT_KEY = 'cardioSplitDone';
 
 export function getStoredCardioSplitDone(): boolean {
-  return readSetting(CARDIO_SPLIT_KEY) === '1';
+  return readSetting(spaceKey(CARDIO_SPLIT_KEY)) === '1';
 }
 
 export function setStoredCardioSplitDone(): void {
-  writeSetting(CARDIO_SPLIT_KEY, '1');
+  writeSetting(spaceKey(CARDIO_SPLIT_KEY), '1');
+}
+
+// ── Espacios de datos (lib/spaces.ts) ────────────────────────────────────────
+// Qué fichero SQLite es de cada dueño (una cuenta o "sin cuenta"). Va aquí, en
+// la BD de ajustes del móvil, porque se lee antes de abrir ninguna de datos.
+
+const SPACE_FILE_PREFIX = 'spaceFile:';
+const SPACES_READY_KEY = 'spacesReady';
+const ANON_OWNER = 'anon';
+
+const spaceFileKey = (owner: SpaceOwner): string =>
+  SPACE_FILE_PREFIX + (owner ?? ANON_OWNER);
+
+function removeSetting(key: string): void {
+  try {
+    if (isWeb()) {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(WEB_PREFIX + key);
+      }
+      return;
+    }
+    getDb()?.runSync('DELETE FROM settings WHERE key = ?', [key]);
+  } catch {}
+}
+
+/** Fichero del espacio de `owner`, o null si aún no tiene. */
+export function getStoredSpaceFile(owner: SpaceOwner): string | null {
+  return readSetting(spaceFileKey(owner));
+}
+
+/** Asigna (o quita, con null) el fichero del espacio de `owner`. */
+export function setStoredSpaceFile(
+  owner: SpaceOwner,
+  file: string | null
+): void {
+  if (file) writeSetting(spaceFileKey(owner), file);
+  else removeSetting(spaceFileKey(owner));
+}
+
+/** ¿Se repartió ya el fichero de siempre? (una vez por instalación) */
+export function getStoredSpacesReady(): boolean {
+  return readSetting(SPACES_READY_KEY) === '1';
+}
+
+export function setStoredSpacesReady(): void {
+  writeSetting(SPACES_READY_KEY, '1');
 }

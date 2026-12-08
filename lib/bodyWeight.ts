@@ -110,6 +110,23 @@ export async function loadBodyWeight(): Promise<void> {
 }
 
 /**
+ * Vuelve a leer el histórico tras cambiar de espacio de datos (lib/spaces.ts):
+ * el peso es de la persona, y el aviso de peso viejo que hubiera programado
+ * era de la anterior.
+ */
+export async function reloadBodyWeight(): Promise<void> {
+  loadStarted = true;
+  let history: WeightSegment[] = [];
+  try {
+    history = await getCardioWeightHistory();
+  } catch {
+    // Sin histórico se sigue con el peso por defecto.
+  }
+  publish(history);
+  await cancelStaleWeightNotification();
+}
+
+/**
  * Anota un peso nuevo. Dentro del mismo día CORRIGE el tramo en curso (te has
  * pesado dos veces, no has cambiado de peso); pasado un día abre tramo nuevo,
  * que es lo que hace que los cardios ya registrados conserven el peso que

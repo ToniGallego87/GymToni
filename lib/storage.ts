@@ -12,6 +12,7 @@ import {
   saveAppDataToDb,
 } from './db';
 import { normalizeAppData } from './normalize';
+import { spaceKey } from './dataSpace';
 
 // El backup de dev (532 KB) se carga con `require` perezoso y NO con un import
 // de módulo: solo se usa en web+dev, pero como import lo evaluaba el arranque de
@@ -205,7 +206,7 @@ export async function loadAppData(): Promise<WorkoutAppData | null> {
 
 // Historial de tramos de peso corporal (para estimar kcal del cardio). Se
 // guarda siempre en AsyncStorage (funciona también en web), misma clave que
-// venía usando CardioScreen.
+// venía usando CardioScreen, por espacio de datos (es de la persona).
 const CARDIO_WEIGHT_HISTORY_KEY = 'cardioWeightHistory';
 const LEGACY_CARDIO_WEIGHT_KEY = 'cardioWeightKg';
 
@@ -227,7 +228,7 @@ export function isValidWeightSegments(
 
 export async function getCardioWeightHistory(): Promise<WeightSegment[]> {
   try {
-    const raw = await AsyncStorage.getItem(CARDIO_WEIGHT_HISTORY_KEY);
+    const raw = await AsyncStorage.getItem(spaceKey(CARDIO_WEIGHT_HISTORY_KEY));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (isValidWeightSegments(parsed) && parsed.length) {
@@ -236,7 +237,9 @@ export async function getCardioWeightHistory(): Promise<WeightSegment[]> {
     }
 
     // Migración del peso único antiguo a un primer tramo.
-    const legacy = await AsyncStorage.getItem(LEGACY_CARDIO_WEIGHT_KEY);
+    const legacy = await AsyncStorage.getItem(
+      spaceKey(LEGACY_CARDIO_WEIGHT_KEY)
+    );
     const n = legacy ? parseFloat(legacy) : NaN;
     if (Number.isFinite(n) && n > 0) {
       return [{ weight: n, appliesFrom: 0, setAt: 0 }];
@@ -250,7 +253,7 @@ export async function setCardioWeightHistory(
   segments: WeightSegment[]
 ): Promise<void> {
   await AsyncStorage.setItem(
-    CARDIO_WEIGHT_HISTORY_KEY,
+    spaceKey(CARDIO_WEIGHT_HISTORY_KEY),
     JSON.stringify(segments)
   );
 }

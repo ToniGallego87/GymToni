@@ -27,6 +27,7 @@ import type { ExerciseNoteRow } from '../db/mappers';
 // Un fallo de red no es culpa de la entrada: no cuenta como intento (o estar
 // sin cobertura un rato acabaría descartando cambios válidos).
 import { isNetworkError } from './errors';
+import { getSpaceOwner } from '../dataSpace';
 
 // Motor de sincronización incremental (Fase 3). Push + pull artesanales sobre el
 // `sync_outbox` y las tablas espejo de Supabase.
@@ -56,11 +57,44 @@ type Row = Record<string, unknown>;
 export interface SyncResult {
   pushed: number;
   pulled: number;
+  /** Subió y bajó todo (false: no corrió, o se cortó sin red). */
+  complete: boolean;
 }
 
 // Un único sync a la vez: el disparo por foreground, por login y el debounced
 // tras escribir pueden solaparse. El resto se ignora (ya hay uno en curso).
 let running = false;
+
+/**
+ * ¿La BD abierta es de esta cuenta y ya está cargada? Lo que hay en el móvil va
+ * por espacios (lib/dataSpace.ts): sin esto, un sync lanzado justo al cambiar
+ * de cuenta subiría lo de un espacio a otra cuenta o bajaría lo de una cuenta
+ * al espacio de otra.
+ */
+function ownsOpenSpace(userId: string): boolean {
+  return getSpaceOwner() === userId;
+}
+
+/** Espera a que acabe el sync en curso (lo usa el cambio de espacio). */
+export async function waitForSyncIdle(): Promise<void> {
+  while (running) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/**
+ * Olvida por dónde iba el sync de una cuenta: el siguiente baja todo (y repite
+ * la migración de `cardio_entries`, que es idempotente). Al estrenar o adoptar
+ * el espacio de una cuenta: su fichero aún no tiene nada de su nube, y un
+ * cursor de antes se saltaría lo ya subido.
+ */
+export async function resetSyncState(userId: string): Promise<void> {
+  await AsyncStorage.multiRemove([
+    cursorKey(userId),
+    lastSyncKey(userId),
+    cardioBackfillKey(userId),
+  ]);
+}
 
 // ─────────────────────────── Cursor / metadatos ───────────────────────────
 
@@ -906,7 +940,9 @@ async function pullDelta(
 // Push + pull. Devuelve cuántos cambios subió y bajó. Si ya hay un sync en
 // curso, o estamos en web (sin expo-sqlite), no hace nada.
 export async function syncNow(userId: string): Promise<SyncResult> {
-  if (isWeb || running) return { pushed: 0, pulled: 0 };
+  if (isWeb || running || !ownsOpenSpace(userId)) {
+    return { pushed: 0, pulled: 0, complete: false };
+  }
   running = true;
   try {
     const cursor = await getCursor(userId);
@@ -920,13 +956,13 @@ export async function syncNow(userId: string): Promise<SyncResult> {
     // volver la cobertura.
     if (aborted) {
       await AsyncStorage.setItem(lastSyncKey(userId), String(Date.now()));
-      return { pushed, pulled: 0 };
+      return { pushed, pulled: 0, complete: false };
     }
     const { pulled, newCursor } = await pullDelta(userId, cursor);
     await setCursor(userId, newCursor);
     await backfillCloudCardioEntries(userId);
     await AsyncStorage.setItem(lastSyncKey(userId), String(Date.now()));
-    return { pushed, pulled };
+    return { pushed, pulled, complete: true };
   } finally {
     running = false;
   }
@@ -982,7 +1018,7 @@ export function registerSyncUser(userId: string | null): void {
 // Solo push (no toca el estado en memoria, así que es seguro llamarlo desde la
 // capa de persistencia sin refrescar la UI).
 async function pushOnly(userId: string): Promise<void> {
-  if (isWeb || running) return;
+  if (isWeb || running || !ownsOpenSpace(userId)) return;
   running = true;
   try {
     await pushOutbox(userId);

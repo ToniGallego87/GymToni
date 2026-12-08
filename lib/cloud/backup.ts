@@ -192,6 +192,31 @@ export async function backupToCloud(
   return now;
 }
 
+/**
+ * ¿Tiene la cuenta rutinas o entrenos en la nube? null si no se ha podido saber
+ * (sin red, sesión esperando a renovarse). Al entrar con datos sin cuenta en el
+ * móvil (lib/spaces.ts): con la nube vacía se pasan a la cuenta sin preguntar.
+ */
+export async function accountHasCloudData(
+  userId: string
+): Promise<boolean | null> {
+  try {
+    for (const table of ['routines', 'workout_logs']) {
+      const { data, error } = await supabase
+        .from(table)
+        .select('id')
+        .eq('user_id', userId)
+        .eq('deleted', false)
+        .limit(1);
+      if (error) return null;
+      if (data?.length) return true;
+    }
+    return false;
+  } catch {
+    return null;
+  }
+}
+
 // Descarga todo lo del usuario y lo reconstruye como AppData (para reemplazar el
 // estado local al restaurar en un dispositivo nuevo). Ignora los tombstones.
 export async function restoreFromCloud(

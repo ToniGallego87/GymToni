@@ -4,6 +4,27 @@
 
 ### Arquitectura
 
+- **Datos del móvil por cuenta** (`lib/dataSpace.ts`, `lib/spaces.ts`,
+  `hooks/useDataSpace.ts`). Un fichero SQLite por cuenta que ha entrado en el
+  móvil y otro sin cuenta; al cambiar la sesión se cierra uno y se abre el
+  otro (`closeDb`, `getDb` abre el del espacio). Al actualizar, `gymbro.db`
+  pasa a ser de quien tenga la sesión (o de nadie). Lo de la persona fuera de
+  la BD va por espacio (`spaceKey`): peso corporal, retos, logros vistos,
+  Actividad publicada, marca del cardio partido y copias automáticas
+  (`backups-<fichero>`). Primera vez de una cuenta con datos sin cuenta: se le
+  pasan (el fichero entero, `dbEnqueueAll` y cursor a cero) sin preguntar si su
+  nube está vacía (`accountHasCloudData`); si tiene algo, no se sabe o la
+  cuenta ya tenía espacio aquí, se pregunta. El sync y la subida del nivel solo
+  corren con el espacio de su cuenta abierto y cargado (`getSpaceOwner`); un
+  espacio estrenado no avisa de logros ni deja "Subir copia" hasta su primer
+  sync completo (`awaitingCloud`, `SyncResult.complete`). "Subir copia",
+  "Restaurar" y "Sincronizar ahora" esperan a que esté abierto el espacio de la
+  cuenta (al iniciar sesión hay un momento con el de sin cuenta: subir ahí
+  dejaba la nube como espejo de lo de sin cuenta), y "Sincronizado" solo sale
+  si el sync llegó entero. La decisión de pasar los datos (`planAdoption`)
+  tiene test. Antes había una sola
+  BD y una sola cola: al entrar otra cuenta se le subía lo editado sin sesión y
+  se mezclaba lo de las dos.
 - **El cardio se guarda solo como entradas.** `CardioLog.entries` (filas de
   `cardio_entries`) es la fuente de verdad: `CardioInputField` edita entradas en
   vez de texto y `normalizeAppData` convierte el de las copias JSON antiguas
@@ -31,6 +52,11 @@
 
 ### Cambios
 
+- **Al cerrar sesión, los datos se van con la cuenta.** La app queda vacía sin
+  sesión y todo vuelve al iniciarla. Al entrar con datos sin cuenta en el móvil
+  se añaden a la cuenta (o se pregunta, si la cuenta ya tiene datos). Al
+  eliminar la cuenta se ofrece exportar los datos antes; si se recupera dentro
+  del plazo, vuelven.
 - **La nota de un ejercicio es de la rutina, no de cada semana.** Sale cada vez
   que se entrena ese ejercicio en esa rutina (en cualquier día que lo tenga) y
   en el Detalle de los entrenos. Las notas de antes, una por semana, se ven
@@ -54,8 +80,20 @@
   estar cerrada (pasada, o la actual completa), la semana tiene que llevar
   entrenados la mitad de los días de la rutina o más (3 de 5, 2 de 4):
   `hasEnoughDaysForAchievements` en `lib/weeks.ts`.
+- **"Ver evolución" en el ⋯ del ejercicio del registro.** Abre Progreso por
+  ejercicio enfocado en ese ejercicio y "Volver" regresa al registro con las
+  series metidas. Solo se ofrece si el ejercicio ya tiene histórico.
+- **Historial en Progreso por ejercicio.** Bajo Récords, cada sesión con su
+  fecha y sus series tal cual ("40×10 · 45×10 · 45×8"), la más reciente
+  primero, de 10 en 10. La mejor serie de cada sesión (1RM estimado) en oro y
+  las semanas de descarga incluidas y marcadas (la gráfica y los récords las
+  siguen dejando fuera).
 
 ### Correcciones
+
+- **Nota del ejercicio centrada en su caja.** El texto, el icono y la papelera
+  se alinean a la primera línea, centrada en la altura de los botones (antes el
+  texto quedaba pegado arriba).
 
 - **Título de las gráficas cortado ("Progreso /" y un hueco).** En Android,
   `adjustsFontSizeToFit` con Anton a veces partía la última palabra a una

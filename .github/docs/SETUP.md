@@ -232,7 +232,9 @@ GymToni/
 
 ## Persistencia
 
-- **Nativo**: SQLite (`gymbro.db`) con escrituras granulares por acción.
+- **Nativo**: SQLite con escrituras granulares por acción, un fichero por cuenta que ha
+  entrado en el móvil y otro sin cuenta (`lib/spaces.ts`): al cerrar sesión no se ven los
+  datos de la cuenta y vuelven al iniciarla.
 - **Web**: JSON en localStorage con debounce.
 - Backup manual: pantalla Datos y nube → Exportar/Importar (JSON con historial de peso corporal).
 - **Nube (opcional, desde 0.7.0)**: misma pantalla, bloque de cuenta → cuenta Supabase,

@@ -32,6 +32,7 @@ import { SCHEMA_SQL, SCHEMA_VERSION } from './schema';
 import { cardioEntriesFromRaw } from '../cardio';
 import { generateId } from '../utils';
 import { seedRestDuration } from '../restTimerStore';
+import { getSpaceFile } from '../dataSpace';
 
 // Entidades que se sincronizan con la nube (sync artesanal, Fase 1). El sync
 // (Fase 3) vacía sync_outbox; aquí solo se encolan las operaciones.
@@ -98,9 +99,39 @@ async function bulkInsert<T>(
   }
 }
 
-const DB_NAME = 'gymbro.db';
-
+// El fichero es el del espacio de datos abierto (lib/dataSpace.ts): uno por
+// cuenta que ha entrado en el móvil y otro sin cuenta. `dbFile` es el que está
+// abierto (o abriéndose) en `dbPromise`.
 let dbPromise: Promise<SQLiteDatabase> | null = null;
+let dbFile: string | null = null;
+
+/**
+ * Suelta la BD abierta y la cierra. Lo siguiente que pida `getDb` abre el
+ * fichero del espacio que haya entonces. Quien cambia de espacio (lib/spaces.ts)
+ * espera antes a las escrituras y al sync en curso.
+ */
+export async function closeDb(): Promise<void> {
+  const open = dbPromise;
+  dbPromise = null;
+  dbFile = null;
+  if (!open) return;
+  try {
+    await (await open).closeAsync();
+  } catch (error) {
+    console.error('Error cerrando la BD:', error);
+  }
+}
+
+/** Borra el fichero de un espacio que ya no es de nadie (no el abierto). */
+export async function deleteDbFile(file: string): Promise<void> {
+  if (Platform.OS === 'web' || file === dbFile) return;
+  try {
+    const SQLite = require('expo-sqlite') as typeof import('expo-sqlite');
+    await SQLite.deleteDatabaseAsync(file);
+  } catch (error) {
+    console.error('Error borrando la BD de un espacio:', error);
+  }
+}
 
 // Migración v7 (ver getDb): lee el descanso que tenía la rutina activa y lo
 // deja como ajuste de la persona. Si no había ninguno, no toca nada y el
@@ -162,9 +193,11 @@ async function backfillCardioEntries(db: SQLiteDatabase): Promise<void> {
 // nunca debe ejecutar expo-sqlite, que no está soportado en web en SDK 51.
 function getDb(): Promise<SQLiteDatabase> {
   if (!dbPromise) {
+    const file = getSpaceFile();
+    dbFile = file;
     dbPromise = (async () => {
       const SQLite = require('expo-sqlite') as typeof import('expo-sqlite');
-      const db = await SQLite.openDatabaseAsync(DB_NAME);
+      const db = await SQLite.openDatabaseAsync(file);
       await db.execAsync(
         'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;'
       );
@@ -1078,6 +1111,67 @@ export async function dbEnqueueLogUpserts(logs: WorkoutLog[]): Promise<void> {
       );
     }
   });
+}
+
+/**
+ * Encola la subida de TODO lo que hay en la BD (rutinas propias, entrenos,
+ * notas y rutina activa). Al pasar los datos sin cuenta a una cuenta
+ * (lib/spaces.ts): la cola de antes puede no tenerlo todo (una importación
+ * reescribe la BD sin pasar por ella) y la nube de esa cuenta aún no lo tiene.
+ * Subir de más no duplica: son upserts por id.
+ */
+export async function dbEnqueueAll(): Promise<void> {
+  const data = await loadAppDataFromDb();
+  if (!data) return;
+  const db = await getDb();
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    for (const routine of data.routines) {
+      // Las enlazadas son de su autor (ver dbUpsertRoutine).
+      if (routine.linkedOwnerId) continue;
+      await enqueueOutbox(
+        txn,
+        'routine',
+        routine.id,
+        'upsert',
+        JSON.stringify(routine)
+      );
+    }
+    for (const log of data.logs) {
+      await enqueueOutbox(
+        txn,
+        'workout_log',
+        log.id,
+        'upsert',
+        JSON.stringify(log)
+      );
+    }
+    for (const note of data.exerciseNotes ?? []) {
+      await enqueueOutbox(
+        txn,
+        'exercise_note',
+        note.id,
+        'upsert',
+        JSON.stringify(exerciseNoteToRow(note))
+      );
+    }
+    await enqueueSettings(
+      txn,
+      data.activeRoutineId ?? null,
+      data.selectedRoutineId ?? null
+    );
+  });
+}
+
+/** Cuántas rutinas y entrenos hay en la BD abierta. */
+export async function dbCountUserData(): Promise<{
+  routines: number;
+  logs: number;
+}> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ routines: number; logs: number }>(
+    'SELECT (SELECT COUNT(*) FROM routines) AS routines, (SELECT COUNT(*) FROM workout_logs) AS logs'
+  );
+  return { routines: row?.routines ?? 0, logs: row?.logs ?? 0 };
 }
 
 export async function deleteOutboxEntries(ids: string[]): Promise<void> {

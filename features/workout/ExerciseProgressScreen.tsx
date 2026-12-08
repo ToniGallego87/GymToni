@@ -36,11 +36,12 @@ import {
   TagFilter,
 } from '@data/exerciseCatalog';
 import { planExerciseMerge } from '@lib/exerciseMerge';
+import { getEstimatedOneRepMax } from '@lib/progress';
 import { animateLayout } from '@lib/layoutAnimation';
 import { theme } from '@lib/theme';
 import { fmtNum, t } from '@lib/i18n';
 import { longDate, shortDayMonth } from '@lib/utils';
-import { WorkoutRoutine } from '../../types';
+import { ParsedSet, WorkoutRoutine } from '../../types';
 import {
   AnchorMenu,
   AppModal,
@@ -455,6 +456,20 @@ export function ExerciseProgressScreen({
     [selectedKey, evolutionLogs, resolveExerciseKey]
   );
 
+  // El historial sí lleva las semanas de descarga (marcadas): ahí se pregunta
+  // "¿qué hice?", y esas sesiones se entrenaron igual.
+  const historySessions = useMemo(
+    () =>
+      selectedKey
+        ? buildExerciseSessions(
+            state.logs,
+            selectedKey,
+            resolveExerciseKey
+          ).reverse()
+        : [],
+    [selectedKey, state.logs, resolveExerciseKey]
+  );
+
   // "Es el mismo que…": el abierto y `mergeTarget` pasan a ser UN ejercicio con
   // los nombres de los dos (ver lib/exerciseMerge.ts), y queda abierta su ficha. Sobre TODO el historial, también
   // las semanas de descarga: son apuntes del mismo ejercicio.
@@ -782,6 +797,10 @@ export function ExerciseProgressScreen({
             </View>
 
             <RecordsCard records={records} />
+
+            {/* Lo que se hizo de verdad, sesión a sesión: la gráfica y los
+                récords son lecturas del historial y no dicen qué series hubo. */}
+            <HistoryCard key={selected.key} sessions={historySessions} />
           </>
         )}
       </StretchScrollView>
@@ -1139,8 +1158,124 @@ function RecordsCard({ records }: { records: ExerciseRecords }) {
   );
 }
 
+/**
+ * Historial del ejercicio: cada sesión con su fecha y sus series tal cual
+ * ("40×10 · 45×10 · 45×8"), de la más reciente a la más antigua. La mejor
+ * serie de la sesión (por 1RM estimado) va en oro. Paginado como la lista.
+ */
+function HistoryCard({ sessions }: { sessions: ExerciseSession[] }) {
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  if (sessions.length === 0) return null;
+  const visible = sessions.slice(0, visibleCount);
+
+  return (
+    <View style={styles.recordsCard}>
+      <GradientFill accent={theme.colors.accentLine} />
+      <View style={styles.cardTitleRow}>
+        <MaterialCommunityIcons
+          name="history"
+          size={18}
+          color={theme.colors.text}
+          style={styles.cardTitleIcon}
+        />
+        <Text style={styles.cardTitle}>{t('Historial')}</Text>
+      </View>
+
+      {visible.map((session, index) => {
+        const bestIndex = session.sets.reduce(
+          (best, s, i) =>
+            getSetOneRepMax(s) > getSetOneRepMax(session.sets[best]) ? i : best,
+          0
+        );
+        return (
+          <View
+            key={session.logId}
+            style={[styles.historyRow, index > 0 && styles.historyRowDivider]}
+          >
+            <View style={styles.historyHeader}>
+              <Text style={styles.recordLabel}>{longDate(session.date)}</Text>
+              {session.isDeload && (
+                <View style={styles.historyDeload}>
+                  <MaterialCommunityIcons
+                    name="sleep"
+                    size={12}
+                    color={theme.colors.emoji_blue}
+                  />
+                  <Text style={styles.historyDeloadText}>{t('Descarga')}</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.historySets}>
+              {session.sets.map((s, i) => (
+                <Text
+                  key={i}
+                  style={
+                    i === bestIndex && session.sets.length > 1
+                      ? styles.historyBestSet
+                      : undefined
+                  }
+                >
+                  {i > 0 ? ' · ' : ''}
+                  {s.extra ? '+' : ''}
+                  {fmtNum(s.weight)}×{s.reps}
+                </Text>
+              ))}
+            </Text>
+          </View>
+        );
+      })}
+
+      {visibleCount < sessions.length && (
+        <LoadMoreButton
+          step={Math.min(PAGE_SIZE, sessions.length - visibleCount)}
+          onPress={() => {
+            animateLayout();
+            setVisibleCount((count) => count + PAGE_SIZE);
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+const getSetOneRepMax = (set: ParsedSet) =>
+  getEstimatedOneRepMax(set.weight, set.reps);
+
 const makeStyles = () =>
   StyleSheet.create({
+    historyRow: {
+      gap: 2,
+    },
+    historyRowDivider: {
+      paddingTop: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border,
+    },
+    historyHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    historyDeload: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    historyDeloadText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.emoji_blue,
+    },
+    historySets: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+      lineHeight: 21,
+    },
+    historyBestSet: {
+      color: theme.colors.primary,
+      fontWeight: '800',
+    },
     container: {
       flex: 1,
       backgroundColor: theme.colors.background,

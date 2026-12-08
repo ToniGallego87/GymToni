@@ -19,9 +19,14 @@ import {
   getLastAutoBackupAt,
   setLastAutoBackupAt,
 } from './appSettings';
+import { spaceKey } from './dataSpace';
 
-/** Subcarpeta (bajo documentDirectory) donde viven los backups automáticos. */
-export const AUTO_BACKUP_DIR = 'backups';
+/**
+ * Subcarpeta (bajo documentDirectory) donde viven los backups automáticos. Una
+ * por espacio de datos (lib/dataSpace.ts): las copias son de la persona, y sin
+ * cuenta no se debe poder restaurar la de una cuenta.
+ */
+const autoBackupDir = (): string => spaceKey('backups').replace('@', '-');
 /** Backups que se conservan; los más antiguos se van borrando (rotación). */
 export const MAX_AUTO_BACKUPS = 7;
 /** Intervalo mínimo entre backups automáticos: uno al día. */
@@ -44,8 +49,8 @@ export async function runAutoBackup(
 ): Promise<string> {
   const stamp = new Date(now).toISOString().slice(0, 10);
   const fileName = `gymbro-backup-${stamp}.json`;
-  const uri = await writeLocalBackup(AUTO_BACKUP_DIR, fileName, json);
-  await pruneLocalBackups(AUTO_BACKUP_DIR, MAX_AUTO_BACKUPS);
+  const uri = await writeLocalBackup(autoBackupDir(), fileName, json);
+  await pruneLocalBackups(autoBackupDir(), MAX_AUTO_BACKUPS);
   setLastAutoBackupAt(now);
   return uri;
 }
@@ -61,17 +66,17 @@ const BACKUP_DATE = /(\d{4}-\d{2}-\d{2})\.json$/;
 
 /** Backups automáticos del dispositivo, el más reciente primero. */
 export async function listAutoBackups(): Promise<AutoBackupFile[]> {
-  const names = await listLocalBackups(AUTO_BACKUP_DIR);
+  const names = await listLocalBackups(autoBackupDir());
   const files = await Promise.all(
     names.map(async (fileName) => ({
       fileName,
       date: fileName.match(BACKUP_DATE)?.[1] ?? null,
-      size: await getLocalBackupSize(AUTO_BACKUP_DIR, fileName),
+      size: await getLocalBackupSize(autoBackupDir(), fileName),
     }))
   );
   return files.reverse();
 }
 
 export function readAutoBackup(fileName: string): Promise<string> {
-  return readLocalBackup(AUTO_BACKUP_DIR, fileName);
+  return readLocalBackup(autoBackupDir(), fileName);
 }
