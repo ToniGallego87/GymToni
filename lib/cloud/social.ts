@@ -372,8 +372,25 @@ export async function isFollowing(
   return !!data;
 }
 
-// Cuántos seguidores tiene un usuario (para su perfil público).
+// ¿La RPC no existe aún en la nube? (PostgREST PGRST202 / Postgres 42883)
+function isMissingFunctionError(e: { code?: string; message?: string }): boolean {
+  return (
+    e.code === 'PGRST202' ||
+    e.code === '42883' ||
+    /could not find the function/i.test(e.message ?? '')
+  );
+}
+
+// Cuántos seguidores tiene un usuario (para su perfil público). Va por la RPC
+// `follower_count`: la RLS de `follows` solo deja ver las filas que te
+// implican, y contarlas a mano en un perfil ajeno daba 0 o 1. Sin la función
+// (SQL sin ejecutar) se cuenta como antes, que en el propio perfil sí cuadra.
 export async function getFollowerCount(userId: string): Promise<number> {
+  const rpc = await supabase.rpc('follower_count', { target: userId });
+  if (!rpc.error) return typeof rpc.data === 'number' ? rpc.data : 0;
+  if (!isMissingFunctionError(rpc.error)) {
+    throw new Error(`follower_count: ${rpc.error.message}`);
+  }
   const { count, error } = await supabase
     .from('follows')
     .select('*', { count: 'exact', head: true })

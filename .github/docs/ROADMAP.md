@@ -211,7 +211,7 @@ primero porque sin ellas no se publica.
       (`legal_acceptances`, sección "Aceptación de los textos legales" de
       `supabase/schema.sql`, ejecutado el 2026-11-19).
       **Esfuerzo:** bajo.
-- [ ] **[Lanzamiento] Bloquear usuarios y términos de uso** — Play (contenido
+- [x] **[Lanzamiento] Bloquear usuarios y términos de uso** — Play (contenido
       generado por usuarios) y Apple (1.2) piden reportar, **bloquear** y
       unos términos que prohíban el contenido ofensivo. Hoy hay reportar y
       ocultar lo reportado en local. Falta "Bloquear" en el perfil ajeno (oculta
@@ -226,8 +226,12 @@ primero porque sin ellas no se publica.
       `hooks/useBlockedUsers.ts`, términos aceptados al crear cuenta). SQL de
       la sección "Bloqueos" de `supabase/social-schema.sql` ejecutado
       (2026-11-16; la segunda pasada de `drop_follows_on_block`, que borra los
-      comentarios del bloqueado en tus rutinas, el 2026-11-19). Falta probarlo
-      en el móvil.
+      comentarios del bloqueado en tus rutinas, el 2026-11-19). Bloquear
+      probado en el móvil (2026-12-09, f43d4924) con la cuenta de prueba, todo
+      bien: deja de seguirte (seguidores 4 → 3), su comentario desaparece de
+      tu rutina, su rutina sale del tablón y su perfil ofrece "Desbloquear";
+      desde su cuenta, seguirte y comentar dan error de RLS (403). Ojo: su
+      "me gusta" se queda y cuenta (lo esperado, el aviso no lo promete).
       **Esfuerzo:** medio.
 - [ ] **[Lanzamiento] Licencia de los GIFs de ejercicios** — los GIFs vienen
       de un repo de GitHub de un tercero vía jsDelivr (`@main`) y la
@@ -384,7 +388,7 @@ primero porque sin ellas no se publica.
       cambia al espacio sin cuenta: al probarlo, la app debe quedar vacía y
       al volver a entrar, estar todo.
       **Esfuerzo:** bajo.
-- [ ] **Los avisos de Comunidad sobreviven a cerrar sesión** — lo ya visto
+- [x] **Los avisos de Comunidad sobreviven a cerrar sesión** — lo ya visto
       (seguidores y "me gusta" de tus rutinas) se guarda en
       `gymbro_social_seen_<uid>`, que lleva el prefijo de las copias sociales:
       al cerrar sesión `clearSocialCache` lo borra con ellas, y al volver a
@@ -415,6 +419,9 @@ primero porque sin ellas no se publica.
       **Estado (2026-11-07):** hecho en código y SQL ejecutado en Supabase
       (verificado con curl). Falta probarlo en el móvil (aviso pendiente →
       cerrar sesión → entrar: sigue ahí).
+      Probado en el móvil (2026-12-09, f43d4924): con un "me gusta" nuevo sin
+      ver, cerrar sesión, entrar con otra cuenta y volver a la tuya, el aviso
+      sigue ahí (punto en Comunidad y "1 me gusta nuevo" en Novedades).
       **Esfuerzo:** medio.
 - [x] **Sesión guardada al arrancar sin red** — al abrir la app sin conexión y
       con el token caducado, Supabase da una sesión vacía aunque siga guardada:
@@ -458,7 +465,7 @@ primero porque sin ellas no se publica.
       datos de otro espacio abiertos ni, en una cuenta recién entrada en el
       móvil, antes de su primer sync completo (`awaitingCloud`).
       **Esfuerzo:** bajo.
-- [ ] **Copias de Comunidad por cuenta** — las copias sociales (tablón, listas
+- [x] **Copias de Comunidad por cuenta** — las copias sociales (tablón, listas
       de seguir, perfiles ajenos, rutinas públicas) van marcadas con la cuenta
       que las cargó: al cambiar de cuenta se vacían las de memoria antes de
       repintar y las de disco de otra cuenta se ignoran; sin cuenta resuelta
@@ -473,8 +480,9 @@ primero porque sin ellas no se publica.
       **Estado (2026-12-09):** sin red probado en el móvil: tras cargar
       Comunidad una vez, en frío y en modo avión enseña el tablón y los
       contadores (sin copia previa de esa cuenta sale "Sin conexión", lo
-      esperado). Falta probar cerrar sesión y entrar con otra cuenta sin
-      cerrar la app (que no asome nada de la anterior).
+      esperado). Cambio de cuenta probado (2026-12-09): al cerrar sesión y
+      entrar con la cuenta de prueba sin cerrar la app, Comunidad enseña sus
+      datos desde el primer momento y nada de la anterior.
       **Esfuerzo:** bajo.
 
 ## Descartado por restricciones del proyecto

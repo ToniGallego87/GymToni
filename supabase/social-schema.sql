@@ -910,3 +910,20 @@ create policy "read visible activity" on public.activity
       )
     )
   );
+
+-- ─────────────────── Contador de seguidores (2026-12-09) ───────────────────
+-- La RLS de `follows` solo deja leer las filas que te implican, así que contar
+-- los seguidores de OTRO daba 0 o 1 (tu propio follow). Con `security definer`
+-- cuenta todas, pero solo de tu cuenta o de un perfil público: de uno privado
+-- no se revela ni el número.
+create or replace function public.follower_count(target uuid)
+returns integer language sql stable security definer set search_path = public as $$
+  select case
+    when target = auth.uid()
+      or exists (select 1 from public.profiles p where p.id = target and p.is_public = true)
+    then (select count(*)::integer from public.follows f where f.following_id = target)
+    else 0
+  end;
+$$;
+revoke execute on function public.follower_count(uuid) from public, anon;
+grant execute on function public.follower_count(uuid) to authenticated;

@@ -128,6 +128,11 @@
   volvía a correr (no relanza con uno en vuelo). `accountSafeFetch` corta cada
   petición a los 60 s (Storage, 3 min; holgados para cobertura mala) y la da
   por "sin red", que el outbox no cuenta como intento y reintenta luego.
+- **Seguidores reales en el perfil de otro.** Contaba las filas de `follows`,
+  pero su RLS solo deja ver las que te implican: el perfil ajeno decía 0 o 1.
+  `getFollowerCount` va ahora por la RPC `follower_count` (`security definer`,
+  solo de tu cuenta o de un perfil público; sección "Contador de seguidores"
+  de `supabase/social-schema.sql`). Sin la función, cuenta como antes.
 
 ## Version 0.9.0 - 2026-11-22
 
