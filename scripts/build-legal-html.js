@@ -1,13 +1,16 @@
 /**
- * Genera las páginas web de la Política de privacidad y los Términos de uso
- * (las que se enlazan desde Google Play y la App Store) a partir de
+ * Genera las páginas web de la Política de privacidad, los Términos de uso y
+ * cómo eliminar la cuenta (las que se enlazan desde Google Play y la App
+ * Store; Play pide la de borrado para quien ya no tiene la app) a partir de
  * `data/legal.json`, la misma fuente que lee la app. Cada página lleva el texto
  * en español y, debajo, en inglés.
  *
  *   node scripts/build-legal-html.js
  *
- * Escribe `privacy-policy.html` y `terms.html` en la raíz del repo. No editar
- * esos archivos a mano: se pisan al volver a generarlos.
+ * Escribe `privacy-policy.html`, `terms.html` y `delete-account.html` en la
+ * raíz del repo. No editar esos archivos a mano: se pisan al volver a
+ * generarlos. La de borrado no es un texto que se acepte: cambiarla no exige
+ * cambiar `version` (que obliga a aceptar de nuevo).
  */
 const fs = require('fs');
 const path = require('path');
@@ -104,7 +107,8 @@ ${sections}
     </section>`;
 }
 
-function page(id, file) {
+// `versioned`: el pie lleva la versión aceptada (solo los textos que se aceptan).
+function page(id, file, versioned = true) {
   const { es, en } = legal.docs[id];
   const html = `<!DOCTYPE html>
 <!-- Generado por scripts/build-legal-html.js desde data/legal.json. No editar a mano. -->
@@ -124,15 +128,16 @@ ${renderDoc(es, 'es')}
 
 ${renderDoc(en, 'en')}
 
-    <footer>GymBro — ${escape(es.title.toLowerCase())} · ${
-      legal.version
+    <footer>GymBro — ${escape(es.title.toLowerCase())}${
+      versioned ? ` · ${legal.version}` : ''
     }</footer>
   </body>
 </html>
 `;
   fs.writeFileSync(path.join(root, file), html);
-  console.log(`${file} (${legal.version})`);
+  console.log(versioned ? `${file} (${legal.version})` : file);
 }
 
 page('privacy', 'privacy-policy.html');
 page('terms', 'terms.html');
+page('deletion', 'delete-account.html', false);

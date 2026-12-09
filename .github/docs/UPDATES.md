@@ -52,6 +52,11 @@
 
 ### Cambios
 
+- **Página web para eliminar la cuenta sin la app** (`delete-account.html`,
+  la que pide la ficha de Play): pasos desde la app, petición por email desde
+  el de la cuenta, plazo de 30 días y qué se borra y qué se conserva. Sale de
+  `data/legal.json` con `scripts/build-legal-html.js`, como la política, pero
+  no es un texto que se acepte: no cambia `LEGAL_VERSION`.
 - **Al cerrar sesión, los datos se van con la cuenta.** La app queda vacía sin
   sesión y todo vuelve al iniciarla. Al entrar con datos sin cuenta en el móvil
   se añaden a la cuenta (o se pregunta, si la cuenta ya tiene datos). Al

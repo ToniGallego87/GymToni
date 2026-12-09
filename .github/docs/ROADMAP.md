@@ -102,9 +102,15 @@ primero porque sin ellas no se publica.
       programada. Cascadas reales comprobadas (`pg_constraint`, 2026-12-09):
       todas las FK a `auth.users` son `on delete cascade` (la de Supabase
       `auth.scim_users`, `set null`), y las que cuelgan de `routines` también
-      según el esquema. **Pendiente:** la prueba completa con una cuenta de
-      prueba (SETUP.md, paso 5: es la que crea la cuenta reservada) y publicar
-      la URL web.
+      según el esquema. Purga real probada (2026-12-09) con la cuenta de
+      prueba (SETUP.md, paso 5): la cuenta deja de existir (login rechazado),
+      su rutina pública sigue en el tablón con sus días, firmada por "Cuenta
+      eliminada", y la cuenta reservada queda creada. Página web para pedirlo
+      sin la app (2026-12-09): `delete-account.html`, generada desde
+      `data/legal.json` y servida en
+      `https://tonigallego87.github.io/GymToni/delete-account.html`; cómo
+      atender una petición por email, en SETUP.md. **Pendiente:** poner esa
+      URL en la ficha de Play (Seguridad de los datos → Eliminación de datos).
       **Por qué:** sin borrado real la ficha no pasa revisión y es un derecho
       del usuario (RGPD). Un borrado lógico puro no vale: Play no acepta
       desactivar o congelar como borrar, y entrenos y peso pueden ser datos de
@@ -164,8 +170,8 @@ primero porque sin ellas no se publica.
       sus datos). **Pendiente de probar:** entrar en una cuenta con datos en
       la nube por primera vez en un móvil que tiene datos sin cuenta: debe
       preguntar, y con "Dejarlos sin cuenta" baja solo lo de la nube. Hace
-      falta otro móvil (o reinstalar); sirve la cuenta de prueba
-      `tonisupersonico+prueba@gmail.com`, que tiene una rutina en la nube.
+      falta otro móvil (o reinstalar) y una cuenta con algo en la nube (la
+      de prueba se purgó el 2026-12-09: crear otra).
       **Esfuerzo:** medio.
 - [ ] **[Lanzamiento] Política de privacidad real y Data Safety** — la actual
       dice "GymBro no recopila ningún dato, no tiene servidores": ya es falso
@@ -200,9 +206,10 @@ primero porque sin ellas no se publica.
         quedan guardados con la cuenta en el móvil (vuelven si se recupera,
         y no se ven sin ella); conviene decirlo así y recomendar exportarlos
         antes. Cambiar el texto pide subir `LEGAL_VERSION`.
-      - **Publicar `privacy-policy.html` y `terms.html` en una URL** (GitHub
-        Pages del repo o el dominio propio de "Supabase y dominio listos para
-        producción") y poner la de la política en Play y en la App Store.
+      - **Poner las URLs en las tiendas**: ya se sirven en GitHub Pages
+        (`https://tonigallego87.github.io/GymToni/privacy-policy.html`,
+        `terms.html` y `delete-account.html`); la de la política va en Play
+        y en la App Store. Con dominio propio, cambiarlas.
       - **Rellenar Data Safety** y la declaración de apps de salud en Play
         según el texto.
       En código ya (2026-11-19): edad mínima en el alta, aviso para aceptar
@@ -417,8 +424,8 @@ primero porque sin ellas no se publica.
       que hoy la borra por el prefijo). **Requiere ejecutar el SQL nuevo en
       Supabase.**
       **Estado (2026-11-07):** hecho en código y SQL ejecutado en Supabase
-      (verificado con curl). Falta probarlo en el móvil (aviso pendiente →
-      cerrar sesión → entrar: sigue ahí).
+      (verificado con curl). Prueba en el móvil: aviso pendiente →
+      cerrar sesión → entrar: sigue ahí.
       Probado en el móvil (2026-12-09, f43d4924): con un "me gusta" nuevo sin
       ver, cerrar sesión, entrar con otra cuenta y volver a la tuya, el aviso
       sigue ahí (punto en Comunidad y "1 me gusta nuevo" en Novedades).

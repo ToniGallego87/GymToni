@@ -89,6 +89,13 @@ where id = '<id de la cuenta de prueba>';`) y lanzar la función a mano. La
   6. Vigilarla: pg_cron no lee la respuesta, así que un fallo no avisa. Esta
      consulta debe dar siempre 0; si no, leer `net._http_response`:
      `select count(*) from profiles where deletion_requested_at < now() - interval '32 days';`
+- **Borrado pedido por email** (`delete-account.html`, la URL de la ficha de
+  Play): comprobar que llega desde el email de la cuenta (si no, pedir que lo
+  confirme desde él) y marcarla en el SQL Editor, que es lo mismo que pulsar
+  "Eliminar la cuenta" en la app (30 días para recuperarla y luego la purga):
+  `update profiles set deletion_requested_at = now() where id = (select id from auth.users where email = '<email>');`
+  Debe actualizar 1 fila; con 0 la cuenta no tiene perfil y la purga no la
+  vería: borrarla a mano en Authentication → Users. Contestar en menos de un mes.
 - **Authentication → Emails → SMTP Settings**: SMTP propio para producción (el
   de Supabase tiene un cupo mínimo de envíos). Ver ROADMAP "Supabase y dominio".
 - **Si se activa captcha** (Authentication → Attack Protection), lo exigen
