@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -34,7 +34,7 @@ import {
 } from '@lib/restTimerStore';
 import { formatRestTime } from '@lib/utils';
 import { useSession } from '@lib/cloud/auth';
-import { getLastSync } from '@lib/cloud/sync';
+import { useLastSync } from '@hooks/useLastSync';
 import type { LegalDocId } from '@data/legal';
 import { useBlockedUsers } from '@hooks/useBlockedUsers';
 import { LegalModal } from './LegalScreen';
@@ -71,24 +71,10 @@ export function SettingsScreen({
     setWorkoutReminders(enabled).then(setRemindersOn);
   };
   const { user } = useSession();
-  const [lastSync, setLastSync] = useState<number | null>(null);
+  const lastSync = useLastSync(user?.id);
   // Descanso por defecto entre series (lib/restTimerStore): ajuste de la
   // persona, no de cada rutina. Se toca aquí mismo con dos flechas.
   const restDuration = useRestDuration();
-
-  useEffect(() => {
-    if (!user) {
-      setLastSync(null);
-      return;
-    }
-    let active = true;
-    getLastSync(user.id).then((ts) => {
-      if (active) setLastSync(ts);
-    });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
 
   // Hint dinámico: refleja sesión y última sincronización, para que "mis datos
   // están a salvo" se vea sin entrar.

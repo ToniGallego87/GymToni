@@ -163,6 +163,7 @@ GymToni/
 ├── hooks/
 │   ├── useWorkout.ts         ← Consumer del contexto
 │   ├── useCloudSync.ts       ← Sync de fondo (login / foreground) → refresca estado
+│   ├── useLastSync.ts        ← Hora de la última sincronización, al día con el sync de fondo
 │   ├── useMyProfile.ts       ← Perfil público propio (copia local + refresco); `hasProfileFilled`
 │   ├── useAccountLevel.ts    ← Retos vigentes + nivel; `useRecordAccountLevel` (solo la raíz) apunta los superados y sube el nivel al perfil
 │   └── useDeferredReady.ts   ← Difiere el contenido pesado de una pantalla un frame

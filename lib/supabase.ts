@@ -46,7 +46,51 @@ export async function accountSafeFetch(
       }
     }
   }
-  return fetch(input, init);
+  return fetchWithTimeout(input, init, timeoutFor(url));
+}
+
+// Tope de cada petición. En Android, el fetch de React Native no corta nunca:
+// una petición que sale justo cuando cambia la red (salir del modo avión, del
+// metro) se puede quedar colgada minutos, y con ella el sync de fondo, que no
+// relanza mientras haya uno en vuelo. Los topes son holgados a propósito, para
+// cobertura mala: lo más pesado de datos son lotes de 500 filas o páginas de
+// 1000 (unos cientos de KB), y Storage sube la foto del perfil.
+export const REQUEST_TIMEOUT_MS = 60_000;
+export const STORAGE_TIMEOUT_MS = 180_000;
+
+function timeoutFor(url: string): number {
+  return url.includes('/storage/v1/') ? STORAGE_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+}
+
+// Pasado el tope, falla como sin red: es lo que el sync (que no cuenta el
+// intento contra el outbox y reintenta luego) y los avisos ya saben llevar. Si
+// quien llama trae su propia señal, abortarla sigue cortando la petición.
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  ms: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const outer = init?.signal;
+  const forward = () => controller.abort();
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener('abort', forward);
+  }
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, ms);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (timedOut) throw new TypeError('Network request failed');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener('abort', forward);
+  }
 }
 
 function getClient(): SupabaseClient {

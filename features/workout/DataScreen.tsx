@@ -50,7 +50,8 @@ import {
   requestAccountDeletion,
 } from '@lib/cloud/auth';
 import { backupToCloud, restoreFromCloud } from '@lib/cloud/backup';
-import { syncNow, markSynced, getLastSync } from '@lib/cloud/sync';
+import { syncNow, markSynced } from '@lib/cloud/sync';
+import { useLastSync } from '@hooks/useLastSync';
 import { getOpenSpace, getSpaceOwner, markSpaceSynced } from '@lib/dataSpace';
 import { clearOutbox } from '@lib/db';
 import { saveAppData, loadAppData } from '@lib/storage';
@@ -139,7 +140,7 @@ export function DataScreen({
   // app). `lastBackupAt` se refresca al hacer un backup manual desde aquí.
   const [autoBackup, setAutoBackup] = useState(() => getAutoBackupEnabled());
   const [lastBackupAt, setLastBackupAt] = useState(() => getLastAutoBackupAt());
-  const [lastSync, setLastSync] = useState<number | null>(null);
+  const lastSync = useLastSync(user?.id);
   const [email, setEmail] = useState('');
   // Sin sesión, el bloque de cuenta enseña o el login o el alta, nunca los dos:
   // juntos, las casillas legales del alta y su botón se leían como parte del
@@ -444,7 +445,6 @@ export function DataScreen({
         const { pulled, complete } = await syncNow(user.id);
         if (pulled > 0) await refreshFromDb();
         if (complete) markSpaceSynced();
-        setLastSync(await getLastSync(user.id));
         // Sin completar: ya había un sync en marcha o se cortó sin red. Lo
         // pendiente sigue en la cola y sube en el próximo.
         if (announce) {
@@ -464,25 +464,18 @@ export function DataScreen({
     [user, restoring, refreshFromDb]
   );
 
-  // Al abrir la pantalla con sesión: cargar la última sync y sincronizar en
-  // silencio (el disparo global también corre; el mutex evita solapes).
+  // Al abrir la pantalla con sesión: sincronizar en silencio (el disparo
+  // global también corre; el mutex evita solapes). La hora la lleva
+  // `useLastSync`, que se entera también de la del sync de fondo.
   useEffect(() => {
     if (!user) {
-      setLastSync(null);
       closeAccountModals();
       return;
     }
-    let active = true;
-    getLastSync(user.id).then((ts) => {
-      if (active) setLastSync(ts);
-    });
     // Sesión abierta por un código de recuperación: aquí aún se está fijando
     // la contraseña y el botón ocupado es ese. El sync global (useCloudSync)
     // ya corre al iniciar sesión.
     if (!recovering) doSync(false);
-    return () => {
-      active = false;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -725,7 +718,6 @@ export function DataScreen({
       // llevan las filas subidas, para que el pull incremental no rebaje de
       // vuelta todo lo recién subido.
       await markSynced(user.id, at);
-      setLastSync(await getLastSync(user.id));
       notify(t('Copia subida a la nube'), 'success');
     } catch (e) {
       notify(cloudErrorMessage(e), 'error');
@@ -753,7 +745,6 @@ export function DataScreen({
       // que el sync incremental parta de aquí y no vuelva a bajarlo entero.
       await markSynced(user.id, at);
       markSpaceSynced();
-      setLastSync(await getLastSync(user.id));
       notify(t('Datos restaurados desde la nube'), 'success');
     } catch (e) {
       notify(cloudErrorMessage(e), 'error');

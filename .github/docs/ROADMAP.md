@@ -99,9 +99,12 @@ primero porque sin ellas no se publica.
       en GitHub Pages.
       **Estado (2026-11-04):** hecho en código; SQL ejecutado, función
       desplegada (comprobado: rechaza llamadas sin secreto) y tarea diaria
-      programada. **Pendiente:** comprobar las cascadas reales
-      (`pg_constraint`), la prueba completa con una cuenta de prueba (SETUP.md,
-      paso 5: es la que crea la cuenta reservada) y publicar la URL web.
+      programada. Cascadas reales comprobadas (`pg_constraint`, 2026-12-09):
+      todas las FK a `auth.users` son `on delete cascade` (la de Supabase
+      `auth.scim_users`, `set null`), y las que cuelgan de `routines` también
+      según el esquema. **Pendiente:** la prueba completa con una cuenta de
+      prueba (SETUP.md, paso 5: es la que crea la cuenta reservada) y publicar
+      la URL web.
       **Por qué:** sin borrado real la ficha no pasa revisión y es un derecho
       del usuario (RGPD). Un borrado lógico puro no vale: Play no acepta
       desactivar o congelar como borrar, y entrenos y peso pueden ser datos de
@@ -305,8 +308,8 @@ primero porque sin ellas no se publica.
       página abre la app con un `intent://` de Android cuyo respaldo es Google
       Play (los App Links necesitarían `assetlinks.json` en la raíz del
       dominio, que un sitio de proyecto de Pages no tiene; con dominio propio
-      se pueden añadir). Pendiente (Toni): **activar GitHub Pages** en el repo
-      (rama `main`, carpeta raíz) y probar en el móvil escaneando un póster
+      se pueden añadir). GitHub Pages ya está activo (la página responde,
+      comprobado el 2026-12-09). Pendiente: probar escaneando un póster
       con y sin la app instalada. Ojo: la ficha de Play debe existir para
       que el respaldo lleve a algún sitio.
       **Esfuerzo:** alto (web + App Links) / bajo (el QR en el póster).
@@ -413,7 +416,7 @@ primero porque sin ellas no se publica.
       (verificado con curl). Falta probarlo en el móvil (aviso pendiente →
       cerrar sesión → entrar: sigue ahí).
       **Esfuerzo:** medio.
-- [ ] **Sesión guardada al arrancar sin red** — al abrir la app sin conexión y
+- [x] **Sesión guardada al arrancar sin red** — al abrir la app sin conexión y
       con el token caducado, Supabase da una sesión vacía aunque siga guardada:
       la app se pinta como si no hubiera cuenta y el sync se para hasta que
       vuelve la red. Distinguir "sin sesión" de "sesión guardada pendiente de
@@ -425,11 +428,11 @@ primero porque sin ellas no se publica.
       `useSession`), `lib/cloud/storedSession.ts` (`readStoredSession`),
       `hooks/useCloudSync.ts` (no sincroniza mientras se renueva),
       `features/workout/DataScreen.tsx` (texto y "Sincronizar ahora").
-      **Estado (2026-11-07):** hecho en código; falta probarlo en el móvil
-      (sesión de más de una hora → modo avión → cerrar y abrir la app: debe
-      seguir la cuenta, con sus datos y no la app vacía, porque el espacio se
-      elige por la sesión guardada; quitar el modo avión: a los ~30 s
-      sincroniza sola).
+      **Estado (2026-12-09):** probado en el móvil (f43d4924), todo bien: en
+      modo avión y en frío sigue la cuenta con sus datos y "Datos y nube" dice
+      que la sesión se renovará sola; al quitar el modo avión se renueva y
+      sincroniza sola. Con "Datos y nube" abierta, su "Última sincronización"
+      no se refrescaba al renovarse: arreglado (`useLastSync`, ver UPDATES.md).
       **Esfuerzo:** medio.
 - [ ] **El nivel no debe bajar el XP de la nube** — el efecto que sube nivel
       y XP al perfil público compara contra `profile.xp` de la copia local del
@@ -467,10 +470,11 @@ primero porque sin ellas no se publica.
       `features/workout/CommunityScreen.tsx` (`boardCache`),
       `features/workout/FollowingScreen.tsx` (`listCache`),
       `features/workout/UserProfileScreen.tsx` (`profileCache`).
-      **Estado (2026-11-07):** hecho en código; falta probarlo en el móvil
-      (cerrar sesión y entrar con otra cuenta sin cerrar la app; abrir
-      Comunidad sin red). Se prueba a la vez que "Datos del móvil por
-      cuenta": mismo recorrido.
+      **Estado (2026-12-09):** sin red probado en el móvil: tras cargar
+      Comunidad una vez, en frío y en modo avión enseña el tablón y los
+      contadores (sin copia previa de esa cuenta sale "Sin conexión", lo
+      esperado). Falta probar cerrar sesión y entrar con otra cuenta sin
+      cerrar la app (que no asome nada de la anterior).
       **Esfuerzo:** bajo.
 
 ## Descartado por restricciones del proyecto

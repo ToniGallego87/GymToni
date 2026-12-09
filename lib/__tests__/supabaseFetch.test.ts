@@ -9,7 +9,11 @@ jest.mock('../supabaseConfig', () => ({
   SUPABASE_ANON_KEY: 'anon',
 }));
 
-import { accountSafeFetch } from '../supabase';
+import {
+  accountSafeFetch,
+  REQUEST_TIMEOUT_MS,
+  STORAGE_TIMEOUT_MS,
+} from '../supabase';
 
 beforeEach(() => {
   hasStoredSession.mockReset();
@@ -48,5 +52,67 @@ describe('accountSafeFetch', () => {
       headers: { Authorization: 'Bearer anon' },
     });
     expect(realFetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('tope de cada petición', () => {
+  // Un fetch que no responde hasta que lo abortan, como el de RN colgado. Con
+  // la señal ya abortada rechaza al momento, como el de verdad.
+  const hangingFetch = (_input: unknown, init?: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      const abort = () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        reject(err);
+      };
+      if (init?.signal?.aborted) abort();
+      else init?.signal?.addEventListener('abort', abort);
+    });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    hasStoredSession.mockResolvedValue(false);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('una petición colgada falla como sin red al llegar al tope', async () => {
+    realFetch.mockImplementation(hangingFetch);
+    const pending = accountSafeFetch(rest, {});
+    const result = expect(pending).rejects.toThrow('Network request failed');
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await result;
+  });
+
+  it('no corta antes del tope, y Storage tiene uno más largo', async () => {
+    let settled = false;
+    realFetch.mockImplementation(hangingFetch);
+    const pending = accountSafeFetch(
+      'https://x.supabase.co/storage/v1/object/avatars/a.jpg',
+      {}
+    ).catch((e: Error) => {
+      settled = true;
+      return e;
+    });
+    await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(settled).toBe(false);
+    await jest.advanceTimersByTimeAsync(
+      STORAGE_TIMEOUT_MS - REQUEST_TIMEOUT_MS
+    );
+    expect(((await pending) as Error).message).toBe('Network request failed');
+  });
+
+  it('si quien llama aborta, la petición se corta con su error y no como sin red', async () => {
+    realFetch.mockImplementation(hangingFetch);
+    const caller = new AbortController();
+    const pending = accountSafeFetch(rest, { signal: caller.signal });
+    caller.abort();
+    await expect(pending).rejects.toThrow('Aborted');
+  });
+
+  it('una respuesta a tiempo pasa tal cual', async () => {
+    realFetch.mockResolvedValue('ok');
+    await expect(accountSafeFetch(rest, {})).resolves.toBe('ok');
   });
 });

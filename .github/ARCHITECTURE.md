@@ -118,7 +118,7 @@ app/                    → Entry point (index.tsx, _layout.tsx, App.tsx, +nativ
 components/             → UI reutilizable (Button, Cards, Inputs, Glass system)
 features/workout/       → Pantallas y lógica de negocio
 hooks/                  → useWorkout (consumer del context), useCloudSync (sync de
-                          fondo), useDeferredReady (difiere el contenido pesado),
+                          fondo), useLastSync (hora del último sync), useDeferredReady (difiere el contenido pesado),
                           useMyProfile (perfil público propio), useAccountLevel
                           (retos y nivel; useRecordAccountLevel, solo en la raíz,
                           los apunta), useAvatarPicker (cambiar la foto),

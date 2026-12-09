@@ -117,6 +117,17 @@
   calculaban como correr). Un nombre propio con `:`, `|` o "10%" ya no cambia
   al recargar: el texto de legado va sin esos separadores y, si es el que salió
   de las entradas, mandan ellas. Importar un JSON pasa por `normalizeAppData`.
+- **"Última sincronización" al día con la pantalla abierta.** Datos y nube y
+  Configuración leían la hora solo al abrirse: si el sync de fondo corría
+  mientras tanto (p. ej. al volver la red y renovarse la sesión), seguían
+  diciendo "hace 1 d". `sync.ts` avisa de cada hora nueva
+  (`subscribeLastSync`) y las dos pantallas la leen con `useLastSync`.
+- **El sync ya no se queda colgado al volver la cobertura.** El fetch de React
+  Native en Android no tiene tope: una petición que salía justo al cambiar la
+  red podía tardar minutos en fallar, y mientras tanto el sync de fondo no
+  volvía a correr (no relanza con uno en vuelo). `accountSafeFetch` corta cada
+  petición a los 60 s (Storage, 3 min; holgados para cobertura mala) y la da
+  por "sin red", que el outbox no cuenta como intento y reintenta luego.
 
 ## Version 0.9.0 - 2026-11-22
 

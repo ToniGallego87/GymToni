@@ -94,6 +94,7 @@ export async function resetSyncState(userId: string): Promise<void> {
     lastSyncKey(userId),
     cardioBackfillKey(userId),
   ]);
+  notifyLastSync(userId);
 }
 
 // ─────────────────────────── Cursor / metadatos ───────────────────────────
@@ -102,6 +103,29 @@ const cursorKey = (userId: string) => `gymbro_sync_cursor_${userId}`;
 const lastSyncKey = (userId: string) => `gymbro_sync_last_${userId}`;
 const cardioBackfillKey = (userId: string) =>
   `gymbro_cardio_entries_backfill_${userId}`;
+
+// Avisa a las pantallas abiertas (Datos y nube, Configuración) de cada hora de
+// sync nueva: el sync de fondo corre sin ellas, y sin aviso su "Última
+// sincronización" se quedaba con la hora que leyeron al abrirse.
+const lastSyncListeners = new Set<(userId: string) => void>();
+
+export function subscribeLastSync(
+  listener: (userId: string) => void
+): () => void {
+  lastSyncListeners.add(listener);
+  return () => {
+    lastSyncListeners.delete(listener);
+  };
+}
+
+function notifyLastSync(userId: string): void {
+  for (const listener of lastSyncListeners) listener(userId);
+}
+
+async function setLastSync(userId: string, at: number): Promise<void> {
+  await AsyncStorage.setItem(lastSyncKey(userId), String(at));
+  notifyLastSync(userId);
+}
 
 async function getCursor(userId: string): Promise<number> {
   const raw = await AsyncStorage.getItem(cursorKey(userId));
@@ -117,7 +141,7 @@ async function setCursor(userId: string, value: number): Promise<void> {
 // cursor a ese instante para que el primer pull incremental no rebaje todo otra vez.
 export async function markSynced(userId: string, at: number): Promise<void> {
   await setCursor(userId, at);
-  await AsyncStorage.setItem(lastSyncKey(userId), String(at));
+  await setLastSync(userId, at);
 }
 
 export async function getLastSync(userId: string): Promise<number | null> {
@@ -955,13 +979,13 @@ export async function syncNow(userId: string): Promise<SyncResult> {
     // se quedaba sin subir. El cursor tampoco se mueve: se reintenta entero al
     // volver la cobertura.
     if (aborted) {
-      await AsyncStorage.setItem(lastSyncKey(userId), String(Date.now()));
+      await setLastSync(userId, Date.now());
       return { pushed, pulled: 0, complete: false };
     }
     const { pulled, newCursor } = await pullDelta(userId, cursor);
     await setCursor(userId, newCursor);
     await backfillCloudCardioEntries(userId);
-    await AsyncStorage.setItem(lastSyncKey(userId), String(Date.now()));
+    await setLastSync(userId, Date.now());
     return { pushed, pulled, complete: true };
   } finally {
     running = false;
@@ -1022,7 +1046,7 @@ async function pushOnly(userId: string): Promise<void> {
   running = true;
   try {
     await pushOutbox(userId);
-    await AsyncStorage.setItem(lastSyncKey(userId), String(Date.now()));
+    await setLastSync(userId, Date.now());
   } finally {
     running = false;
   }
