@@ -9,6 +9,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.1',
+    items: [
+      'Cada cuenta tiene sus propios datos en el móvil: al cerrar sesión tus rutinas y entrenos se van con tu cuenta, y vuelven al iniciarla. Si entrenabas sin cuenta, lo tuyo pasa a tu cuenta al entrar.',
+      'Ahora puedes quitar un día de tu rutina sin perder lo que entrenaste en él: se guarda en "Días archivados", al final de la ficha, y puedes devolverlo cuando quieras.',
+      'La nota de un ejercicio es de tu rutina: te sale cada vez que lo entrenas, en cualquier día que lo tenga, y cabe mucho más texto.',
+      'En Progreso por ejercicio ves el historial de cada sesión con sus series, y desde el ⋯ del ejercicio mientras entrenas llegas a su evolución con "Ver evolución".',
+      '¿Se te olvidó apuntar un día? El aviso te lleva al Calendario para apuntarlo en su fecha.',
+      'Entrenar es más claro: unos puntos bajo la ruleta te enseñan cómo vas en todo el día, los ejercicios por tiempo traen el cronómetro a mano y la nota de la sesión se añade igual en fuerza y en cardio.',
+      'Si usas la app sin conexión, te lo decimos claro, Comunidad te enseña lo último que viste y todo se sincroniza solo en cuanto vuelve la red.',
+      'Con cuenta, borrar tus datos, importar un fichero o volver a una copia también se aplica en la nube y en tus otros móviles. Antes se guarda una copia por si acaso.',
+      'Datos y nube está más ordenada, iniciar sesión y crear cuenta van por separado, y puedes pedir que eliminemos tu cuenta desde nuestra web, sin la app.',
+      'Los textos se leen mejor, sobre todo en modo claro.',
+      'Arreglos varios: un entreno pasado enseña lo que hiciste ese día aunque luego cambiaras la rutina, editar una sesión de cardio ya no borra sus notas, los títulos de las gráficas ya no se cortan y el perfil de otra persona muestra sus seguidores reales.',
+      'Ajustes internos para mejorar la estabilidad y el rendimiento.',
+    ],
+  },
+  {
     version: '0.9.0',
     items: [
       'Tu imagen de semana completada lleva ahora el nombre de tu rutina y un código QR: quien lo escanee puede entrenar tu misma rutina en GymBro, o descargar la app si aún no la tiene.',

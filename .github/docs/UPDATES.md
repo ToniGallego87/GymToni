@@ -1,6 +1,6 @@
 # UPDATES
 
-## Sin publicar
+## Version 0.9.1 - 2026-12-23
 
 ### Arquitectura
 
@@ -57,6 +57,15 @@
   estaban copiadas en tres archivos, salen de `lib/layoutAnimation.ts`
   (`layoutTransition`, `fadeIn`, `fadeOut`). Fuera comentarios que hablaban de
   un "check de cardio" al borrar un entreno, que ya no existe.
+- **Build de iOS para simulador sin Mac.** Perfil `simulator` en `eas.json`
+  (`ios.simulator: true`, distribución interna) para compilar en EAS el `.app`
+  sin firmar y probarlo en Appetize.io; comando y alcance en la sección "Build
+  de iOS para simulador (sin Mac)" de `.github/docs/COMMANDS.md`.
+- **`expo.slug` de `app.json` pasa de `gymbro` a `gymtoni`** para que
+  coincida con el proyecto de EAS (`projectId` 66ab349f…): con el otro, EAS
+  rechazaba el build. No cambia nada visible ni el paquete de Android.
+- **Versión 0.9.1**, `versionCode` 37 → 38; entrada nueva en
+  `data/changelog.ts` para el popup "Qué hay de nuevo".
 
 ### Cambios
 
