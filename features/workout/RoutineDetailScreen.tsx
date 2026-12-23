@@ -3,11 +3,7 @@ import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
@@ -39,6 +35,7 @@ import {
 import type { GymIconName } from '../../components';
 import { WorkoutDay, WorkoutRoutine } from '../../types';
 import { getDisplayDayName, getTrainingAccent, theme } from '@lib/theme';
+import { fadeIn, layoutTransition } from '@lib/layoutAnimation';
 import { t } from '@lib/i18n';
 import { cloudErrorMessage } from '@lib/cloud/errors';
 import {
@@ -61,6 +58,7 @@ import { exerciseKeysWithEvolution } from '@lib/exerciseProgress';
 import { generateId } from '@lib/utils';
 import { detectGymIcon } from '@lib/gymIcons';
 import {
+  archiveDay,
   communitySourceOf,
   countRoutineSets,
   duplicateRoutine,
@@ -68,6 +66,7 @@ import {
   isLinkedRoutine,
   routineAuthorId,
   routineIntensity,
+  restoreArchivedDay,
   routineStatus,
 } from '@lib/routines';
 import { useSession } from '@lib/cloud/auth';
@@ -86,12 +85,8 @@ import {
 } from '@hooks/useMyProfile';
 
 // Plegado de los días: MISMAS transiciones que las tarjetas de la pantalla de
-// registro (ver components/ExerciseInputField.tsx), para que plegar sea el mismo
-// gesto y el mismo movimiento en toda la app.
-const layoutTransition = LinearTransition.duration(220).easing(
-  Easing.inOut(Easing.ease)
-);
-const fadeIn = FadeIn.duration(180);
+// registro (lib/layoutAnimation.ts), para que plegar sea el mismo gesto y el
+// mismo movimiento en toda la app.
 // El cuerpo del día NO lleva `exiting`: en Android, una vista que se desvanece
 // al desmontarse dentro de un padre con `layout` (y en un ScrollView) se queda
 // a veces como fantasma: la tarjeta crecía vacía y las filas de abajo se
@@ -270,9 +265,17 @@ export function RoutineDetailScreen({
       ? t('Sin estrenar')
       : t('Cerrada');
   const daysCount = currentRoutine.days.length;
-  const statusSubtitle = `${statusLabel} · ${
-    daysCount === 1 ? t('1 día') : t('{n} días', { n: daysCount })
-  }`;
+  // ¿Es la que se ve en Inicio? La marcada y, si ya no existe, la activa
+  // (misma regla que Inicio y la lista de Rutinas).
+  const homeRoutineId = state.routines.some(
+    (r) => r.id === state.selectedRoutineId
+  )
+    ? state.selectedRoutineId
+    : state.activeRoutineId;
+  const isOnHome = currentRoutine.id === homeRoutineId;
+  const statusSubtitle = `${
+    isOnHome ? `${statusLabel} · ${t('En Inicio')}` : statusLabel
+  } · ${daysCount === 1 ? t('1 día') : t('{n} días', { n: daysCount })}`;
 
   // Filas de un día: el borrador si lo hay, y si no el plan tal cual.
   const dayRows = (day: WorkoutDay): ExerciseForm[] =>
@@ -724,8 +727,8 @@ export function RoutineDetailScreen({
   };
 
   const dayToDelete = currentRoutine.days.find((d) => d.id === dayToDeleteId);
-  // ¿El día por borrar tiene entrenamientos? Su historial quedaría huérfano (los
-  // logs apuntan por `dayId`), así que se avisa en la confirmación.
+  // ¿El día por quitar tiene entrenamientos? Entonces no se borra: se archiva
+  // (sale del plan y su historial se sigue viendo, ver lib/routines.ts).
   const dayToDeleteHasLogs =
     !!dayToDeleteId && state.logs.some((log) => log.dayId === dayToDeleteId);
 
@@ -755,12 +758,28 @@ export function RoutineDetailScreen({
       setDayToDeleteId(null);
       return;
     }
-    const next = currentRoutine.days.filter((d) => d.id !== dayToDeleteId);
+    const next = dayToDeleteHasLogs
+      ? archiveDay(currentRoutine, dayToDeleteId)
+      : {
+          ...currentRoutine,
+          days: currentRoutine.days.filter((d) => d.id !== dayToDeleteId),
+        };
     dispatch({
       type: 'UPDATE_ROUTINE',
-      payload: { ...currentRoutine, days: renumberDays(next) },
+      payload: { ...next, days: renumberDays(next.days) },
     });
     setDayToDeleteId(null);
+  };
+
+  // Un día archivado vuelve al plan, al final y con su historial.
+  const archivedDays = currentRoutine.archivedDays ?? [];
+  const handleRestoreDay = (dayId: string) => {
+    if (atMaxDays) return;
+    const next = restoreArchivedDay(currentRoutine, dayId);
+    dispatch({
+      type: 'UPDATE_ROUTINE',
+      payload: { ...next, days: renumberDays(next.days) },
+    });
   };
 
   // Un día de la rutina: cabecera (icono + nombre), sus ejercicios (en lectura
@@ -1084,11 +1103,13 @@ export function RoutineDetailScreen({
             )}
           </View>
 
-          {/* Enviarla (QR o texto) y su visibilidad. El candado dice el estado
-              con palabras: cerrado = "Privada", abierto y en oro = "Pública";
-              tocarlo la cambia. Una rutina ajena no se republica: no es tuya;
-              en su hueco va el enlace a su ficha en Comunidad (comentarios y
-              cambios del autor). */}
+          {/* Enviarla (QR o texto) y su visibilidad. El interruptor dice el
+              estado con palabras e icono: ojo tachado = "Privada", mundo y en
+              oro = "Pública"; tocarlo la cambia. Sin candado: en esta ficha el
+              candado es lo que NO se puede tocar (rutina cerrada o ajena), y
+              una privada tuya no está bloqueada. Una rutina ajena no se
+              republica: no es tuya; en su hueco va el enlace a su ficha en
+              Comunidad (comentarios y cambios del autor). */}
           <View style={styles.infoActions}>
             <Pressable
               style={({ pressed }) => [
@@ -1161,7 +1182,7 @@ export function RoutineDetailScreen({
                 accessibilityState={{ checked: isPublic, busy: publishing }}
               >
                 <MaterialCommunityIcons
-                  name={isPublic ? 'lock-open-variant' : 'lock'}
+                  name={isPublic ? 'earth' : 'eye-off-outline'}
                   size={18}
                   color={isPublic ? theme.colors.onGold : theme.colors.text}
                 />
@@ -1176,6 +1197,40 @@ export function RoutineDetailScreen({
               </Pressable>
             )}
           </View>
+
+          {/* La misma acción que la casa de su tarjeta en Rutinas: quien acaba
+              de crear o traer una rutina cae aquí y puede estrenarla sin
+              volver a la lista. Hecho, el subtítulo de la barra dice
+              "En Inicio" y el botón se va. */}
+          {!isOnHome && !isEditing && (
+            <View style={styles.infoActions}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.infoAction,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={() =>
+                  dispatch({
+                    type: 'SET_SELECTED_ROUTINE',
+                    payload: currentRoutine.id,
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={t('Ver en Inicio')}
+              >
+                <MaterialCommunityIcons
+                  name="home-outline"
+                  size={18}
+                  color={theme.colors.primary}
+                />
+                <Text
+                  style={[styles.infoActionText, styles.infoActionTextHome]}
+                >
+                  {t('Ver en Inicio')}
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
           {/* Antes un candado sin explicar, mientras días y ejercicios se
               editaban igual: prometía más de lo que bloquea. */}
@@ -1266,6 +1321,68 @@ export function RoutineDetailScreen({
                 {atMaxDays ? t('Máximo 7 días') : t('Añadir día')}
               </Text>
             </Pressable>
+          </View>
+        )}
+
+        {/* Días que salieron del plan con entrenamientos: no se entrenan, pero
+            su historial sigue en Inicio, el Calendario y el Detalle. Aquí, en
+            edición, se pueden devolver al plan. */}
+        {isEditing && canEdit && archivedDays.length > 0 && (
+          <View style={styles.archivedBlock}>
+            <View style={styles.archivedHeader}>
+              <MaterialCommunityIcons
+                name="archive-outline"
+                size={16}
+                color={theme.colors.textSecondary}
+              />
+              <Text style={styles.archivedTitle}>{t('Días archivados')}</Text>
+            </View>
+            <Text style={styles.archivedHint}>
+              {t(
+                'Salieron del plan con entrenamientos: su historial se sigue viendo.'
+              )}
+            </Text>
+            {archivedDays.map((day) => (
+              <View key={day.id} style={styles.archivedRow}>
+                <DayAccentIcon emoji={day.emoji} name={day.name} size={20} />
+                <Text style={styles.archivedName} numberOfLines={1}>
+                  {getDisplayDayName(day.name)}
+                </Text>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.archivedRestore,
+                    atMaxDays && styles.dayActionChipDisabled,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => handleRestoreDay(day.id)}
+                  disabled={atMaxDays}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Volver al plan: {name}', {
+                    name: getDisplayDayName(day.name),
+                  })}
+                  accessibilityState={{ disabled: atMaxDays }}
+                >
+                  <MaterialCommunityIcons
+                    name="archive-arrow-up-outline"
+                    size={16}
+                    color={
+                      atMaxDays
+                        ? theme.colors.textSecondary
+                        : theme.colors.primary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.dayActionText,
+                      atMaxDays && styles.dayActionTextDisabled,
+                    ]}
+                  >
+                    {t('Volver al plan')}
+                  </Text>
+                </Pressable>
+              </View>
+            ))}
           </View>
         )}
 
@@ -1542,18 +1659,25 @@ export function RoutineDetailScreen({
 
       <ConfirmModal
         visible={!!dayToDeleteId}
-        icon="trash-can-outline"
-        title={t('¿Eliminar el día?')}
+        icon={dayToDeleteHasLogs ? 'archive-outline' : 'trash-can-outline'}
+        title={
+          dayToDeleteHasLogs
+            ? t('¿Quitar el día del plan?')
+            : t('¿Eliminar el día?')
+        }
         message={
           dayToDeleteHasLogs
             ? t(
-                'Este día tiene entrenamientos registrados; su historial dejará de verse.'
+                '«{name}» tiene entrenamientos: sale del plan y los días se renumeran, pero lo ya hecho se sigue viendo en tu historial. Puedes devolverlo desde «Días archivados», al pie de la rutina en edición.',
+                {
+                  name: dayToDelete ? getDisplayDayName(dayToDelete.name) : '',
+                }
               )
             : t('Se elimina «{name}» de la rutina y los días se renumeran.', {
                 name: dayToDelete ? getDisplayDayName(dayToDelete.name) : '',
               })
         }
-        confirmLabel={t('Eliminar')}
+        confirmLabel={dayToDeleteHasLogs ? t('Quitar del plan') : t('Eliminar')}
         onConfirm={handleDeleteDay}
         onCancel={() => setDayToDeleteId(null)}
       />
@@ -1704,6 +1828,9 @@ const makeStyles = () =>
     infoActionTextOn: {
       color: theme.colors.onGold,
     },
+    infoActionTextHome: {
+      color: theme.colors.primary,
+    },
     // La flecha de un enlace va pegada a su rótulo (el `gap` la separaba).
     infoActionChevron: {
       marginLeft: -6,
@@ -1804,9 +1931,55 @@ const makeStyles = () =>
     dayActionTextDisabled: {
       color: theme.colors.textSecondary,
     },
-    // Quitar el día: rotulado y al pie del bloque, lejos de las flechas. Borrar
-    // un día se lleva por delante su historial, así que no puede estar pegado a
-    // los controles que más se pulsan.
+    archivedBlock: {
+      gap: 8,
+      marginBottom: 12,
+      padding: theme.spacing.md,
+      borderRadius: theme.borderRadius.md,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.border,
+    },
+    archivedHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    archivedTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: theme.colors.textSecondary,
+    },
+    archivedHint: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+    },
+    archivedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: 44,
+    },
+    archivedName: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    archivedRestore: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: theme.borderRadius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.surface,
+    },
+    // Quitar el día: rotulado y al pie del bloque, lejos de las flechas. Lo
+    // saca del plan (con entrenamientos, archivado), así que no puede estar
+    // pegado a los controles que más se pulsan.
     removeDayButton: {
       flexDirection: 'row',
       alignItems: 'center',

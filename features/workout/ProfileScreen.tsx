@@ -144,13 +144,9 @@ export function ProfileScreen({
   }, null);
 
   // Cada cifra es el camino a su lista (mismo patrón que los contadores de
-  // Comunidad).
+  // Comunidad). Las rutinas no van aquí: su casilla de debajo ya dice cuántas
+  // hay y abre lo mismo (dos puertas iguales hacían dudar).
   const summary = [
-    {
-      value: state.routines.length,
-      label: t('Rutinas'),
-      onPress: onOpenRoutines,
-    },
     {
       value: workoutsCount,
       label: t('Entrenamientos'),
@@ -328,8 +324,9 @@ export function ProfileScreen({
                 accessibilityRole="button"
                 accessibilityLabel={t('Cerrar sesión')}
               >
+                {/* Salir, no una X: una X se lee como "cerrar esto". */}
                 <MaterialCommunityIcons
-                  name="close"
+                  name="logout"
                   size={18}
                   color={theme.colors.error}
                 />

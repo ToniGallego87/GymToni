@@ -84,10 +84,17 @@ const WHEEL_RESUME_SETTLE_MS = 300;
 // querer cambiaba de ejercicio. Por debajo de esto, la ruleta vuelve a su
 // casilla (y se nota como una pequeña resistencia).
 const WHEEL_DRAG_THRESHOLD = WHEEL_STEP * 0.3;
+// Fila de puntos bajo la ruleta: el punto se ve pequeño, pero cada uno se toca
+// en un hueco de DOT_HIT de ancho. Solo con DOTS_MIN ejercicios o más: con
+// menos, la ruleta ya los enseña todos a la vez.
+const DOT_SIZE = 8;
+const DOT_SELECTED_WIDTH = 18;
+const DOT_HIT = 24;
+const DOTS_MIN = 4;
 // Líneas que reserva el nombre (centrado en ese hueco si ocupa menos).
 const NAME_LINES = 3;
-const NAME_FONT_SIZE = 10.5;
-const NAME_LINE_HEIGHT = 13;
+const NAME_FONT_SIZE = 11;
+const NAME_LINE_HEIGHT = 14;
 // Alto de la fila de lápiz y papelera en edición (y del hueco que la iguala
 // en la casilla de añadir).
 const ACTIONS_HEIGHT = 32;
@@ -647,68 +654,144 @@ function ExerciseWheel({
   const sidePadding = Math.max(0, (viewportWidth - WHEEL_STEP) / 2);
 
   return (
-    <View
-      style={[styles.wheel, { marginHorizontal: -inset }]}
-      onLayout={(e) => setViewportWidth(e.nativeEvent.layout.width)}
-    >
-      {viewportWidth > 0 && (
-        <>
-          <Animated.ScrollView
-            ref={scrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={WHEEL_STEP}
-            decelerationRate="fast"
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            contentContainerStyle={{ paddingLeft: sidePadding }}
-          >
-            {exercises.map((exercise, index) => (
-              <WheelSlot key={exercise.id} index={index} scrollX={scrollX}>
-                <SelectableTile
-                  exercise={exercise}
-                  accent={accent}
-                  selected={exercise.id === selectedId}
-                  progress={selection.progressOf(exercise.id)}
-                  onPress={() => selection.onSelect(exercise.id)}
-                  onAssignGif={
-                    selection.onAssignGif
-                      ? (catalogId) =>
-                          selection.onAssignGif?.(exercise.id, catalogId)
-                      : undefined
-                  }
-                />
-              </WheelSlot>
-            ))}
-            {/* Aire de la derecha (el mismo que el padding izquierdo): con él
+    <View>
+      <View
+        style={[styles.wheel, { marginHorizontal: -inset }]}
+        onLayout={(e) => setViewportWidth(e.nativeEvent.layout.width)}
+      >
+        {viewportWidth > 0 && (
+          <>
+            <Animated.ScrollView
+              ref={scrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={WHEEL_STEP}
+              decelerationRate="fast"
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              contentContainerStyle={{ paddingLeft: sidePadding }}
+            >
+              {exercises.map((exercise, index) => (
+                <WheelSlot key={exercise.id} index={index} scrollX={scrollX}>
+                  <SelectableTile
+                    exercise={exercise}
+                    accent={accent}
+                    selected={exercise.id === selectedId}
+                    progress={selection.progressOf(exercise.id)}
+                    onPress={() => selection.onSelect(exercise.id)}
+                    onAssignGif={
+                      selection.onAssignGif
+                        ? (catalogId) =>
+                            selection.onAssignGif?.(exercise.id, catalogId)
+                        : undefined
+                    }
+                  />
+                </WheelSlot>
+              ))}
+              {/* Aire de la derecha (el mismo que el padding izquierdo): con él
               el último llega al marco y no más allá. El "+" vive DENTRO de
               ese aire, en el sitio del siguiente: se ve junto al último pero
               la ruleta no puede encajarlo en el marco. */}
-            <View style={{ width: sidePadding }}>
-              {!!selection.onAdd && <WheelAddTile onPress={selection.onAdd} />}
-            </View>
-          </Animated.ScrollView>
-          {/* El marco: fijo, encima, y deja pasar los toques (el play). Por
+              <View style={{ width: sidePadding }}>
+                {!!selection.onAdd && (
+                  <WheelAddTile onPress={selection.onAdd} />
+                )}
+              </View>
+            </Animated.ScrollView>
+            {/* El marco: fijo, encima, y deja pasar los toques (el play). Por
             dentro lleva el anillo del estado de la casilla, que el oro
             taparía: azul si es adicional, verde si está completada. */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.wheelFrame,
-              { left: (viewportWidth - WHEEL_BIG) / 2 },
-            ]}
-          >
-            {!!frameRingColor && (
-              <View
-                style={[
-                  styles.wheelFrameInner,
-                  { borderColor: frameRingColor },
-                ]}
-              />
-            )}
-          </View>
-        </>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.wheelFrame,
+                { left: (viewportWidth - WHEEL_BIG) / 2 },
+              ]}
+            >
+              {!!frameRingColor && (
+                <View
+                  style={[
+                    styles.wheelFrameInner,
+                    { borderColor: frameRingColor },
+                  ]}
+                />
+              )}
+            </View>
+          </>
+        )}
+      </View>
+      {exercises.length >= DOTS_MIN && (
+        <ExerciseDots
+          exercises={exercises}
+          selectedId={selectedId}
+          progressOf={selection.progressOf}
+          onSelect={selection.onSelect}
+        />
       )}
+    </View>
+  );
+}
+
+/**
+ * El día entero bajo la ruleta, un punto por ejercicio: verde lo hecho, con
+ * aro verde lo empezado, apagado lo pendiente y azul el adicional (los mismos
+ * colores que el borde de su casilla); el del marco, alargado en oro. Responde
+ * "¿cuánto me queda?" sin deslizar, y tocar un punto lleva ese ejercicio al
+ * marco (saltar a uno lejano es un toque, no un arrastre largo). El mismo
+ * lenguaje que `WeekDaysRow` con los días de la semana.
+ */
+function ExerciseDots({
+  exercises,
+  selectedId,
+  progressOf,
+  onSelect,
+}: {
+  exercises: ExerciseTile[];
+  selectedId: string | null;
+  progressOf: (id: string) => ExerciseTileProgress;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <View style={styles.progressDots}>
+      {exercises.map((exercise) => {
+        const progress = progressOf(exercise.id);
+        const selected = exercise.id === selectedId;
+        const started = !progress.completed && progress.done > 0;
+        const color = exercise.extra
+          ? theme.colors.emoji_blue
+          : progress.completed || started
+          ? theme.colors.success
+          : null;
+        const name = exercise.name.trim() || t('Sin nombre');
+        const state = progress.completed
+          ? t('{name}: hecho', { name })
+          : started
+          ? t('{name}: a medias', { name })
+          : t('{name}: pendiente', { name });
+        return (
+          <Pressable
+            key={exercise.id}
+            onPress={() => onSelect(exercise.id)}
+            style={styles.progressDotHit}
+            accessibilityRole="button"
+            accessibilityLabel={state}
+            accessibilityState={{ selected }}
+          >
+            <View
+              style={[
+                styles.progressDot,
+                selected
+                  ? styles.progressDotSelected
+                  : color
+                  ? started
+                    ? { borderColor: color }
+                    : { borderColor: color, backgroundColor: color }
+                  : null,
+              ]}
+            />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -1085,6 +1168,31 @@ const makeStyles = () =>
     wheel: {
       height: WHEEL_HEIGHT,
     },
+    progressDots: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    progressDotHit: {
+      width: DOT_HIT,
+      height: DOT_HIT,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    // Pendiente: solo el aro, apagado pero visible en los dos temas.
+    progressDot: {
+      width: DOT_SIZE,
+      height: DOT_SIZE,
+      borderRadius: DOT_SIZE / 2,
+      borderWidth: 1.5,
+      borderColor: theme.colors.textMuted,
+    },
+    progressDotSelected: {
+      width: DOT_SELECTED_WIDTH,
+      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryLine,
+    },
     wheelSlot: {
       width: WHEEL_STEP,
       height: WHEEL_HEIGHT,
@@ -1337,7 +1445,7 @@ const makeStyles = () =>
       elevation: 0,
     },
     addLabel: {
-      fontSize: 10.5,
+      fontSize: NAME_FONT_SIZE,
       fontWeight: '800',
       lineHeight: NAME_LINE_HEIGHT,
       color: theme.colors.primary,

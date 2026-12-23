@@ -54,6 +54,7 @@ import {
   Toast,
   StretchScrollView,
   FitText,
+  WeekDateConfirmModal,
 } from '../../components';
 import { GlassBlur } from '../../components/GlassBlur';
 import {
@@ -86,6 +87,7 @@ import {
 import {
   combineDateWithTime,
   findDayInRoutines,
+  findRoutineOfDay,
   formatRestTime,
   formatWorkoutDuration,
   generateId,
@@ -434,9 +436,9 @@ export function WorkoutLogScreen({
   const [sessionNote, setSessionNote] = useState(
     () => existingLog?.notes ?? ''
   );
-  // La nota solo ocupa sitio si ya hay algo escrito; si no, se pide desde el ⋯
-  // de la barra en fuerza (cada nota en el ⋯ de su ámbito: la del ejercicio,
-  // en el del panel) y desde un botón al pie en cardio, cuya barra no lleva ⋯.
+  // La nota solo ocupa sitio si ya hay algo escrito; si no, se pide con el
+  // botón del pie, el mismo en fuerza y en cardio (antes, en fuerza, solo
+  // estaba en el ⋯ de la barra, junto al temporizador, y no se encontraba).
   const [sessionNoteOpen, setSessionNoteOpen] = useState(
     () => !!existingLog?.notes
   );
@@ -455,12 +457,12 @@ export function WorkoutLogScreen({
     sessionNoteInputRef.current?.blur();
   };
   // Rutina a la que pertenece el día (si ya no está en ninguna, la activa).
-  const getRoutineIdForDay = () => {
-    const owningRoutine = state.routines.find((routine) =>
-      routine.days.some((d) => d.id === selectedDay.id)
-    );
-    return owningRoutine?.id || state.activeRoutineId || '';
-  };
+  // Archivados incluidos: corregir un entreno de un día que salió del plan lo
+  // deja en su rutina.
+  const getRoutineIdForDay = () =>
+    findRoutineOfDay(state.routines, selectedDay.id)?.id ||
+    state.activeRoutineId ||
+    '';
 
   // ── Nota de cada ejercicio: de la rutina, no de este entreno ──────────────
   // Sale cada vez que se entrena el ejercicio en esta rutina (lib/exerciseNotes).
@@ -976,6 +978,8 @@ export function WorkoutLogScreen({
 
     // Al cerrar el ejercicio, su mejora frente a la vez anterior (el dato de
     // su casilla), en la misma píldora y con la misma duración que el récord.
+    // Solo si celebra algo: "Sin mejora" tapaba el panel del siguiente justo
+    // al saltar a él, y ya se queda en la casilla y en la insignia del panel.
     // Mismas reglas que la casilla: sin descarga, sin adicionales y sin
     // series saltadas (ahí no se compara).
     const trend =
@@ -988,12 +992,10 @@ export function WorkoutLogScreen({
             getComparableExerciseLog(exerciseId)
           )
         : null;
-    const trendText = trend
-      ? trend.isImproved
-        ? `+${t('{n} % de mejora', {
-            n: localizeDecimals(Math.abs(trend.percent).toFixed(1)),
-          })}`
-        : t('Sin mejora')
+    const trendText = trend?.isImproved
+      ? `+${t('{n} % de mejora', {
+          n: localizeDecimals(Math.abs(trend.percent).toFixed(1)),
+        })}`
       : null;
     const isRecord = recordSetsOf(exerciseId, updated[exerciseId]).has(
       updated[exerciseId].length - 1
@@ -1015,33 +1017,18 @@ export function WorkoutLogScreen({
         celebrate: true,
         key: Date.now(),
       });
-    } else if (trend) {
+    } else if (trend?.isImproved) {
       // La cifra en grande y el rótulo debajo: el dato se lee de un vistazo.
-      setToast(
-        trend.isImproved
-          ? {
-              headline: `+${localizeDecimals(
-                Math.abs(trend.percent).toFixed(1)
-              )} %`,
-              message: t('de mejora'),
-              icon: 'trending-up',
-              tone: 'success',
-              type: 'success',
-              duration: 2200,
-              centered: true,
-              key: Date.now(),
-            }
-          : {
-              headline: t('Sin mejora'),
-              message: t('frente a la vez anterior'),
-              icon: 'trending-neutral',
-              tone: 'neutral',
-              type: 'info',
-              duration: 2200,
-              centered: true,
-              key: Date.now(),
-            }
-      );
+      setToast({
+        headline: `+${localizeDecimals(Math.abs(trend.percent).toFixed(1))} %`,
+        message: t('de mejora'),
+        icon: 'trending-up',
+        tone: 'success',
+        type: 'success',
+        duration: 2200,
+        centered: true,
+        key: Date.now(),
+      });
     }
 
     // Editando un entreno de otro día: se guarda la serie pero no hay descanso.
@@ -1771,7 +1758,7 @@ export function WorkoutLogScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollRequest]);
 
-  // "Nota de la sesión" del ⋯: la tarjeta sale al pie de la lista, así que se
+  // "Añadir nota de la sesión": la tarjeta sale al pie de la lista, así que se
   // baja hasta ella y se deja lista para escribir.
   useEffect(() => {
     if (!sessionNoteFocusRequest) return;
@@ -2138,9 +2125,8 @@ export function WorkoutLogScreen({
             cabe en ningún ejercicio ("gym lleno, cambié banca por mancuernas").
             Es lo que explica los datos raros al revisar el histórico. Se
             autoguarda como el cardio: no lleva "Guardar", solo borrar y, al
-            escribir, "Hecho" para cerrar el teclado. Sin
-            escribir, en fuerza se pide desde el ⋯ de la barra; en cardio, con
-            el botón de debajo. */}
+            escribir, "Hecho" para cerrar el teclado. Sin escribir, se pide
+            con el botón de debajo, igual en fuerza y en cardio. */}
             {sessionNoteOpen ? (
               <View
                 style={[styles.sessionNoteCard, { borderLeftColor: dayAccent }]}
@@ -2208,13 +2194,13 @@ export function WorkoutLogScreen({
                   maxLength={280}
                 />
               </View>
-            ) : cardioOnly ? (
+            ) : (
               <Pressable
                 style={({ pressed }) => [
                   styles.addSessionNoteButton,
                   pressed && styles.buttonPressed,
                 ]}
-                onPress={() => setSessionNoteOpen(true)}
+                onPress={openSessionNote}
                 accessibilityRole="button"
                 accessibilityLabel={t('Añadir nota de la sesión')}
               >
@@ -2227,7 +2213,7 @@ export function WorkoutLogScreen({
                   {t('Añadir nota de la sesión')}
                 </Text>
               </Pressable>
-            ) : null}
+            )}
 
             {/* Ni fuerza ni cardio llevan botón de guardar: las series, las
             disciplinas y las notas se autoguardan al meterlas, así que "Volver"
@@ -2284,14 +2270,6 @@ export function WorkoutLogScreen({
           cardioOnly
             ? undefined
             : [
-                // La nota de la sesión, en el ⋯ de la sesión (como la del
-                // ejercicio en el de su panel). Escrita, su tarjeta ya está al
-                // pie y esto lleva a ella.
-                {
-                  icon: 'note-text-outline' as const,
-                  label: t('Nota de la sesión'),
-                  onPress: openSessionNote,
-                },
                 ...(onOpenRoutine
                   ? [
                       {
@@ -2339,24 +2317,8 @@ export function WorkoutLogScreen({
         }
       />
 
-      <ConfirmModal
-        visible={pendingDate !== null}
-        title={
-          pendingDate?.reason === 'lone'
-            ? t('¿Semana aparte?')
-            : t('¿Dividir la semana?')
-        }
-        message={
-          pendingDate?.reason === 'lone'
-            ? t(
-                'Esa fecha no encaja en ninguna semana ya registrada: este entreno quedará como una semana aparte, solo con este día, y puede afectar a la racha y al progreso. ¿Continuar?'
-              )
-            : t(
-                'Esa fecha cae en una semana que ya tiene este día. Se partirá en dos y puede afectar a la racha y al progreso. ¿Continuar?'
-              )
-        }
-        confirmLabel={t('Continuar')}
-        confirmVariant="primary"
+      <WeekDateConfirmModal
+        reason={pendingDate?.reason ?? null}
         onConfirm={() => {
           if (pendingDate) setSelectedDate(pendingDate.date);
           setPendingDate(null);

@@ -1,5 +1,5 @@
 import { subscribeTheme } from '@lib/themeStore';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -74,6 +74,9 @@ interface CalendarScreenProps {
   onLogForgottenDay?: (date: string) => void;
   // Celda pasada sin cardio (modo Cardio): apuntar el cardio olvidado de ese día.
   onLogForgottenCardio?: (date: string) => void;
+  // Abrir en el mes de esta fecha (YYYY-MM-DD), en modo Fuerza: lo pide
+  // "Día sin entrenar" de Inicio. `nonce` repite la petición con la misma fecha.
+  focus?: { date: string; nonce: number };
 }
 
 export function CalendarScreen({
@@ -82,6 +85,7 @@ export function CalendarScreen({
   emptyAction,
   onLogForgottenDay,
   onLogForgottenCardio,
+  focus,
 }: CalendarScreenProps) {
   const insets = useSafeAreaInsets();
   const { state } = useWorkout();
@@ -168,17 +172,47 @@ export function CalendarScreen({
   const currentYear = viewDate.getFullYear();
   const currentMonth = viewDate.getMonth();
 
-  // Offset mínimo permitido: mes del primer registro guardado. Máximo: mes actual (0).
+  // Hay con qué apuntar un entreno: alguna rutina con días.
+  const hasRoutineDays = state.routines.some((r) => r.days.length > 0);
+
+  // Offset mínimo permitido: mes del primer registro guardado o, sin ninguno,
+  // el de la rutina más antigua (el primer entreno olvidado puede ser de
+  // antes de este mes). Máximo: mes actual (0).
   const minMonthOffset = useMemo(() => {
-    if (state.logs.length === 0) return 0;
+    const today = new Date();
+    const offsetOf = (year: number, month0: number) =>
+      Math.min(
+        0,
+        (year - today.getFullYear()) * 12 + (month0 - today.getMonth())
+      );
+    if (state.logs.length === 0) {
+      const created = state.routines
+        .filter((r) => r.days.length > 0 && r.createdAt)
+        .map((r) => r.createdAt);
+      if (!created.length) return 0;
+      const first = new Date(Math.min(...created));
+      return offsetOf(first.getFullYear(), first.getMonth());
+    }
     const earliest = state.logs.reduce(
       (min: string, log: WorkoutLog) => (log.date < min ? log.date : min),
       state.logs[0].date
     );
     const [year, month] = earliest.split('-').map(Number);
+    return offsetOf(year, month - 1);
+  }, [state.logs, state.routines]);
+
+  // Petición de abrir un mes (desde Inicio): se va a él, en Fuerza.
+  useEffect(() => {
+    if (!focus) return;
+    const [year, month] = focus.date.split('-').map(Number);
     const today = new Date();
-    return (year - today.getFullYear()) * 12 + (month - 1 - today.getMonth());
-  }, [state.logs]);
+    const offset =
+      (year - today.getFullYear()) * 12 + (month - 1 - today.getMonth());
+    setMode('fuerza');
+    setMonthOffset(Math.max(minMonthOffset, Math.min(0, offset)));
+    // Solo la petición: el mínimo se lee tal como está al atenderla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
 
   const canGoPrev = monthOffset > minMonthOffset;
   const canGoNext = monthOffset < 0;
@@ -317,7 +351,9 @@ export function CalendarScreen({
 
   const todayKey = getToday();
 
-  if (state.logs.length === 0) {
+  // Vacío solo sin rutina con la que entrenar: con una, el mes se pinta para
+  // poder apuntar en su fecha el primer entreno, el que más se olvida.
+  if (state.logs.length === 0 && !hasRoutineDays) {
     return (
       <View style={styles.container}>
         <StatusBar
@@ -986,7 +1022,7 @@ const makeStyles = () =>
     dayMinutesUnit: {
       flexShrink: 0,
       fontFamily: theme.fonts.display,
-      fontSize: 10,
+      fontSize: 11,
       lineHeight: 21,
       letterSpacing: 0,
     },

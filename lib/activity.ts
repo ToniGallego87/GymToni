@@ -5,7 +5,12 @@ import { exerciseLogKey } from './exerciseProgress';
 import { isExtraExerciseLog } from './extraExercises';
 import { isValidSet } from './progress';
 import { getDisplayDayName } from './theme';
-import { findDayInRoutines, getLogTimestamp, logDateKey } from './utils';
+import {
+  findDayInRoutines,
+  findRoutineOfDay,
+  getLogTimestamp,
+  logDateKey,
+} from './utils';
 import { WorkoutLog, WorkoutRoutine } from '../types';
 import { dateLocale, fmtNum, t } from './i18n';
 
@@ -132,9 +137,7 @@ export function buildLocalActivity({
     // "he entrenado este día" (mismo criterio que Inicio).
     if (log.cardioOnly) continue;
     const day = findDayInRoutines(routines, log.dayId);
-    const routine = routines.find((r) =>
-      r.days.some((d) => d.id === log.dayId)
-    );
+    const routine = findRoutineOfDay(routines, log.dayId);
     items.push({
       kind: 'day',
       ref: log.id,

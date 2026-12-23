@@ -23,7 +23,8 @@ interface ConfirmModalProps {
   busy?: boolean;
   /**
    * Check opcional entre el mensaje y los botones, para matizar la acción
-   * (ej: "Borrar también el cardio"). Sin `checkLabel` no se pinta nada.
+   * (ej: "Entiendo que pasado el plazo no se puede deshacer", al eliminar la
+   * cuenta). Sin `checkLabel` no se pinta nada.
    */
   checkLabel?: string;
   checked?: boolean;

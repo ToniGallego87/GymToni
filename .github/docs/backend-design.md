@@ -37,7 +37,7 @@ Rama de trabajo: `0.7-version`. Progreso del epic:
 - **Fase 2 — Cuentas + backup/restore — HECHO ✅** (verificado: round-trip de
   ~2800 series correcto). Auth email (`lib/cloud/auth.ts`), backup/restore contra
   las tablas espejo (`lib/cloud/backup.ts`), pantalla "Cuenta y nube"
-  (`features/workout/CloudScreen.tsx`), cliente (`lib/supabase.ts`), schema de la
+  (hoy "Datos y nube", `features/workout/DataScreen.tsx`), cliente (`lib/supabase.ts`), schema de la
   nube (`supabase/schema.sql`). Cuenta opcional. Ver §5.
 - **Fase 3 — Sync incremental — HECHO ✅** (verificado con dos dispositivos:
   A→B, B→A, borrado y rutina activa se propagan). Motor propio de push/pull sobre
@@ -53,8 +53,9 @@ Rama de trabajo: `0.7-version`. Progreso del epic:
   `log_sets` se hicieron **deterministas** (`exerciseLogId:orden`) para que el
   mismo dato no se duplique en cada push/pull (`lib/db/mappers.ts`). La rutina
   activa/seleccionada se sincroniza vía `user_settings` (encolada en el outbox
-  como entidad `settings`). Backup/restore de la Fase 2 se mantienen como
-  "Avanzado" y fijan el cursor al terminar (`markSynced`). Ver §6.
+  como entidad `settings`). Backup/restore de la Fase 2 se mantienen en
+  "Reparar la nube" (Datos y nube, plegado) y fijan el cursor al terminar
+  (`markSynced`). Ver §6.
 - **Fase 4 — Social — HECHO ✅** (SQL ejecutado en Supabase; verificado en
   dispositivo). Esquema de la nube (`supabase/social-schema.sql`:
   `routines.is_public`, tablas `follows` y `routine_likes`, RLS de lectura pública
@@ -63,10 +64,11 @@ Rama de trabajo: `0.7-version`. Progreso del epic:
   (`features/workout/CommunityScreen.tsx`) con tablón de populares (like + clonar),
   **buscar usuarios**, pestañas Populares/**Siguiendo** (feed) y aviso de nuevos
   seguidores; **publicar rutina** (interruptor en `RoutineDetailScreen`); **perfil
-  público** editable con foto/avatar (base64) y contadores en `CloudScreen`; ver
-  perfil de otro y **seguir** (`UserProfileScreen`) y listas de seguidos/seguidores
-  (`FollowingScreen`). Ver §7. **Cabo suelto:** avatares en base64 (migrar a Storage,
-  ver ROADMAP).
+  público** editable con foto/avatar y contadores (hoy en Perfil: `ProfileScreen` +
+  `ProfileEditModal`); ver perfil de otro y **seguir** (`UserProfileScreen`) y
+  listas de seguidos/seguidores (`FollowingScreen`). Ver §7. Los avatares, que
+  empezaron en base64, ya van en Supabase Storage (bucket `avatars`,
+  `lib/cloud/social.ts`).
 
 ### Cabos sueltos antes de producción
 
@@ -74,8 +76,9 @@ Rama de trabajo: `0.7-version`. Progreso del epic:
   Supabase (atajo). Para producción hay que habilitar la confirmación de email en
   el registro real desde la app, lo que requiere **SMTP propio** (el correo
   integrado de Supabase tiene un límite fijo de ~2 emails/h) o un flujo
-  equivalente. La UX de registro de `CloudScreen` asume que se puede entrar tras
-  crear la cuenta; revisar al activar la confirmación.
+  equivalente. La app ya pide el código del correo al crear la cuenta
+  (`verifySignUpCode` en `lib/cloud/auth.ts`, desde `DataScreen`); lo que falta
+  es el SMTP propio (ROADMAP, "Supabase y dominio listos para producción").
 - **Notas técnicas del backup/restore (ya resueltas, no repetir):** PostgREST
   devuelve máx. 1000 filas/consulta → el restore **pagina** con `.range()`; y las
   columnas `bigint` (`created_at`/`updated_at`) llegan como **string** → se
@@ -189,7 +192,8 @@ CASCADE`. Un borrado físico no se puede propagar. Registrar el borrado (en el
   outbox como operación `delete`) para poder replicarlo a la nube y a otros
   dispositivos.
 - **Tabla `sync_outbox`**: `{ id, entity, entity_id, op ('upsert'|'delete'),
-payload, updated_at, attempts }`. `lib/persistence.ts` ya traduce cada acción a
+payload, updated_at, attempts }` (`entity`: `routine`, `workout_day`,
+  `workout_log`, `settings`, `exercise_note` o `wipe`, ver Fase 3). `lib/persistence.ts` ya traduce cada acción a
   su escritura mínima → el mismo sitio encola en el outbox. **Cero cambios en
   pantallas y reducer.**
 - **Migración**: `SCHEMA_VERSION` 3 → 4 en `lib/db/schema.ts` (por
@@ -249,8 +253,10 @@ antes nos iba a dar PowerSync). Implementado en `lib/cloud/sync.ts`.
   (`hooks/useCloudSync.ts`, montado en `app/App.tsx`, que además refresca el estado
   en memoria si el pull trajo cambios), y debounced tras cada escritura local
   (`schedulePush` invocado desde `lib/persistence.ts`). Un mutex evita solapes.
+  Un sync fallido o a medias (sin red) se reintenta a los 15 s y dobla la espera
+  en cada fallo seguido, con tope de 5 min, solo en primer plano.
 - **Adopción inicial**: el backup/restore completo de la Fase 2 se mantiene como
-  "Avanzado" en `CloudScreen` para sembrar la nube o reemplazar el dispositivo; al
+  "Reparar la nube" en `DataScreen` para sembrar la nube o reemplazar el dispositivo; al
   terminar **vacían el outbox** (`clearOutbox`) y fijan el cursor (`markSynced`),
   para que el incremental parta limpio de ahí. Sin esto, el outbox arrastra todo el
   historial de deltas (posibles formatos viejos) y una entrada corrupta podía
@@ -258,7 +264,28 @@ antes nos iba a dar PowerSync). Implementado en `lib/cloud/sync.ts`.
 - **Resiliencia del push**: cada entrada del outbox se sube en su propio try/catch;
   un fallo de red aborta el push sin penalizar (se reintenta con cobertura), y una
   entrada corrupta suma un intento y tras `MAX_OUTBOX_ATTEMPTS` (5) se descarta, sin
-  congelar el resto de la cola (`pushOutbox` en `lib/cloud/sync.ts`).
+  congelar el resto de la cola (`pushOutbox` en `lib/cloud/sync.ts`). Cada
+  entrada sube con su propia hora, estrictamente creciente (`nextStamp`): con
+  una sola para todo el push, otro dispositivo que hiciera pull a medias no
+  bajaba lo subido después con la misma hora. `syncNow` sube por pasadas de 500
+  hasta vaciar la cola antes de bajar nada.
+- **Días archivados**: un día que sale del plan con entrenos no se borra:
+  viaja con su rutina como una fila más de `workout_days` con `archived = 1`
+  (columna opcional en el upsert y `keepLocal` al bajar, como `is_extra`). Las
+  políticas públicas de Comunidad no los enseñan (`read public days`, `read
+  public exercises`).
+- **Borrado total (`wipe`)**: entidad del outbox sin payload que marca
+  `deleted` todo lo de la cuenta en las tablas de plan, historial y notas (por
+  `user_id`, así cae también lo que el móvil no había bajado; no toca lo
+  social ni `user_settings`). La encolan "Borrar datos" con cuenta y el
+  reemplazo de la nube al importar o restaurar una copia del móvil con cuenta
+  (`dbEnqueueAll({ replaceCloud })`, borrado y subida en la misma
+  transacción); al encolarla se vacía lo pendiente de antes. Es la única forma
+  de vaciar la nube. No se descarta por intentos y, si falla, para el resto de
+  la cola y el pull (su reintento se llevaría lo subido detrás). Los 9 UPDATE
+  no son atómicos: si se corta a medias, otro dispositivo puede bajar un
+  estado parcial hasta que el reintento lo complete (una RPC en una
+  transacción lo cerraría).
 - **Identidad y seguridad**: cada fila lleva `user_id`; **RLS** garantiza que cada
   usuario solo lee/escribe lo suyo (las públicas, en Fase 4).
 - **Nota de sync**: no es en tiempo real; el pull ocurre al abrir/volver a primer

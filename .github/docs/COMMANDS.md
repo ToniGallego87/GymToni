@@ -35,6 +35,19 @@ cd android
 
 Solo válido si `app.json` no ha cambiado desde el último `clean` (ver aviso arriba).
 
+## Build de iOS para simulador (sin Mac)
+
+```powershell
+npx eas-cli build --platform ios --profile simulator
+```
+
+Compila en la nube de EAS (no hace falta cuenta de Apple Developer: el build de
+simulador no se firma). No hay carpeta `ios/`, así que EAS genera el proyecto
+nativo con prebuild desde `app.json`. El resultado es un `.tar.gz` con el
+`.app`: se sube a Appetize.io para probarlo en el navegador. Sirve para lo
+visual (cristal, teclado, safe areas); las vibraciones solo se prueban en un
+iPhone físico (TestFlight).
+
 ## Depurar en móvil
 
 `adb` no está en el PATH: se invoca por ruta completa, como en el bloque de la

@@ -1425,10 +1425,10 @@ const makeStyles = () =>
       lineHeight: 27,
     },
     exerciseBestLabel: {
-      fontSize: 10,
+      fontSize: 11,
       fontWeight: '800',
       color: theme.colors.textMuted,
-      lineHeight: 13,
+      lineHeight: 14,
     },
     chartCard: {
       alignItems: 'center',

@@ -310,6 +310,48 @@ async function pushRoutineDelete(
   await cloudMarkDeleted('routines', [routineId], userId, now);
 }
 
+// Tablas que borra `pushCloudWipe`: todo lo del plan y del historial. NO
+// `user_settings` (la rutina activa va en su propia entrada, a null) ni lo
+// social (perfil, seguidores, likes, comentarios): eso es de la cuenta, no de
+// los datos, y se va con "Eliminar la cuenta".
+const WIPE_TABLES = [
+  'log_sets',
+  'exercise_logs',
+  'cardio_logs',
+  'workout_logs',
+  'exercises',
+  'workout_days',
+  'routines',
+] as const;
+
+/**
+ * Marca borrado en la nube TODO lo de la cuenta ("Borrar datos" con cuenta, o
+ * el paso previo a reemplazarla al importar). Por usuario y no por ids: así
+ * cae también lo que este móvil aún no había bajado. Los demás dispositivos
+ * reciben los tombstones en su pull y lo borran. Las rutinas públicas dejan de
+ * verse en Comunidad (las lecturas públicas piden `deleted = false`).
+ */
+async function pushCloudWipe(userId: string, now: number): Promise<void> {
+  const wipe = async (table: string) => {
+    const { error } = await supabase
+      .from(table)
+      .update({ deleted: true, updated_at: now })
+      .eq('user_id', userId)
+      .eq('deleted', false);
+    if (error) throw new Error(`${table} wipe: ${error.message}`);
+  };
+  for (const table of WIPE_TABLES) await wipe(table);
+  // Las dos tablas nuevas pueden no existir aún en la nube (SQL sin aplicar):
+  // eso sí se tolera; cualquier otro fallo, no (el borrado quedaría a medias).
+  for (const table of ['cardio_entries', 'exercise_notes']) {
+    try {
+      await wipe(table);
+    } catch (e) {
+      if (!isMissingTableError(e)) throw e;
+    }
+  }
+}
+
 async function pushDayUpsert(
   routineId: string,
   day: WorkoutDay,
@@ -556,6 +598,8 @@ async function applyOutboxEntry(
       );
     case 'settings':
       return pushSettings(entry.payload, userId, now);
+    case 'wipe':
+      return pushCloudWipe(userId, now);
     case 'exercise_note':
       // Upsert suelto (sin hijos). Se sube el snapshot: el outbox guarda solo
       // el último cambio de cada nota (ver dbUpsertExerciseNote).
@@ -595,13 +639,25 @@ export function isMissingTableError(e: unknown): boolean {
   );
 }
 
+// Entradas que se suben por pasada (lo que pide `getOutboxBatch`).
+const OUTBOX_BATCH = 500;
+
+// Hora de cada entrada subida, estrictamente creciente. Con una sola hora para
+// todo el push, otro dispositivo que hiciera pull a medias fijaba su cursor en
+// ella y ya no bajaba lo que se subía después con la misma hora (`gt`): tras
+// un borrado total, perdía lo que se volvía a subir.
+let lastStamp = 0;
+function nextStamp(): number {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return lastStamp;
+}
+
 async function pushOutbox(
   userId: string
-): Promise<{ pushed: number; aborted: boolean }> {
-  const batch = await getOutboxBatch();
-  if (!batch.length) return { pushed: 0, aborted: false };
+): Promise<{ pushed: number; aborted: boolean; full: boolean }> {
+  const batch = await getOutboxBatch(OUTBOX_BATCH);
+  if (!batch.length) return { pushed: 0, aborted: false, full: false };
 
-  const now = Date.now();
   // El plan se lee UNA vez por push, y solo si hay rutinas o días que subir.
   const needsPlan = batch.some(
     (e) =>
@@ -614,13 +670,15 @@ async function pushOutbox(
   let aborted = false;
   for (const entry of batch) {
     // Una entrada que agota los reintentos se descarta para no bloquear la cola
-    // detrás de ella (un cambio corrupto no debe congelar todo el sync).
-    if (entry.attempts >= MAX_OUTBOX_ATTEMPTS) {
+    // detrás de ella (un cambio corrupto no debe congelar todo el sync). El
+    // borrado total no: descartado a medias dejaría la nube con lo que no llegó
+    // a borrar (rutinas sin días, entrenos sin series), y se reintenta entero.
+    if (entry.attempts >= MAX_OUTBOX_ATTEMPTS && entry.entity !== 'wipe') {
       done.push(entry.id);
       continue;
     }
     try {
-      await applyOutboxEntry(entry, userId, now, plan);
+      await applyOutboxEntry(entry, userId, nextStamp(), plan);
       done.push(entry.id);
     } catch (e) {
       if (e instanceof PushDeferred) continue;
@@ -632,11 +690,21 @@ async function pushOutbox(
         break;
       }
       failed.push(entry.id);
+      // Lo que va detrás de un borrado total cuenta con que ya se hizo: si
+      // subiera ahora, el reintento del borrado se lo llevaría por delante.
+      if (entry.entity === 'wipe') {
+        aborted = true;
+        break;
+      }
     }
   }
   await deleteOutboxEntries(done);
   await incrementOutboxAttempts(failed);
-  return { pushed: done.length, aborted };
+  return {
+    pushed: done.length,
+    aborted,
+    full: batch.length >= OUTBOX_BATCH,
+  };
 }
 
 // ─────────────────────────── PULL (nube → local) ───────────────────────────
@@ -970,7 +1038,18 @@ export async function syncNow(userId: string): Promise<SyncResult> {
   running = true;
   try {
     const cursor = await getCursor(userId);
-    const { pushed, aborted } = await pushOutbox(userId);
+    // Se sube TODO antes de bajar: con la cola por encima de una pasada (un
+    // borrado total y la subida de lo que lo repone son una entrada por rutina
+    // y por entreno), el pull bajaría los borrados de lo que aún no subió. Para
+    // si una pasada no avanza (todo lo de la cola falla o espera) o tras 50.
+    let pushed = 0;
+    let aborted = false;
+    for (let round = 0; round < 50; round++) {
+      const pass = await pushOutbox(userId);
+      pushed += pass.pushed;
+      aborted = pass.aborted;
+      if (aborted || !pass.full || pass.pushed === 0) break;
+    }
     // Push cortado a medias (sin red): NO se baja nada. Lo que hay arriba es un
     // estado intermedio de este mismo dispositivo —una operación subió y la que
     // la completaba no—, y bajarlo es importar esa incoherencia. Un ejemplo real

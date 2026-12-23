@@ -36,9 +36,10 @@ mal (ver "Reglas de color"). La tabla lista los valores de noche.
 | Primario (línea)   | `colors.primaryLine`              | `#F7CC3D` (dorado)    |
 | Primario (relleno) | `colors.primaryFill`              | `#F7CC3D` (dorado)    |
 | Fondo              | `colors.background`               | `#0F1115`             |
-| Superficie (cards) | `colors.surface` / `surfaceAlt`   | `#171A21` / `#1C2029` |
+| Superficie (cards) | `colors.surface` / `surfaceAlt`   | `#1E222C` / `#272C38` |
 | Borde              | `colors.border`                   | `#232734`             |
 | Texto              | `colors.text` / `textSecondary`   | `#F5F7FA` / `#98A0AE` |
+| Texto de contexto  | `colors.textMuted`                | `#818998`             |
 | Éxito / Error      | `colors.success` / `colors.error` | `#52C878` / `#F06A6A` |
 | Overlay de modal   | `colors.overlay`                  | `rgba(6,8,12,0.72)`   |
 
@@ -47,14 +48,17 @@ Reglas de color:
 - **El oro tiene TRES tokens según el rol**, porque sobre el lienzo claro un solo
   tono no puede servir a los tres (en noche los tres son el mismo oro brillante):
   - `colors.primary` es **tinta**: texto e iconos sobre el fondo/las tarjetas, y
-    tintes `+'1A'`. Necesita 4.5:1 → en día es un ámbar oscuro (`#966100`).
+    tintes `+'1A'`. En día es un ámbar (`#8A6000`): ≥ 4,5:1 (texto normal)
+    en todos los fondos claros donde va, incluidos `inputBg` y el tinte
+    `primaryMuted`. No aclararlo para acercarlo al oro vivo: lo amarillo es de
+    `primaryFill` y `primaryLine`.
   - `colors.primaryLine` es **línea/acento estructural**: bordes, aro del día en
     curso, borde izquierdo de la semana, barras de gráfica, `accent` de
     `GradientFill`. Como no es texto le basta 3:1 → en día es más amarillo
-    (`#B87A00`); con la tinta se veía marrón.
+    (`#DBA400`); con la tinta se veía marrón.
   - `colors.primaryFill` (+ `primaryFillLight` / `primaryFillDark`) es **relleno**
     (heros, botones, badges, checkboxes) y lleva `onGold` encima. En día es un oro
-    vivo (`#F2B307`); como línea sobre el lienzo claro se perdería (1.6:1).
+    vivo (`#F7C21A`); como línea sobre el lienzo claro se perdería (1.6:1).
   - Regla rápida: ¿`backgroundColor` sólido con texto encima? → `primaryFill`.
     ¿`borderColor` / acento gráfico? → `primaryLine`. ¿`color` de texto/icono? →
     `primary`.
@@ -190,3 +194,9 @@ No duplicar estos tríos: consumir siempre `theme.gradients.*`.
    como un rectángulo con esquinas vivas dentro del redondeo. Marcar el estado
    con `GradientFill` sobre el fondo opaco, como hacen las tarjetas de "hoy".
 9. ¿Revisado en los DOS temas? El día no es el negativo del noche.
+10. ¿Texto que hay que leer? → contraste ≥ 4,5:1 con su fondo, en los dos
+    temas (`textMuted` lo da sobre `background` y `surface`; sobre `surfaceAlt`
+    o `inputBg`, mejor `textSecondary`). Los 3:1 son solo para iconos, líneas y
+    texto grande en negrita.
+11. ¿Letra de menos de 11 px? → suelo de 11 (12 si el texto informa: un
+    recuento, una hora, una unidad).

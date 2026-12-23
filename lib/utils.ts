@@ -3,19 +3,41 @@ import { dateLocale } from './i18n';
 import { theme } from './theme';
 
 /**
- * Resuelve un día por su id recorriendo todas las rutinas. Fuente única del
- * bucle que Inicio, Detalle, el registro y el Calendario reimplementaban por
- * separado (getDay / getDayById / dayNumberForLog).
+ * Todos los días de una rutina: los del plan y los archivados (que salieron
+ * del plan con entrenamientos). Para resolver el día de un entreno, nunca para
+ * decidir qué se entrena.
+ */
+export function allRoutineDays(routine: WorkoutRoutine): WorkoutDay[] {
+  return routine.archivedDays?.length
+    ? [...routine.days, ...routine.archivedDays]
+    : routine.days;
+}
+
+/**
+ * Resuelve el día de un entreno por su id recorriendo todas las rutinas,
+ * archivados incluidos: un día que salió del plan sigue pintando su historial.
+ * Fuente única del bucle que Inicio, Detalle, el registro y el Calendario
+ * reimplementaban por separado (getDay / getDayById / dayNumberForLog).
  */
 export function findDayInRoutines(
   routines: WorkoutRoutine[],
   dayId: string
 ): WorkoutDay | undefined {
   for (const routine of routines) {
-    const day = routine.days.find((d) => d.id === dayId);
+    const day = allRoutineDays(routine).find((d) => d.id === dayId);
     if (day) return day;
   }
   return undefined;
+}
+
+/** La rutina a la que pertenece un día (del plan o archivado). */
+export function findRoutineOfDay(
+  routines: WorkoutRoutine[],
+  dayId: string
+): WorkoutRoutine | undefined {
+  return routines.find((routine) =>
+    allRoutineDays(routine).some((d) => d.id === dayId)
+  );
 }
 
 export function generateId(): string {

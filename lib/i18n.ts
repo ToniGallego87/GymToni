@@ -376,8 +376,31 @@ register({
   'Sin entrenar': 'Not trained',
   '{day}: sin entrenar': '{day}: not trained',
   'Día sin entrenar': 'Day not trained',
-  'Esa semana se cerró sin «{day}», así que no cuenta como completa ni suma en la racha. Un hueco de una semana pasada no se rellena desde aquí: registra el día y cámbiale la fecha en su Detalle.':
-    'That week closed without «{day}», so it does not count as complete and adds nothing to your streak. A gap in a past week cannot be filled from here: log the day and change its date from its Detail view.',
+  'Esa semana se cerró sin «{day}», así que no cuenta como completa ni suma en la racha. Si lo entrenaste y no lo apuntaste, toca su fecha en el Calendario.':
+    'That week closed without «{day}», so it does not count as complete and adds nothing to your streak. If you trained it but did not log it, tap its date in the Calendar.',
+  'Ir al calendario': 'Go to calendar',
+  'En este móvil': 'On this phone',
+  'Exportar e importar': 'Export and import',
+  Fichero: 'File',
+  'Reemplaza lo que hay en la nube por lo de este móvil.':
+    'Replaces what is in the cloud with what is on this phone.',
+  'Reparar la nube': 'Repair the cloud',
+  'Solo si la sincronización no cuadra: sube este móvil entero a la nube o bájala entera a este móvil.':
+    "Only if sync doesn't add up: upload this whole phone to the cloud, or download the whole cloud to this phone.",
+  'Tu cuenta y lo que guarda en la nube. Tienes {n} días para recuperarla iniciando sesión.':
+    'Your account and what it stores in the cloud. You have {n} days to recover it by signing in.',
+  'Un fichero con todas las rutinas y entrenamientos, para guardarlo aparte o pasarlo a otro móvil. Importar uno reemplaza lo que hay.':
+    'A file with all your routines and workouts, to keep elsewhere or move to another phone. Importing one replaces what you have.',
+  'Zona de peligro': 'Danger zone',
+  'Días archivados': 'Archived days',
+  'Quitar del plan': 'Remove from plan',
+  'Salieron del plan con entrenamientos: su historial se sigue viendo.':
+    'They left the plan with workouts logged: their history is still shown.',
+  'Volver al plan': 'Back to plan',
+  'Volver al plan: {name}': 'Back to plan: {name}',
+  '«{name}» tiene entrenamientos: sale del plan y los días se renumeran, pero lo ya hecho se sigue viendo en tu historial. Puedes devolverlo desde «Días archivados», al pie de la rutina en edición.':
+    '«{name}» has workouts: it leaves the plan and the days are renumbered, but what you did is still shown in your history. You can bring it back from «Archived days», at the bottom of the routine while editing.',
+  '¿Quitar el día del plan?': 'Remove the day from the plan?',
   'Semana completa: {n} días': 'Full week: {n} days',
   'Semana incompleta: {n} de {total} días':
     'Incomplete week: {n} of {total} days',
@@ -439,6 +462,12 @@ register({
     'This will delete your current data and replace it with the file contents. Are you sure?',
   'Esta acción borrará toda la información guardada en la app.':
     'This will erase all data stored in the app.',
+  'Elimina tus rutinas y entrenamientos de este móvil, de la nube y de tus otros dispositivos.':
+    'Deletes your routines and workouts from this phone, the cloud and your other devices.',
+  'Esta acción eliminará los datos actuales, también en la nube y en tus otros dispositivos, y los reemplazará con los del fichero. ¿Estás seguro?':
+    'This will delete your current data, also in the cloud and on your other devices, and replace it with the file contents. Are you sure?',
+  'Se borrarán tus rutinas y entrenamientos de este móvil, de la nube y de tus otros dispositivos, y tus rutinas públicas dejarán de verse en Comunidad. Antes se guarda una copia en este móvil: desde Copias de seguridad puedes recuperarlo todo.':
+    'Your routines and workouts will be deleted from this phone, the cloud and your other devices, and your public routines will no longer show in Community. A copy is saved on this phone first: you can get everything back from Backups.',
   'Datos importados': 'Data imported',
   'Datos exportados': 'Data exported',
   'Datos eliminados': 'Data wiped',
@@ -447,6 +476,12 @@ register({
     'The file does not have the expected format',
   'El fichero contiene datos con un formato no válido':
     'The file contains data in an invalid format',
+  'El fichero no tiene rutinas ni entrenamientos':
+    'The file has no routines or workouts',
+  'Espera a que tus datos terminen de bajar de la nube y vuelve a probar.':
+    'Wait for your data to finish downloading from the cloud and try again.',
+  'Hace falta conexión: el cambio también se hace en la nube.':
+    'You need a connection: the change is also made in the cloud.',
   'Exportación completada': 'Export completed',
   'Backup guardado en:': 'Backup saved to:',
   'Tu cuenta': 'Your account',
@@ -472,6 +507,8 @@ register({
     'Go back to the data in one of the automatic backups from the last few days.',
   'Se reemplazarán los datos actuales por los de la copia del {date}. ¿Continuar?':
     'Your current data will be replaced with the backup from {date}. Continue?',
+  'Se reemplazarán los datos actuales, también en la nube y en tus otros dispositivos, por los de la copia del {date}. ¿Continuar?':
+    'Your current data, also in the cloud and on your other devices, will be replaced with the backup from {date}. Continue?',
   'Copia restaurada': 'Backup restored',
   'Rutina cerrada: el nombre y la descripción ya no se cambian. Los días y ejercicios, sí.':
     'Closed routine: its name and description can no longer change. Its days and exercises can.',
@@ -631,8 +668,6 @@ register({
   '¿Eliminar el día?': 'Delete the day?',
   'Se elimina «{name}» de la rutina y los días se renumeran.':
     'This removes "{name}" from the routine and the days are renumbered.',
-  'Este día tiene entrenamientos registrados; su historial dejará de verse.':
-    'This day has logged workouts; its history will no longer be visible.',
   'Crear rutina': 'Create routine',
   'Primeros pasos': 'First steps',
   'Crea una rutina o trae una de la comunidad':
@@ -958,8 +993,11 @@ register({
   Activado: 'On',
   Desactivado: 'Off',
   Descanso: 'Rest',
-  'Añadir nota': 'Add note',
-  'Editar nota': 'Edit note',
+  'Añadir nota del ejercicio': 'Add exercise note',
+  '{name}: hecho': '{name}: done',
+  '{name}: a medias': '{name}: in progress',
+  '{name}: pendiente': '{name}: to do',
+  'Editar nota del ejercicio': 'Edit exercise note',
   'Modo claro': 'Light mode',
   'Modo oscuro': 'Dark mode',
   'Ver ejercicio': 'View exercise',

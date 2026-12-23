@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../types';
 import { isCardioOnlyLog } from './cardio';
-import { getToday, logDateKey } from './utils';
+import { findDayInRoutines, getToday, logDateKey } from './utils';
 
 /**
  * El entreno que se está registrando AHORA y aún no ha terminado. Retos e
@@ -52,11 +52,9 @@ export function isStrengthLogComplete(
   log: WorkoutLog,
   routines: WorkoutRoutine[]
 ): boolean {
-  let day: WorkoutDay | undefined;
-  for (const routine of routines) {
-    day = routine.days.find((d) => d.id === log.dayId);
-    if (day) break;
-  }
+  // Archivados incluidos: un entreno de un día que salió del plan sigue
+  // midiéndose contra el día que entrenó.
+  const day: WorkoutDay | undefined = findDayInRoutines(routines, log.dayId);
   return dayLogProgress(log, day) >= 1;
 }
 

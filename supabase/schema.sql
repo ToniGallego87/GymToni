@@ -59,8 +59,16 @@ create table if not exists public.workout_days (
   emoji       text not null default '',
   description text,
   updated_at  bigint not null default 0,
-  deleted     boolean not null default false
+  deleted     boolean not null default false,
+  -- 1 = archivado: salió del plan con entrenamientos y se guarda para el
+  -- historial (lib/routines.ts `archiveDay`). Sin default a propósito: NULL =
+  -- "no lo sé" y la bajada no pisa el valor local.
+  archived    integer
 );
+
+-- Para bases ya creadas.
+alter table public.workout_days
+  add column if not exists archived integer;
 
 create table if not exists public.exercises (
   id              text primary key,

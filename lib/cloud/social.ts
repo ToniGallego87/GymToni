@@ -373,7 +373,10 @@ export async function isFollowing(
 }
 
 // ¿La RPC no existe aún en la nube? (PostgREST PGRST202 / Postgres 42883)
-function isMissingFunctionError(e: { code?: string; message?: string }): boolean {
+function isMissingFunctionError(e: {
+  code?: string;
+  message?: string;
+}): boolean {
   return (
     e.code === 'PGRST202' ||
     e.code === '42883' ||
@@ -803,15 +806,21 @@ async function fetchPublicRoutineWithOwner(
   // una base sin esa migración. Importa porque lo que baja aquí acaba en las
   // copias enlazadas de todos (refreshLinkedRoutines).
   const ownerId = (routineRow as { user_id: string }).user_id;
-  const { data: days, error: dErr } = await supabase
+  const { data: allDays, error: dErr } = await supabase
     .from('workout_days')
     .select('*')
     .eq('routines_id', routineId)
     .eq('user_id', ownerId)
     .eq('deleted', false);
   if (dErr) throw new Error(`workout_days: ${dErr.message}`);
+  // Los días archivados del autor son su historial, no el plan: no se
+  // comparten. La RLS ya no se los enseña a nadie más ("read public days");
+  // esto lo cierra cuando quien mira es el propio autor.
+  const days = (allDays ?? []).filter(
+    (d) => (d as { archived?: number | null }).archived !== 1
+  );
 
-  const dayIds = (days ?? []).map((d) => (d as { id: string }).id);
+  const dayIds = days.map((d) => (d as { id: string }).id);
   let exercises: Record<string, unknown>[] = [];
   if (dayIds.length) {
     const { data: ex, error: eErr } = await supabase
@@ -827,7 +836,7 @@ async function fetchPublicRoutineWithOwner(
   const rows: DbRows = {
     settings: [],
     routines: [coerce(routineRow) as unknown as RoutineRow],
-    workoutDays: (days ?? []) as unknown as WorkoutDayRow[],
+    workoutDays: days as unknown as WorkoutDayRow[],
     exercises: exercises as unknown as ExerciseRow[],
     workoutLogs: [],
     exerciseLogs: [],
@@ -923,7 +932,9 @@ export async function getRoutinePlanStats(
 
   const { data: days, error: dErr } = await supabase
     .from('workout_days')
-    .select('id, routines_id, user_id')
+    // '*' y no la lista de columnas: `archived` puede no existir aún en la
+    // nube (migración SQL manual) y pedirla por nombre haría fallar la consulta.
+    .select('*')
     .in('routines_id', Array.from(ownerOf.keys()))
     .eq('deleted', false);
   if (dErr) throw new Error(`workout_days: ${dErr.message}`);
@@ -932,8 +943,14 @@ export async function getRoutinePlanStats(
   // rutina y descartar lo que no sea del autor.
   const dayInfo = new Map<string, { routineId: string; ownerId: string }>();
   for (const row of days ?? []) {
-    const d = row as { id: string; routines_id: string; user_id: string };
-    if (ownerOf.get(d.routines_id) !== d.user_id) continue;
+    const d = row as {
+      id: string;
+      routines_id: string;
+      user_id: string;
+      archived?: number | null;
+    };
+    // Los archivados del autor son su historial, no el plan.
+    if (ownerOf.get(d.routines_id) !== d.user_id || d.archived === 1) continue;
     dayInfo.set(d.id, { routineId: d.routines_id, ownerId: d.user_id });
     const stats = totals.get(d.routines_id) ?? { days: 0 };
     totals.set(d.routines_id, { ...stats, days: stats.days + 1 });

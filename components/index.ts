@@ -94,6 +94,7 @@ export { AppModal } from './AppModal';
 export { ConfirmModal } from './ConfirmModal';
 export { CheckRow } from './CheckRow';
 export { SignOutConfirmModal } from './SignOutConfirmModal';
+export { WeekDateConfirmModal } from './WeekDateConfirmModal';
 export { RestTimerModal } from './RestTimerModal';
 export { ReportModal } from './ReportModal';
 export { TopBarActionButton } from './TopBarActionButton';

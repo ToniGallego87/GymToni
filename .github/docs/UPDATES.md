@@ -49,9 +49,88 @@
   queda pendiente sin gastar intentos (`PushDeferred`), y el outbox guarda solo
   el último cambio de cada nota. **Requiere el SQL nuevo** de
   `supabase/schema.sql` (tabla, RLS y `sync_max_updated`).
+- **Limpieza sin cambios de comportamiento (revisión completa del
+  2026-12-23).** El aviso "¿Dividir la semana?" / "¿Semana aparte?" del
+  registro y del Detalle pasa a un solo componente (`WeekDateConfirmModal`),
+  como ya se hacía con `SignOutConfirmModal`. Las transiciones de Reanimated
+  del panel del registro y del pliegue de días (ficha propia y pública), que
+  estaban copiadas en tres archivos, salen de `lib/layoutAnimation.ts`
+  (`layoutTransition`, `fadeIn`, `fadeOut`). Fuera comentarios que hablaban de
+  un "check de cardio" al borrar un entreno, que ya no existe.
 
 ### Cambios
 
+- **Quitar un día del plan sin perder su historial.** Un día con entrenos ya
+  no se borra: se archiva (`routine.archivedDays`, `archiveDay` en
+  `lib/routines.ts`). Sale del plan (no se entrena ni cuenta para "semana
+  completa") pero Inicio, el Calendario y el Detalle siguen pintando lo hecho,
+  porque `findDayInRoutines` también lo busca ahí. Antes, al guardar, los
+  entrenos de un día borrado perdían su día para siempre (en el móvil y en la
+  nube). Lleva un número propio (1000+) para que las semanas pasadas no se
+  partan al renumerar el plan, y se devuelve al plan desde "Días archivados",
+  al pie de la ficha en edición. Un día sin entrenos se sigue borrando.
+- **Columna `workout_days.archived`** en SQLite (v13) y en la nube (SQL
+  ya ejecutado en Supabase el 2026-12-23; columna opcional en el sync, `keepLocal` al bajar). La lectura
+  pública de Comunidad no enseña los días archivados (`read public days` y
+  `read public exercises`). Un móvil con una versión anterior ve los
+  archivados como días normales del plan.
+- **"Día sin entrenar" lleva al Calendario.** El aviso del hueco de una
+  semana pasada ya no manda a registrar el día hoy y cambiarle la fecha:
+  "Ir al calendario" lo abre en el mes de esa semana (en Fuerza), donde el
+  entreno olvidado se apunta en su fecha (`focus` de `CalendarScreen`).
+- **El Calendario se pinta sin entrenos** si hay una rutina con días, para
+  apuntar en su fecha el primer entreno olvidado; sin entrenos deja ir hacia
+  atrás hasta el mes de la rutina más antigua. El vacío queda para quien aún
+  no tiene rutina.
+- **Visibilidad de la rutina sin candado.** En la ficha, "Privada" lleva un
+  ojo tachado y "Pública" un mundo; el candado queda solo para lo que no se
+  puede editar (rutina cerrada o ajena).
+- **Cerrar sesión en Perfil con el icono de salir**, no una X.
+- **Perfil: "Rutinas" una sola vez.** Sale del resumen de cifras; la casilla
+  de debajo ya dice cuántas hay y abre lo mismo.
+- **Datos y nube ordenada por para qué sirve:** Tu cuenta (sincronizar
+  ahora pasa a secundario; cambiar contraseña y cerrar sesión juntos), En
+  este móvil (copia automática y volver a una copia), Fichero (exportar e
+  importar juntos, los dos secundarios), Reparar la nube (plegado: subir y
+  restaurar enteros) y Zona de peligro al final (borrar datos y eliminar la
+  cuenta). Sin sesión, "¿Has olvidado la contraseña?" y crear cuenta pasan a
+  enlaces bajo el botón. Ninguna acción se pierde.
+- **El aviso del centro, solo cuando celebra.** Al cerrar un ejercicio ya no
+  sale "Sin mejora · frente a la vez anterior": tapaba el panel del siguiente
+  justo al saltar a él, y el dato ya está en la casilla y en la insignia del
+  panel. Récord y mejora siguen igual (un récord sin mejora ya no dice "Sin
+  mejora" debajo).
+- **Cronómetro abierto en los ejercicios por tiempo.** Si el objetivo va en
+  segundos o minutos (plancha, isométricos), el panel sale ya con el
+  cronómetro y el ⋯ deja de ofrecerlo; en el resto sigue en el ⋯.
+- **El día entero bajo la ruleta del registro.** Con 4 ejercicios o más, una
+  fila de puntos, uno por ejercicio: verde hecho, aro verde a medias, azul el
+  adicional, apagado pendiente y alargado en oro el del marco. Tocar uno lo
+  lleva al marco (`ExerciseDots` en `ExerciseTileGrid`).
+- **"Ver en Inicio" también en la ficha de la rutina**, bajo Enviar y la
+  visibilidad, cuando no es la que se ve en Inicio (la misma acción que la
+  casa de su tarjeta en Rutinas). El subtítulo de la barra dice "En Inicio"
+  cuando lo es.
+- **Notas del registro: el mismo camino en fuerza y en cardio.** La nota de
+  la sesión se pide en los dos con el botón "Añadir nota de la sesión" al pie
+  (en fuerza solo estaba en el ⋯ de la barra, que la pierde). La del ejercicio
+  se rotula "Añadir/Editar nota del ejercicio" y lleva una chincheta
+  (`pin-outline`) en el ⋯ del panel y en su campo: ya no comparte icono ni
+  nombre con la de la sesión, que guarda otra cosa.
+- **Textos de contexto legibles en los dos temas.** `colors.textMuted` sube
+  a ≥ 4,5:1 sobre el fondo y las tarjetas (noche `#697180` → `#818998`, día
+  `#7C8496` → `#656D7F`): autor y hora de los comentarios, pistas de
+  Comunidad, "De {rutina}" del registro, recuentos. Sigue un escalón por debajo
+  de `textSecondary`. Suelo de 11 px en la letra que iba a 9–10,5: "×2" de la
+  semana de Cardio, "min" del Calendario, rótulo del mejor registro en
+  Progreso, nombres y "Añadir" de las casillas de ejercicio. El checklist de
+  `frontend-design.md` recoge las dos reglas (contraste y tamaño mínimo).
+- **El oro de los textos se lee en el tema día.** `colors.primary` de día
+  pasa de `#B08800` (2,9:1 sobre el fondo) a `#8A6000` (4,9:1; ≥ 4,5:1
+  también sobre `inputBg` y el tinte `primaryMuted`): "Empezar", "Serie
+  extra", "Nueva semana", los enlaces de Datos y nube… `primaryLight` y
+  `primaryDark` bajan a `#6E4C00` para seguir siendo más oscuros. El oro
+  vivo de rellenos y líneas (`primaryFill`, `primaryLine`) no cambia.
 - **Página web para eliminar la cuenta sin la app** (`delete-account.html`,
   la que pide la ficha de Play): pasos desde la app, petición por email desde
   el de la cuenta, plazo de 30 días y qué se borra y qué se conserva. Sale de
@@ -96,6 +175,47 @@
 
 ### Correcciones
 
+- **El Detalle de un entreno pasado enseña lo que se hizo ese día.** Pintaba
+  los ejercicios de HOY del día y buscaba cada uno en lo registrado por id,
+  nombre y, si fallaba, por posición: tras quitar un ejercicio y añadir otro,
+  el nuevo salía en los entrenos viejos con las series del quitado (y su
+  comparación), y lo quitado dejaba de verse. Ahora se pinta desde
+  `log.exercises` y el plan solo aporta el objetivo y el GIF, emparejado por
+  id o identidad del ejercicio; la posición queda para registros viejos sin
+  ningún id del día. La comparación con la sesión anterior ya no empareja por
+  posición (`lib/logExercises.ts`, con tests).
+- **"Borrar datos" con cuenta borra también la nube.** Antes solo vaciaba el
+  SQLite: la nube y los demás dispositivos seguían igual, y lo borrado volvía
+  al reinstalar o entrar en otro móvil. Ahora encola una entrada `wipe`
+  (`clearAppDataInDb({ wipeCloud })`) que marca borrado todo lo de la cuenta
+  por usuario, no por ids, así que cae también lo que el móvil no había bajado
+  (`pushCloudWipe`: plan, historial y notas; no lo social ni `user_settings`,
+  que va a null en su entrada). Al encolarlo se vacía lo pendiente de antes.
+  Antes de borrar, `prepareCloudReplace` (`app/App.tsx`) exige un sync
+  completo (sin red, o sin el primer sync de un móvil recién entrado, no deja)
+  y guarda una copia en el móvil con la hora en el nombre
+  (`runBackupBeforeReplace`, no la pisa la del día); si algo falla, no se
+  borra. El aviso lo cuenta; sin red sale "Hace falta conexión" aunque el
+  fallo llegue del pull (con la cola vacía `syncNow` lanza en vez de devolver
+  `complete: false`). El `wipe` no se descarta por intentos y, si falla, para
+  la cola y el pull. Tiene test.
+- **Importar un fichero o restaurar una copia del móvil con cuenta llega a la
+  nube.** `saveAppData` no pasa por la cola: lo importado no subía y lo de antes
+  seguía arriba. `replaceCloudWithLocal` encola `wipe` y la subida de todo en la
+  misma transacción (`dbEnqueueAll({ replaceCloud })`), con la misma
+  preparación que borrar. Un fichero sin rutinas ni entrenos ya no se importa
+  (solo servía para vaciarlo todo). Sin cuenta, igual que antes.
+- **El sync se reintenta solo tras un fallo.** `useCloudSync` solo
+  sincronizaba al iniciar sesión, al volver a primer plano y tras una
+  escritura: al entrar en una cuenta y perder la red durante la primera
+  bajada, la app seguía vacía con la red ya de vuelta hasta salir y volver.
+  Ahora, si `syncNow` falla o queda a medias, reintenta a los 15 s y dobla la
+  espera en cada fallo seguido (tope 5 min), solo en primer plano.
+- **Cada entrada del sync sube con su propia hora**, estrictamente creciente
+  (`nextStamp`), y `syncNow` sube toda la cola (por pasadas de 500) antes de
+  bajar. Con una sola hora por push, otro dispositivo que hiciera pull a
+  medias se saltaba lo subido después; y con más de 500 cambios pendientes, el
+  pull bajaba borrados de lo que aún no había subido.
 - **Nota del ejercicio centrada en su caja.** El texto, el icono y la papelera
   se alinean a la primera línea, centrada en la altura de los botones (antes el
   texto quedaba pegado arriba).

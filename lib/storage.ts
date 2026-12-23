@@ -6,13 +6,15 @@ import { WorkoutAppData } from '../types';
 import { WeightSegment } from './cardio';
 import {
   clearAppDataInDb,
+  dbEnqueueAll,
   dbEnqueueLogDeletes,
   dbEnqueueLogUpserts,
   loadAppDataFromDb,
   saveAppDataToDb,
 } from './db';
 import { normalizeAppData } from './normalize';
-import { spaceKey } from './dataSpace';
+import { getSpaceOwner, spaceKey } from './dataSpace';
+import { schedulePush } from './cloud/sync';
 
 // El backup de dev (532 KB) se carga con `require` perezoso y NO con un import
 // de módulo: solo se usa en web+dev, pero como import lo evaluaba el arranque de
@@ -294,7 +296,24 @@ export async function clearAppData(): Promise<void> {
     return;
   }
 
-  await clearAppDataInDb();
+  // Con los datos de una cuenta abiertos, se borra también su nube (y, por
+  // el sync, sus otros dispositivos). Sin cuenta solo hay lo del móvil.
+  const wipeCloud = typeof getSpaceOwner() === 'string';
+  await clearAppDataInDb({ wipeCloud });
   await removeStorageItem(APP_STORAGE_KEY);
   await removeStorageItem(LOGS_STORAGE_KEY);
+  if (wipeCloud) schedulePush();
+}
+
+/**
+ * Tras reemplazar entero lo del móvil (importar un fichero, restaurar una copia
+ * del móvil) con los datos de una cuenta abiertos: la nube pasa a ser igual
+ * que el móvil. `saveAppData` reescribe la BD sin pasar por la cola del sync,
+ * así que sin esto lo importado no subía y lo de antes seguía en la nube y en
+ * los demás dispositivos. Sin cuenta o en web no hace nada.
+ */
+export async function replaceCloudWithLocal(): Promise<void> {
+  if (isWeb || typeof getSpaceOwner() !== 'string') return;
+  await dbEnqueueAll({ replaceCloud: true });
+  schedulePush();
 }

@@ -7,12 +7,7 @@ import {
   Pressable,
   TextInput,
 } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -45,6 +40,7 @@ import {
 import { useWorkout } from '@hooks/useWorkout';
 import { WorkoutRoutine } from '../../types';
 import { getDisplayDayName, getTrainingAccent, theme } from '@lib/theme';
+import { fadeIn, fadeOut, layoutTransition } from '@lib/layoutAnimation';
 import { subscribeTheme } from '@lib/themeStore';
 import { formatAgo, t } from '@lib/i18n';
 import { cloudErrorMessage } from '@lib/cloud/errors';
@@ -89,13 +85,8 @@ import {
   readCommentThread,
 } from '@lib/communityNews';
 
-// Mismos tiempos que la ficha de una rutina propia: el pliegue de un día se ve
-// igual venga de donde venga.
-const layoutTransition = LinearTransition.duration(220).easing(
-  Easing.inOut(Easing.ease)
-);
-const fadeIn = FadeIn.duration(180);
-const fadeOut = FadeOut.duration(140);
+// Mismos tiempos que la ficha de una rutina propia (lib/layoutAnimation.ts):
+// el pliegue de un día se ve igual venga de donde venga.
 
 // Sombreado del "peldaño" del pliegue al pie de la tarjeta (mismos cortes que en
 // RoutineDetailScreen y ExerciseInputField).

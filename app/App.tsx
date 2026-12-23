@@ -89,6 +89,7 @@ import {
   getSeedCardioWeightHistory,
   isValidWeightSegments,
   loadAppData,
+  replaceCloudWithLocal,
   saveAppData,
   setCardioWeightHistory,
   setLastSeenVersion,
@@ -104,9 +105,20 @@ import { TabFocusContext } from '@hooks/useTabFocus';
 import { shiftAward, useAwards } from '@lib/awards';
 import { requestLevelPulse } from '@lib/levelPulse';
 import { setAchievementsOpener } from '@lib/achievementsLink';
-import { readJsonFromFile, downloadJsonFile } from '@lib/fileIO';
+import {
+  canWriteLocalBackup,
+  readJsonFromFile,
+  downloadJsonFile,
+} from '@lib/fileIO';
+import { flushPersistence } from '@lib/persistence';
 import { normalizeAppData } from '@lib/normalize';
-import { isAutoBackupDue, readAutoBackup, runAutoBackup } from '@lib/backup';
+import {
+  isAutoBackupDue,
+  readAutoBackup,
+  runAutoBackup,
+  runBackupBeforeReplace,
+} from '@lib/backup';
+import { syncNow, waitForSyncIdle } from '@lib/cloud/sync';
 import {
   loadBodyWeight,
   maybeNotifyStaleWeight,
@@ -127,7 +139,12 @@ import {
 import { subscribePipMode } from '@lib/pipTimer';
 import { nativeSplashMode, syncSplashTheme } from '@lib/splashTheme';
 import { getRestTimer, useRestTimer } from '@lib/restTimerStore';
-import { findDayInRoutines, getToday, logDateKey } from '@lib/utils';
+import {
+  findDayInRoutines,
+  findRoutineOfDay,
+  getToday,
+  logDateKey,
+} from '@lib/utils';
 import { currentWeekDayState } from '@lib/weeks';
 import { theme, useThemeVersion } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
@@ -135,7 +152,12 @@ import { t, useLanguageVersion } from '@lib/i18n';
 import { CHANGELOG, ChangelogEntry } from '@data/changelog';
 import { useCloudSync } from '@hooks/useCloudSync';
 import { useDataSpace } from '@hooks/useDataSpace';
-import { markSpaceReady, useOpenSpace } from '@lib/dataSpace';
+import {
+  getOpenSpace,
+  getSpaceOwner,
+  markSpaceReady,
+  useOpenSpace,
+} from '@lib/dataSpace';
 import { initDataSpace } from '@lib/spaces';
 import { storedSessionUserId } from '@lib/cloud/storedSession';
 import {
@@ -363,6 +385,10 @@ function AppContent({ onReady }: { onReady: () => void }) {
   // (`CloudSync`, `AccountLevelRecorder`, `PrimaryNav`): al llegar la sesión o el
   // perfil durante el arranque, solo repinta lo que los enseña.
   const [screen, setScreen] = useState<Screen>({ type: 'home' });
+  // Mes que debe enseñar el Calendario al abrirlo desde "Día sin entrenar".
+  const [calendarFocus, setCalendarFocus] = useState<
+    { date: string; nonce: number } | undefined
+  >(undefined);
   // Pantalla actual para lo asíncrono (deep link de rutina pública): saber si
   // la persona se ha movido mientras se esperaba a la red.
   const screenRef = useRef(screen);
@@ -868,9 +894,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
   // de la rutina a la que pertenece el día, con ese día desplegado, y vuelta a
   // la pantalla desde la que se abrió. Mismo camino que el atajo de Progreso.
   const openRoutineOfDay = (dayId: string, back: Screen) => {
-    const routine = state.routines.find((r) =>
-      r.days.some((d) => d.id === dayId)
-    );
+    const routine = findRoutineOfDay(state.routines, dayId);
     if (!routine) return;
     setScreen({
       type: 'routine-details',
@@ -1248,7 +1272,46 @@ function AppContent({ onReady }: { onReady: () => void }) {
     setScreen({ type: 'home' });
   };
 
+  // Con cuenta, borrar o reemplazar los datos (borrar, importar, restaurar una
+  // copia) llega a la nube y a los demás dispositivos: se borra por cuenta, no
+  // solo lo que hay en este móvil. Antes hay que tener aquí TODO lo de la nube
+  // (un sync completo; sin red o sin el primer sync no se deja) y guardar una
+  // copia en el móvil, que es lo único que permite deshacerlo. Si algo falla,
+  // lanza y no se toca nada. Sin cuenta no hace nada.
+  const prepareCloudReplace = async (): Promise<void> => {
+    const owner = getSpaceOwner();
+    if (typeof owner !== 'string') return;
+    if (getOpenSpace().awaitingCloud) {
+      throw new Error(
+        t(
+          'Espera a que tus datos terminen de bajar de la nube y vuelve a probar.'
+        )
+      );
+    }
+    await flushPersistence();
+    await waitForSyncIdle();
+    // Sin red el pull lanza (con la cola vacía no hay push que lo corte antes):
+    // cuenta igual que un sync a medias.
+    let complete = false;
+    try {
+      ({ complete } = await syncNow(owner));
+    } catch (error) {
+      console.warn('Sync antes de reemplazar la nube falló:', error);
+    }
+    if (!complete) {
+      throw new Error(
+        t('Hace falta conexión: el cambio también se hace en la nube.')
+      );
+    }
+    if (!canWriteLocalBackup()) return;
+    // De la BD y no del estado: el sync de arriba puede haber bajado algo.
+    const data = await loadAppData();
+    if (!data || (data.routines.length === 0 && data.logs.length === 0)) return;
+    await runBackupBeforeReplace(await buildBackupJson(data));
+  };
+
   const handleClearData = async () => {
+    await prepareCloudReplace();
     await clearAppData();
     dispatch({ type: 'CLEAR_DATA' });
     setScreen({ type: 'home' });
@@ -1256,7 +1319,9 @@ function AppContent({ onReady }: { onReady: () => void }) {
 
   // Arma el JSON del backup (mismo formato que usa import). Incluye el historial
   // de pesos corporales: las kcal del cardio dependen del peso de cada tramo.
-  const buildBackupJson = async (): Promise<string> => {
+  const buildBackupJson = async (
+    data: WorkoutAppData = state
+  ): Promise<string> => {
     const cardioWeightHistory = await getCardioWeightHistory();
     const payload: WorkoutAppData & {
       version: number;
@@ -1265,10 +1330,10 @@ function AppContent({ onReady }: { onReady: () => void }) {
     } = {
       version: 2,
       exportedAt: new Date().toISOString(),
-      routines: state.routines,
-      activeRoutineId: state.activeRoutineId,
-      logs: state.logs,
-      exerciseNotes: state.exerciseNotes,
+      routines: data.routines,
+      activeRoutineId: data.activeRoutineId,
+      logs: data.logs,
+      exerciseNotes: data.exerciseNotes,
       cardioWeightHistory,
     };
     return JSON.stringify(payload, null, 2);
@@ -1311,6 +1376,16 @@ function AppContent({ onReady }: { onReady: () => void }) {
       throw new Error(t('El fichero contiene datos con un formato no válido'));
     }
 
+    // Un fichero vacío (p. ej. exportado de un móvil recién instalado) solo
+    // serviría para borrarlo todo, y con cuenta también la nube: para eso está
+    // "Borrar datos", que avisa de lo que hace.
+    if (payload.routines.length === 0 && payload.logs.length === 0) {
+      throw new Error(t('El fichero no tiene rutinas ni entrenamientos'));
+    }
+
+    // Con cuenta: todo lo de la nube aquí y copia de lo de ahora (ver arriba).
+    await prepareCloudReplace();
+
     const activeRoutineId =
       payload.activeRoutineId ||
       payload.routines.find((routine) => routine.isActive)?.id ||
@@ -1335,6 +1410,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
     // SET_APP_DATA no se persiste en el wrapper (es también la acción de
     // hidratación): la importación guarda explícitamente el conjunto completo.
     await saveAppData(importedData);
+    // Con cuenta, la nube (y los demás dispositivos) pasan a ser lo importado.
+    await replaceCloudWithLocal();
 
     // Historial de pesos (backups v2+): sin él las kcal del cardio se
     // calcularían con el peso por defecto. Los backups antiguos no lo traen.
@@ -1399,6 +1476,10 @@ function AppContent({ onReady }: { onReady: () => void }) {
             routine,
           })
         }
+        onOpenCalendarAt={(date) => {
+          setCalendarFocus({ date, nonce: Date.now() });
+          setScreen({ type: 'calendar' });
+        }}
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1432,6 +1513,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
     () => (
       <CalendarScreen
         emptyAction={emptyStateAction}
+        focus={calendarFocus}
         onSelectLog={(log, day) =>
           setScreen({ type: 'detail', log, day, origin: 'calendar' })
         }
@@ -1459,7 +1541,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [emptyStateAction, themeVersion, languageVersion]
+    [emptyStateAction, calendarFocus, themeVersion, languageVersion]
   );
 
   const communityActive = screen.type === 'community';

@@ -50,6 +50,9 @@ export interface WorkoutDayRow {
   name: string;
   emoji: string;
   description: string | null;
+  // 1 = archivado. Anulable: la nube sin la columna (o una fila de antes) trae
+  // NULL, que se lee como "del plan".
+  archived?: number | null;
 }
 
 export interface ExerciseRow {
@@ -193,7 +196,11 @@ function exerciseToRow(exercise: WorkoutExercise, dayId: string): ExerciseRow {
   };
 }
 
-export function dayToRows(routineId: string, day: WorkoutDay): DayRows {
+export function dayToRows(
+  routineId: string,
+  day: WorkoutDay,
+  archived = false
+): DayRows {
   return {
     day: {
       id: day.id,
@@ -202,6 +209,7 @@ export function dayToRows(routineId: string, day: WorkoutDay): DayRows {
       name: day.name,
       emoji: day.emoji ?? '',
       description: day.description ?? null,
+      archived: archived ? 1 : 0,
     },
     exercises: day.exercises.map((exercise) => exerciseToRow(exercise, day.id)),
   };
@@ -211,8 +219,17 @@ export function routineToRows(routine: WorkoutRoutine): RoutineRows {
   const days: WorkoutDayRow[] = [];
   const exercises: ExerciseRow[] = [];
 
-  for (const day of routine.days) {
-    const mapped = dayToRows(routine.id, day);
+  // Los archivados van con los demás, marcados: siguen siendo días de la
+  // rutina para el historial (y así no se borran al reconciliar).
+  const all: [WorkoutDay, boolean][] = [
+    ...routine.days.map((day): [WorkoutDay, boolean] => [day, false]),
+    ...(routine.archivedDays ?? []).map((day): [WorkoutDay, boolean] => [
+      day,
+      true,
+    ]),
+  ];
+  for (const [day, archived] of all) {
+    const mapped = dayToRows(routine.id, day, archived);
     days.push(mapped.day);
     exercises.push(...mapped.exercises);
   }
@@ -437,6 +454,7 @@ export function rowsToAppData(rows: DbRows): WorkoutAppData {
   }
 
   const daysByRoutine = new Map<string, WorkoutDay[]>();
+  const archivedByRoutine = new Map<string, WorkoutDay[]>();
   for (const row of [...rows.workoutDays].sort(byNumber((r) => r.day_number))) {
     const day: WorkoutDay = {
       id: row.id,
@@ -446,9 +464,10 @@ export function rowsToAppData(rows: DbRows): WorkoutAppData {
       description: row.description ?? undefined,
       exercises: exercisesByDay.get(row.id) ?? [],
     };
-    const list = daysByRoutine.get(row.routines_id) ?? [];
+    const target = row.archived === 1 ? archivedByRoutine : daysByRoutine;
+    const list = target.get(row.routines_id) ?? [];
     list.push(day);
-    daysByRoutine.set(row.routines_id, list);
+    target.set(row.routines_id, list);
   }
 
   const routines: WorkoutRoutine[] = [...rows.routines]
@@ -459,6 +478,9 @@ export function rowsToAppData(rows: DbRows): WorkoutAppData {
       description: row.description ?? undefined,
       isActive: row.id === activeRoutineId,
       days: daysByRoutine.get(row.id) ?? [],
+      ...(archivedByRoutine.has(row.id)
+        ? { archivedDays: archivedByRoutine.get(row.id) }
+        : {}),
       createdAt: row.created_at,
       linkedOwnerId: row.linked_owner_id ?? undefined,
       sourceRoutineId: row.source_routine_id ?? undefined,

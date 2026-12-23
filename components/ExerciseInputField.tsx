@@ -11,10 +11,7 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
-  FadeIn,
-  FadeOut,
   LayoutAnimationConfig,
-  LinearTransition,
   ZoomIn,
 } from 'react-native-reanimated';
 import { ParsedSet, ExerciseLog } from '../types';
@@ -31,13 +28,8 @@ import { EXERCISE_NOTE_MAX_LENGTH } from '@lib/exerciseNotes';
 import { GradientFill } from './GradientFill';
 import { TrendDelta } from './TrendDelta';
 import { AnchorMenu, AnchorMenuItem } from './AnchorMenu';
+import { fadeIn, fadeOut, layoutTransition } from '@lib/layoutAnimation';
 
-// Transiciones reutilizables para recolocar y mostrar/ocultar contenido
-const layoutTransition = LinearTransition.duration(220).easing(
-  Easing.inOut(Easing.ease)
-);
-const fadeIn = FadeIn.duration(180);
-const fadeOut = FadeOut.duration(140);
 // La burbuja de la serie recién metida entra con un pequeño "pop" (crece y se
 // pasa un poco antes de asentarse): se nota de reojo, un fundido no.
 const bubblePop = ZoomIn.duration(260).easing(Easing.out(Easing.back(2.2)));
@@ -299,8 +291,9 @@ export function ExerciseInputField({
   // Cronómetro para ejercicios medidos en tiempo
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
-  // El panel del cronómetro se despliega desde el ⋯. Una vez en marcha (o con
-  // una medida sin usar) se queda a la vista solo, para no esconder la cuenta.
+  // El panel del cronómetro se despliega desde el ⋯ (en un ejercicio por
+  // tiempo ya sale abierto). Una vez en marcha (o con una medida sin usar) se
+  // queda a la vista solo, para no esconder la cuenta.
   const [showStopwatch, setShowStopwatch] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -310,18 +303,20 @@ export function ExerciseInputField({
     };
   }, []);
 
-  // Heurística SOLO para rotular la casilla ("Segundos" en vez de
-  // "Repeticiones") cuando el objetivo se escribió en tiempo ("3x30s"). Ya NO
-  // decide si hay cronómetro: eso hacía que una plancha escrita "3x30" (sin la
-  // "s") no pudiera cronometrarse y no hubiera forma de pedirlo, con una regla
-  // invisible sobre un texto tecleado meses atrás.
+  // Heurística para rotular la casilla ("Segundos" en vez de "Repeticiones")
+  // cuando el objetivo se escribió en tiempo ("3x30s") y para sacar ahí el
+  // cronómetro ya abierto: en un isométrico cronometrar ES registrar la serie.
+  // No decide si HAY cronómetro: el ⋯ lo ofrece siempre, así que una plancha
+  // escrita "3x30" (sin la "s") también se cronometra.
   const isTimeBased = !!(
     target?.reps && /\d+\s*(s\b|seg|sec|min)/i.test(target.reps)
   );
 
-  // El panel del cronómetro está a la vista si se ha abierto desde el ⋯, si está
-  // corriendo o si dejó una medida aún sin volcar a las repeticiones.
-  const stopwatchVisible = showStopwatch || timerRunning || timerSeconds > 0;
+  // El panel del cronómetro está a la vista si el ejercicio es por tiempo, si
+  // se ha abierto desde el ⋯, si está corriendo o si dejó una medida aún sin
+  // volcar a las repeticiones.
+  const stopwatchVisible =
+    isTimeBased || showStopwatch || timerRunning || timerSeconds > 0;
 
   const startTimer = () => {
     setTimerSeconds(0);
@@ -804,8 +799,10 @@ export function ExerciseInputField({
               layout={layoutTransition}
               style={styles.noteOwnBlock}
             >
+              {/* Chincheta, no la hoja de la nota de la sesión: esta se queda
+                  en la rutina y sale cada vez que se entrena el ejercicio. */}
               <MaterialCommunityIcons
-                name="note-text-outline"
+                name="pin-outline"
                 size={15}
                 color={cardAccent}
                 style={styles.noteOwnIcon}
@@ -1095,8 +1092,10 @@ export function ExerciseInputField({
             anchorRef={actionsButtonRef}
             items={[
               {
-                icon: 'note-text-outline',
-                label: hasNote ? t('Editar nota') : t('Añadir nota'),
+                icon: 'pin-outline',
+                label: hasNote
+                  ? t('Editar nota del ejercicio')
+                  : t('Añadir nota del ejercicio'),
                 onPress: openNote,
               },
               // Histórico del ejercicio (su gráfica y récords) sin salir a
@@ -1110,14 +1109,17 @@ export function ExerciseInputField({
                     } as AnchorMenuItem,
                   ]
                 : []),
-              // Cronómetro SIEMPRE: es una acción del ⋯, no estorba a nadie, y
-              // antes solo existía si el objetivo llevaba escrita una unidad de
-              // tiempo — justo en los isométricos donde más falta hace.
-              {
-                icon: 'timer-outline',
-                label: t('Cronometrar el ejercicio'),
-                onPress: () => setShowStopwatch(true),
-              } as AnchorMenuItem,
+              // Cronómetro en cualquier ejercicio (no solo si el objetivo lleva
+              // escrita una unidad de tiempo). Ya a la vista, no se ofrece.
+              ...(!stopwatchVisible
+                ? [
+                    {
+                      icon: 'timer-outline',
+                      label: t('Cronometrar el ejercicio'),
+                      onPress: () => setShowStopwatch(true),
+                    } as AnchorMenuItem,
+                  ]
+                : []),
               // Cierra el ejercicio rellenando con guiones (series omitidas) las
               // que falten hasta el objetivo. Ya completado no hay nada que
               // saltar, así que no se ofrece.

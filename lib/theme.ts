@@ -44,7 +44,9 @@ export const darkColors = {
   border: '#232734',
   text: '#F5F7FA',
   textSecondary: '#98A0AE',
-  textMuted: '#697180',
+  // Texto de contexto (autor y hora, pistas, recuentos): ≥ 4,5:1 sobre
+  // `background` y `surface`, un escalón por debajo de `textSecondary` (6:1).
+  textMuted: '#818998',
   // Acento estructural: bordes de tarjeta, barras de semana y tinte de
   // GradientFill. Se separa de `white` (que es la TINTA de texto/iconos) porque
   // los dos roles no se invierten igual: en noche el aro blanco sobre superficie
@@ -107,16 +109,18 @@ const lightColors: typeof darkColors = {
   // Antes ambos eran el mismo bronce oscuro con texto blanco: legible, pero el
   // relleno quedaba apagado y sucio sobre el fondo claro. En noche los dos roles
   // siguen coincidiendo en el mismo oro brillante.
-  // Oro brillante como TINTA (texto destacado e iconos): se subió lo más amarillo
-  // posible manteniéndose legible (~3:1) para acercarlo al oro vivo del selector
-  // Fuerza/Cardio (`primaryFill` #F7C21A). No puede ser TAN claro como ese oro:
-  // como tinta sobre el lienzo claro se desvanecería; el oro vivo solo funciona
-  // ahí porque es RELLENO con tinta oscura encima.
-  primary: '#B08800',
-  primaryDark: '#8A6A00',
+  // Oro como TINTA (texto destacado e iconos): el ámbar más dorado que aún da
+  // 4,5:1 (texto normal) en el peor fondo claro donde va: `inputBg` y el tinte
+  // `primaryMuted` de chips y badges (≈4,9:1 sobre `background`, 5,6:1 sobre
+  // las tarjetas). Hubo un #B08800 más amarillo, para acercarlo al oro vivo del
+  // selector, pero daba 2,9:1 sobre el fondo y los rótulos de las acciones no
+  // se leían con luz fuerte. Lo amarillo vive en `primaryFill` (RELLENO con
+  // tinta oscura encima) y `primaryLine` (decoración), que no son texto.
+  primary: '#8A6000',
+  primaryDark: '#6E4C00',
   // Ojo: en día "light" significa MÁS contraste sobre el lienzo claro (se usa
   // como tinta), así que es más oscuro que `primary`, no más claro.
-  primaryLight: '#8F6E00',
+  primaryLight: '#6E4C00',
   // Tinte de fondo (chips/badges/celda del día, rutina seleccionada): lavado del
   // mismo oro vivo del selector (#F7C21A) a baja alfa, para que lea amarillo.
   primaryMuted: 'rgba(247, 194, 26, 0.22)',
@@ -139,7 +143,8 @@ const lightColors: typeof darkColors = {
   border: '#C7CDDB',
   text: '#151922',
   textSecondary: '#4E5565',
-  textMuted: '#7C8496',
+  // Mismo criterio que en noche: ≥ 4,5:1 sobre `background` y `surface`.
+  textMuted: '#656D7F',
   // Pizarra medio, NO el inverso de `white`: el aro/barra queda definido pero
   // sin el canto negro de pegatina. Además deja el oro de la semana en curso
   // como el único acento fuerte, que es la jerarquía correcta.
@@ -158,7 +163,7 @@ const lightColors: typeof darkColors = {
   errorLight: '#A82F2F',
   warning: '#B26E0E',
   current: '#3E60B8',
-  accent: '#B08800',
+  accent: '#8A6000',
   overlay: 'rgba(13, 16, 23, 0.5)',
   scrim: 'rgba(13, 16, 23, 0.55)',
   emoji_blue: '#3E60B8',

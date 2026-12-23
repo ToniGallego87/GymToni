@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 // Convención: FK = nombre de la tabla referenciada + _id (p. ej. workout_days_id).
 // Plan (routines/workout_days/exercises): integridad estricta, CASCADE.
@@ -40,7 +40,9 @@ CREATE TABLE IF NOT EXISTS workout_days (
   name        TEXT NOT NULL,
   emoji       TEXT NOT NULL DEFAULT '',
   description TEXT,
-  updated_at  INTEGER NOT NULL DEFAULT 0
+  updated_at  INTEGER NOT NULL DEFAULT 0,
+  -- 1 = archivado (salió del plan con entrenamientos; ver lib/routines.ts).
+  archived    INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS exercises (

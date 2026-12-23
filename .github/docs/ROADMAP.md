@@ -11,62 +11,49 @@ Backend, cuentas y sincronización cloud ya **no** están prohibidos: el epic de
 Supabase (cuentas, sync y social) está entregado; plan en
 [backend-design.md](backend-design.md).
 
-Última revisión completa: 2026-10-09.
+Última revisión completa: 2026-12-23.
 
-Las fichas con etiqueta salen del análisis de salida a producción del
-2026-10-20: **[Lanzamiento]** = bloquea publicar en Google Play o es un agujero
-de seguridad; **[Monetización]** e **[iOS]** = siguientes pasos tras el
-lanzamiento. El SDK nuevo (ver "[Lanzamiento] Subir a Expo SDK 54") es
-requisito previo de anuncios, suscripción e iOS.
+Etiquetas: **[Lanzamiento]** = bloquea publicar en Google Play o es un agujero
+de seguridad (análisis de salida a producción del 2026-10-20); **[Monetización]**
+e **[iOS]** = siguientes pasos tras el lanzamiento (el SDK 54 que pedían ya
+está); **[Bug]** = la app hace algo mal hoy. Una ficha "hecha en código" sigue
+aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
 
-- [ ] **[iOS] Vibración y teclado que funcionen en iPhone** — iOS ignora la
-      duración de `Vibration.vibrate`: los toques de 6 y 18 ms del − / + y de
-      "Añadir serie" serían un zumbido largo (~400 ms) en cada pulsación, y el
-      patrón de fin de descanso se queda en uno. Pasar a `expo-haptics`
-      (impacto ligero para los toques, notificación para el descanso). Y no
-      hay `KeyboardAvoidingView` en ningún sitio: en Android lo resuelve
-      `adjustResize`, en iOS el teclado tapará el login, los comentarios, el
-      peso corporal y las casillas del registro.
+- [ ] **[iOS] Vibración y teclado que funcionen en iPhone** — hecho en código
+      (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
+      con `expo-haptics`; teclado con `automaticallyAdjustKeyboardInsets` en
+      `StretchScrollView` y las listas, y `KeyboardAvoidingView` en
+      `AppModal`). Falta probarlo en un iPhone: que el − / + y "Añadir serie"
+      den un toque corto y que el teclado no tape el login, los comentarios,
+      el peso corporal ni las casillas del registro.
       **Por qué:** sin esto la app en iPhone vibra como una alarma a cada
       serie y no deja ver lo que escribes.
-      **Archivos:** `components/ExerciseInputField.tsx:440`, `:573`, `:1094`,
-      `lib/restTimerStore.ts:277`, `features/workout/DataScreen.tsx:549`
-      (login), `features/workout/PublicRoutineScreen.tsx:860` (comentarios),
-      `features/workout/WorkoutLogScreen.tsx:1722`,
-      `features/workout/BodyWeightScreen.tsx`.
-      **Estado (2026-11-16):** hecho en código. Toques en `lib/haptics.ts`
-      (Android sigue con `Vibration` y sus ms; iOS con `expo-haptics`); teclado
-      con `automaticallyAdjustKeyboardInsets` en `StretchScrollView` y las listas,
-      y `KeyboardAvoidingView` en `AppModal`. Falta probarlo en un iPhone.
-      **Esfuerzo:** medio.
-- [ ] **[iOS] Cristal de las barras y descanso flotante** — `glass-blur` y
-      `pip-timer` son módulos solo Android: en iOS las barras caen a un fondo
-      plano y minimizar con descanso no muestra nada. El cristal se resuelve
-      con el desenfoque nativo de iOS (`UIVisualEffectView` vía `expo-blur`,
-      allí barato; el coste por frame era cosa de Android). La ventanita no
-      existe en iOS para vistas normales: la alternativa es una Live Activity
-      (pantalla de bloqueo / Dynamic Island, extensión en Swift) o quedarse
-      con la notificación de fin de descanso que ya hay.
+      **Archivos:** `lib/haptics.ts`, `lib/restTimerStore.ts`,
+      `components/StretchScrollView.tsx`, `components/AppModal.tsx`.
+      **Esfuerzo:** bajo (probar).
+- [ ] **[iOS] Cristal de las barras y descanso flotante** — el cristal está
+      hecho en código (`BlurView` de expo-blur solo en iOS, en `GlassBlur`) y
+      falta probarlo en un iPhone. El descanso flotante (`pip-timer`) es solo
+      Android: en iOS la alternativa es una Live Activity (pantalla de
+      bloqueo / Dynamic Island, extensión en Swift) o quedarse con la
+      notificación de fin de descanso que ya hay.
       **Por qué:** la identidad glass es la de la app, y el descanso visible
       fuera de la app es de lo más usado entre series.
       **Archivos:** `components/GlassBlur.tsx:41`, `lib/pipTimer.ts:30`,
-      `modules/glass-blur/expo-module.config.json`,
-      `modules/pip-timer/expo-module.config.json`, `components/PipRestTimer.tsx`.
-      **Estado (2026-11-16):** cristal hecho en código (`BlurView` de expo-blur
-      solo en iOS, en `GlassBlur`); falta probarlo en un iPhone. La Live Activity
-      del descanso sigue pendiente.
+      `modules/pip-timer/expo-module.config.json`,
+      `components/PipRestTimer.tsx`.
       **Esfuerzo:** bajo (cristal) / alto (Live Activity).
 
 ## Funcionalidades a simplificar
 
 - [ ] **Cardio: dejar de escribir `raw_input`** — las entradas ya mandan
-      (`CardioInputField` las edita, sin publicar tras la 0.9.0), pero el texto
-      se sigue escribiendo y, si no cuadra con las filas, manda al leer: un
-      móvil con la 0.9.0 o anterior solo edita el texto. Cuando no quede
-      ninguno sincronizando la misma cuenta, quitar `formatCardioRaw` al
-      guardar y `reconcileCardioEntries` al leer (SQLite, nube y copia JSON).
+      (`CardioInputField` las edita), pero el texto se sigue escribiendo y, si
+      no cuadra con las filas, manda al leer: un móvil con la 0.9.0 o anterior
+      solo edita el texto. Cuando no quede ninguno sincronizando la misma
+      cuenta, quitar `formatCardioRaw` al guardar y `reconcileCardioEntries`
+      al leer (SQLite, nube y copia JSON).
       **Por qué:** quita el troceo de texto y la comprobación de que filas y
       texto cuadran, que se paga en cada lectura.
       **Archivos:** `lib/db/mappers.ts:285` (escribe `raw_input`) y `:537`
@@ -79,167 +66,57 @@ requisito previo de anuncios, suscripción e iOS.
 Candidatas (compatibles con las restricciones). Las **[Lanzamiento]** van
 primero porque sin ellas no se publica.
 
-- [ ] **[Lanzamiento] Borrar la cuenta: plazo de gracia y rutinas anónimas** —
-      obligatorio en Play y App Store para apps con cuentas. Al
-      pedirlo, la cuenta se oculta y durante **30 días** se puede recuperar
-      iniciando sesión; pasado el plazo, una tarea programada de Supabase la
-      borra de verdad. Entonces **lo público se conserva anónimo**: sus
-      rutinas públicas (con días y ejercicios) y sus comentarios en rutinas de
-      otros pasan a un usuario reservado "Cuenta eliminada", con sus likes,
-      guardados y sitio en el tablón, y los ids no quedan libres. **Lo privado
-      se borra siempre**: email, perfil, foto, entrenos, ajustes, actividad y
-      seguidores. Lo que hay en el móvil se queda en el espacio de la cuenta
-      (ver "Datos del móvil por cuenta"): vuelve si se recupera, y el popup
-      ofrece exportarlo antes; pasado el plazo, ese fichero ya no lo abre
-      nadie. La confirmación y la política de privacidad lo explican, avisando
-      de que el nombre y la descripción de una rutina pública pueden contener
-      datos personales.
-      Más una URL pública para pedirlo sin la app, que va en la ficha de Play:
-      basta una página sencilla en el dominio propio o, mientras no lo haya,
-      en GitHub Pages.
-      **Estado (2026-11-04):** hecho en código; SQL ejecutado, función
-      desplegada (comprobado: rechaza llamadas sin secreto) y tarea diaria
-      programada. Cascadas reales comprobadas (`pg_constraint`, 2026-12-09):
-      todas las FK a `auth.users` son `on delete cascade` (la de Supabase
-      `auth.scim_users`, `set null`), y las que cuelgan de `routines` también
-      según el esquema. Purga real probada (2026-12-09) con la cuenta de
-      prueba (SETUP.md, paso 5): la cuenta deja de existir (login rechazado),
-      su rutina pública sigue en el tablón con sus días, firmada por "Cuenta
-      eliminada", y la cuenta reservada queda creada. Página web para pedirlo
-      sin la app (2026-12-09): `delete-account.html`, generada desde
-      `data/legal.json` y servida en
-      `https://tonigallego87.github.io/GymToni/delete-account.html`; cómo
-      atender una petición por email, en SETUP.md. **Pendiente:** poner esa
-      URL en la ficha de Play (Seguridad de los datos → Eliminación de datos).
-      **Por qué:** sin borrado real la ficha no pasa revisión y es un derecho
-      del usuario (RGPD). Un borrado lógico puro no vale: Play no acepta
-      desactivar o congelar como borrar, y entrenos y peso pueden ser datos de
-      salud. Así se puede dar marcha atrás y quien usa esas rutinas no pierde
-      la traza.
-      **Archivos:** `supabase/functions/purge-deleted-accounts/index.ts`,
-      `supabase/social-schema.sql` (sección "Borrado de cuenta"),
-      `lib/cloud/auth.ts` (`requestAccountDeletion`), `lib/cloud/social.ts`
-      (`DELETED_ACCOUNT_ID`), `components/AccountDeletionPrompt.tsx`,
-      `features/workout/DataScreen.tsx` (`handleDeleteAccount`).
-      **Esfuerzo:** alto.
-- [ ] **[Lanzamiento] Datos del móvil por cuenta** — una vez ligados a una
-      cuenta, los datos del móvil (rutinas, entrenos, notas, cola de cambios y
-      cursor del sync) son SOLO de esa cuenta: al cerrar sesión no se ven (el
-      móvil pasa a un espacio sin cuenta, vacío) y vuelven al iniciar sesión.
-      Un fichero SQLite por cuenta y otro sin cuenta; al cambiar la sesión se
-      cambia de fichero. Hoy hay una sola BD y una sola cola: al entrar la
-      cuenta B tras cerrar la A, se sube a B lo editado sin sesión, se mezcla
-      lo de B con lo de A, "Subir copia" subiría lo de A a B y, como los ids
-      siguen ocupados en la nube por A, el sync acaba descartando esos cambios
-      tras 5 intentos y publicar una de esas rutinas no hace nada. Casos:
-      - **Primer inicio de sesión con datos sin cuenta:** si la cuenta ya
-        tiene datos en la nube, preguntar si se añade lo del móvil; si no,
-        se adoptan sin preguntar.
-      - **Borrar la cuenta:** los datos se quedan en su fichero y vuelven si
-        se recupera dentro del plazo; antes de confirmar, ofrecer exportar.
-      - **Sesión que se cierra sola** (caducada, revocada): solo cambia de
-        fichero, no se pierde nada.
-      - **Copias automáticas** del móvil, por cuenta; **ajustes del
-        dispositivo** (tema, idioma, descanso) se quedan para todos.
-      - **Texto** del popup de cerrar sesión: los datos vuelven al entrar.
-      - **Importar una copia JSON de otra cuenta** sigue trayendo ids ocupados
-        en la nube; si molesta, darles ids nuevos al importar (toca todo el
-        historial: tests y copia previa).
-      **Por qué:** en un móvil compartido o vendido, una cuenta no debe ver
-      los entrenos de otra ni mezclarlos con los suyos, y lo de cada cuenta
-      tiene que seguir siendo suyo al salir y volver a entrar.
-      **Archivos:** `lib/db/index.ts:101` (`DB_NAME`) y `:167`
-      (`openDatabaseAsync`), `lib/cloud/sync.ts:908` (`syncNow`, cursor por
-      usuario) y `registerSyncUser`, `hooks/useCloudSync.ts`,
-      `hooks/useMyProfile.ts:207` (`useForgetSignedOutAccount`),
-      `lib/cloud/backup.ts:116` (`backupToCloud`), `lib/backup.ts:63`
-      (`listAutoBackups`), `components/SignOutConfirmModal.tsx:49`,
-      `features/workout/DataScreen.tsx:552` (`handleDeleteAccount`),
-      `app/App.tsx` (hidratación).
-      **Estado (2026-12-08):** hecho en código (`lib/dataSpace.ts`,
-      `lib/spaces.ts`, `hooks/useDataSpace.ts`), salvo dar ids nuevos al
-      importar una copia de otra cuenta. Probado en el móvil (2026-12-08,
-      f43d4924), todo bien: actualizar con sesión (todo igual), cerrar sesión
-      (app vacía, texto nuevo del popup), volver a entrar con "Dejarlos sin
-      cuenta" (vuelve la cuenta y la rutina sin cuenta se queda fuera) y con
-      "Añadir a mi cuenta" (se suma a la cuenta, sin subir de nivel, y el
-      espacio sin cuenta queda vacío), y peso, retos y copia automática
-      separados por espacio. Con una cuenta de prueba: crearla con datos sin
-      cuenta (se los queda sin preguntar y sincroniza) y eliminarla (popup
-      con "Exportar mis datos", app vacía; al entrar y recuperarla vuelven
-      sus datos). **Pendiente de probar:** entrar en una cuenta con datos en
-      la nube por primera vez en un móvil que tiene datos sin cuenta: debe
-      preguntar, y con "Dejarlos sin cuenta" baja solo lo de la nube. Hace
-      falta otro móvil (o reinstalar) y una cuenta con algo en la nube (la
-      de prueba se purgó el 2026-12-09: crear otra).
-      **Esfuerzo:** medio.
-- [ ] **[Lanzamiento] Política de privacidad real y Data Safety** — la actual
-      dice "GymBro no recopila ningún dato, no tiene servidores": ya es falso
-      (email, entrenos, peso, fotos, contenido social en Supabase). Reescribirla
-      (qué se guarda, dónde —Supabase, región—, para qué, borrado, contacto),
-      enlazarla desde Ajustes y rellenar Data Safety y la declaración de apps
-      de salud de Play de acuerdo con ella. Peso y entrenos pueden ser datos
-      de salud en el RGPD: consentimiento explícito al crear cuenta. Al
-      explicar el borrado de cuenta, contar el plazo de 30 días y lo que no
-      desaparece: rutinas públicas y comentarios se quedan anónimos como
-      "Cuenta eliminada", las rutinas que otros ya añadieron siguen en sus
-      móviles, los reportes de terceros se conservan y Supabase guarda copias
-      de seguridad unos días.
+- [ ] **[Lanzamiento] Política de privacidad real y Data Safety** — hecho en
+      código: texto en `data/legal.json` (fuente única de la app y de
+      `privacy-policy.html` / `terms.html` vía `scripts/build-legal-html.js`),
+      pantalla desde Configuración, consentimiento y edad mínima al crear
+      cuenta, aviso para aceptar cada versión (`LegalConsentPrompt`) y
+      constancia en `legal_acceptances`. Falta (todo de Toni):
+      - **Revisar el texto**: el responsable figura como "su desarrollador",
+        sin nombre (el RGPD pide identificarlo); la edad mínima es 14 años;
+        la región de Supabase no se dice (mirarla en el panel); "revisamos
+        los reportes lo antes posible" hay que cumplirlo; y el apartado del
+        borrado dice "Los datos de tu dispositivo no se tocan", cuando con
+        "Datos del móvil por cuenta" se quedan con la cuenta en el móvil
+        (vuelven si se recupera y no se ven sin ella): decirlo así y
+        recomendar exportarlos antes. Cambiar el texto pide subir
+        `LEGAL_VERSION` y regenerar los `.html`.
+      - **Poner las URLs en las tiendas** (ya en GitHub Pages:
+        `privacy-policy.html`, `terms.html`, `delete-account.html`).
+      - **Rellenar Data Safety** y la declaración de apps de salud en Play.
       **Por qué:** una política que contradice lo que hace la app es motivo
       de retirada y de sanción.
-      **Archivos:** `privacy-policy.html`, `features/workout/SettingsScreen.tsx:266`
-      (bloque de enlaces), `features/workout/DataScreen.tsx:145`
-      (`handleAuth`, donde iría el consentimiento).
-      **Estado (2026-11-16):** texto nuevo en `data/legal.json` (fuente única: la
-      app y `privacy-policy.html` / `terms.html` vía `scripts/build-legal-html.js`),
-      pantalla en la app desde Configuración y consentimiento al crear cuenta
-      (queda en los metadatos de la cuenta). Falta (todo de Toni):
-      - **Revisar el texto** de `data/legal.json` y volver a generar los
-        `.html` (`node scripts/build-legal-html.js`) si cambia algo. En
-        concreto: el responsable figura como "su desarrollador", sin nombre
-        (el RGPD pide identificarlo); la edad mínima para crear cuenta es 14
-        años (la del consentimiento digital en España); la región de Supabase
-        no se dice (mirarla en el panel y concretarla); y "revisamos los
-        reportes lo antes posible" es un compromiso que hay que cumplir (Apple
-        pide atenderlos a tiempo). Y el apartado del borrado dice "Los datos
-        de tu dispositivo no se tocan": con "Datos del móvil por cuenta" se
-        quedan guardados con la cuenta en el móvil (vuelven si se recupera,
-        y no se ven sin ella); conviene decirlo así y recomendar exportarlos
-        antes. Cambiar el texto pide subir `LEGAL_VERSION`.
-      - **Poner las URLs en las tiendas**: ya se sirven en GitHub Pages
-        (`https://tonigallego87.github.io/GymToni/privacy-policy.html`,
-        `terms.html` y `delete-account.html`); la de la política va en Play
-        y en la App Store. Con dominio propio, cambiarlas.
-      - **Rellenar Data Safety** y la declaración de apps de salud en Play
-        según el texto.
-      En código ya (2026-11-19): edad mínima en el alta, aviso para aceptar
-      la versión vigente (`LegalConsentPrompt`: cuentas anteriores y cada
-      cambio de `LEGAL_VERSION`) y constancia en el servidor con su hora
-      (`legal_acceptances`, sección "Aceptación de los textos legales" de
-      `supabase/schema.sql`, ejecutado el 2026-11-19).
+      **Archivos:** `data/legal.json`, `scripts/build-legal-html.js`,
+      `features/workout/LegalScreen.tsx`, `features/workout/LegalConsent.tsx`.
       **Esfuerzo:** bajo.
-- [x] **[Lanzamiento] Bloquear usuarios y términos de uso** — Play (contenido
-      generado por usuarios) y Apple (1.2) piden reportar, **bloquear** y
-      unos términos que prohíban el contenido ofensivo. Hoy hay reportar y
-      ocultar lo reportado en local. Falta "Bloquear" en el perfil ajeno (oculta
-      sus rutinas, comentarios y actividad, y le impide seguirte: tabla
-      `blocks` + RLS) y unos términos aceptados al crear cuenta.
-      **Por qué:** sin ello la comunidad no pasa revisión, y quien recibe
-      acoso no tiene cómo cortarlo.
-      **Archivos:** `features/workout/UserProfileScreen.tsx:387` (reportar
-      perfil), `lib/moderation.ts`, `components/ReportModal.tsx`,
-      `supabase/social-schema.sql` (follows y lecturas públicas).
-      **Estado (2026-11-16):** hecho en código (perfil ajeno → "Bloquear",
-      `hooks/useBlockedUsers.ts`, términos aceptados al crear cuenta). SQL de
-      la sección "Bloqueos" de `supabase/social-schema.sql` ejecutado
-      (2026-11-16; la segunda pasada de `drop_follows_on_block`, que borra los
-      comentarios del bloqueado en tus rutinas, el 2026-11-19). Bloquear
-      probado en el móvil (2026-12-09, f43d4924) con la cuenta de prueba, todo
-      bien: deja de seguirte (seguidores 4 → 3), su comentario desaparece de
-      tu rutina, su rutina sale del tablón y su perfil ofrece "Desbloquear";
-      desde su cuenta, seguirte y comentar dan error de RLS (403). Ojo: su
-      "me gusta" se queda y cuenta (lo esperado, el aviso no lo promete).
-      **Esfuerzo:** medio.
+- [ ] **[Lanzamiento] Borrar la cuenta: URL en la ficha de Play** — el borrado
+      con 30 días de gracia y rutinas públicas anónimas ("Cuenta eliminada")
+      está hecho, desplegado y probado con una purga real (2026-12-09), y la
+      página para pedirlo sin la app se sirve en
+      `https://tonigallego87.github.io/GymToni/delete-account.html`. Falta
+      ponerla en Play (Seguridad de los datos → Eliminación de datos).
+      **Por qué:** sin esa URL la ficha no pasa revisión.
+      **Archivos:** `delete-account.html` (generada desde `data/legal.json`),
+      `.github/docs/SETUP.md` (cómo atender una petición por email).
+      **Esfuerzo:** bajo.
+- [ ] **[Lanzamiento] Datos del móvil por cuenta: lo que queda** — hecho y
+      probado en el móvil (2026-12-08): un fichero SQLite por cuenta y otro
+      sin cuenta (`lib/dataSpace.ts`, `lib/spaces.ts`,
+      `hooks/useDataSpace.ts`). Probado también (2026-12-22, f43d4924) el
+      primer inicio de sesión en una cuenta con datos en la nube
+      (`+prueba2`, ya eliminada) con una rutina sin cuenta en el móvil:
+      pregunta con el recuento bueno (1 rutina, 0 entrenos); con "Dejarlos sin
+      cuenta" baja solo lo de la nube, no sube nada del móvil y al cerrar
+      sesión la rutina sin cuenta sigue ahí. Queda: decidir si importar una
+      copia JSON de **otra** cuenta da ids nuevos
+      (hoy trae ids ocupados en la nube y el sync los acaba descartando;
+      tocaría todo el historial, sus tests y la copia previa).
+      **Por qué:** en un móvil compartido o vendido, una cuenta no debe ver
+      ni mezclar los entrenos de otra.
+      **Archivos:** `lib/dataSpace.ts`, `lib/spaces.ts`,
+      `hooks/useDataSpace.ts`, `lib/storage.ts` (importar),
+      `lib/cloud/sync.ts` (`syncNow`).
+      **Esfuerzo:** medio (ids nuevos al importar).
 - [ ] **[Lanzamiento] Licencia de los GIFs de ejercicios** — los GIFs vienen
       de un repo de GitHub de un tercero vía jsDelivr (`@main`) y la
       atribución dice "© Gym Visual", que los vende con licencia. En una app
@@ -252,31 +129,25 @@ primero porque sin ellas no se publica.
       `gifUrl`, `thumbUrl`), `data/exerciseCatalog.json` (1324 `mediaId`).
       **Esfuerzo:** medio.
 - [ ] **[Lanzamiento] Supabase y dominio listos para producción** — cuatro
-      piezas, casi todas decisión y configuración más que código:
-      **dominio propio** (~10–15 €/año, p. ej. `gymbro.app`: correo desde una
-      dirección propia, URL de la política de privacidad y la página web de
-      borrado de cuenta que pide Play); **SMTP propio** (Resend 3.000/mes o
-      Brevo 300/día gratis: el de Supabase tiene un cupo mínimo y los códigos
-      de registro dejarían de llegar; mirar antes si ya hay uno en
-      Authentication → Emails → SMTP Settings); **plan Pro** (~25 $/mes:
-      backups, sin pausa) con tope de gasto activado; y **captcha** en el
-      registro y en recuperar la contraseña (Supabase lo exige en los dos
-      si se activa; Turnstile o hCaptcha, gratis; exige añadir
+      piezas, casi todas decisión y configuración: **dominio propio**
+      (~10–15 €/año: correo propio y URLs de la política y del borrado);
+      **SMTP propio** (Resend 3.000/mes o Brevo 300/día gratis: el de Supabase
+      tiene un cupo mínimo y los códigos de registro dejarían de llegar; mirar
+      antes si ya hay uno en Authentication → Emails → SMTP Settings); **plan
+      Pro** (~25 $/mes: backups, sin pausa) con tope de gasto; y **captcha** en
+      el registro y en recuperar la contraseña (Turnstile o hCaptcha; exige
       `react-native-webview`, a justificar según CONVENTIONS).
       **Decisiones pendientes:** nombre del dominio, proveedor de SMTP, cuándo
       pasar a Pro (propuesta: justo antes de abrir al público) y si el
-      captcha va desde el inicio o solo si aparecen bots (propuesta: después).
-      Dominio y SMTP van primero: los necesitan "Política de privacidad" y
-      "Borrar la cuenta: plazo de gracia y rutinas anónimas".
+      captcha va desde el inicio (propuesta: solo si aparecen bots). Dominio y
+      SMTP van primero: los necesitan la política y el borrado de cuenta.
       **Por qué:** con usuarios reales, sin esto el registro falla, no hay
       dónde publicar la política ni el borrado, o la base se llena de cuentas
-      falsas (el historial privado, entrenos y series, no tiene tope de filas:
-      lo frenan el captcha y el plan Pro).
-      **Archivos:** `lib/cloud/auth.ts` (`signUp` y `requestPasswordReset`
+      falsas (el historial privado no tiene tope de filas).
+      **Archivos:** `lib/cloud/auth.ts` (`signUp`, `requestPasswordReset`
       recibirían el `captchaToken`), `features/workout/DataScreen.tsx`
-      (`handleAuth`, `handleForgotPassword`), `privacy-policy.html`,
-      `.github/docs/SETUP.md` ("Panel de Supabase"); el resto es
-      configuración del panel de Supabase y del registrador del dominio.
+      (`handleAuth`, `handleForgotPassword`), `.github/docs/SETUP.md` ("Panel
+      de Supabase"); el resto es configuración del panel y del registrador.
       **Esfuerzo:** medio.
 - [ ] **[Lanzamiento] Avisos de cuelgues (Sentry o Crashlytics)** — hoy no
       hay reporte de errores: si la app se cae en móviles que no son los
@@ -287,43 +158,99 @@ primero porque sin ellas no se publica.
       **Archivos:** `app/_layout.tsx`, `app/App.tsx` (arranque),
       `android/app/build.gradle` (source maps de Hermes).
       **Esfuerzo:** bajo.
-- [ ] **Hitos de la semana: QR de la rutina que invita a instalar** — en el
-      pie del póster, junto a la marca, un QR con "Entrena esta rutina ·
-      Escanéalo con la cámara". No vale el QR que ya hay en la ficha de la
-      rutina: es `gymbro://import-routine?data=<rutina entera>`, un esquema
-      propio que la cámara de quien no tiene la app no sabe abrir (no puede
-      llevar a instalar) y que con hasta 2.900 caracteres sería ilegible a
-      tamaño de story. Hace falta un enlace web corto,
-      `https://<dominio>/r/<id>`: con la app instalada la abre en la rutina
-      (App Links: `intent-filter` con `autoVerify` + `assetlinks.json`); sin
-      ella, una página con el nombre de la rutina y el botón de Google Play.
-      El `<id>` es el de la rutina publicada en Comunidad; si no es pública,
-      el QR lleva solo a la descarga (o se ofrece publicarla al compartir).
-      QR sobre cuadro claro (`qrLight`/`qrDark`) para que se lea en el lienzo
-      oscuro; en el vídeo aparece con el pie y se queda los 4 s finales.
+- [x] **El nivel no debe bajar el XP de la nube** — hecho en código (no se
+      sube hasta haber leído el perfil de la nube en la sesión, marca
+      `fromCloud` de `useMyProfile`; tampoco con datos de otro espacio ni,
+      en una cuenta recién entrada, antes de su primer sync completo,
+      `awaitingCloud`). Probado en el móvil (2026-12-22, f43d4924) subiendo
+      a mano el XP de la nube como si viniera de otro móvil: en frío con red,
+      y en frío en modo avión hasta 3 min después de volver la red, la nube
+      se queda con el mayor; con la nube por detrás, la app la corrige en
+      menos de 15 s.
+      **Por qué:** quien entrena en dos móviles no debería ver su nivel
+      público bajar (ni que lo vean otros).
+      **Archivos:** `hooks/useAccountLevel.ts:217-251`,
+      `hooks/useMyProfile.ts:57` (`readCachedProfile`).
+      **Esfuerzo:** bajo (probar).
+- [x] **Limpiar el móvil cuando la sesión se cierra sola** — hecho en código
+      (un `SIGNED_OUT` que no pidió el usuario limpia el perfil y las copias
+      sociales y cambia al espacio sin cuenta). Probado en el móvil
+      (2026-12-22, f43d4924): con las sesiones revocadas desde fuera
+      (`/auth/v1/logout?scope=global`) la app sale sola al ir a renovar el
+      token (50 min después; dura 60) y queda vacía, también en frío: Perfil
+      "Sin cuenta" sin nombre ni foto y Comunidad sin nada de la cuenta. Al
+      volver a entrar está todo (rutinas, entrenos, nivel, seguidores).
+      **Por qué:** el nombre, la foto y lo visto en Comunidad de una cuenta
+      cerrada o borrada no deben seguir en un móvil.
+      **Archivos:** `lib/cloud/auth.ts:48` (`onAuthStateChange`),
+      `lib/socialCache.ts` (`clearSocialCache`), `hooks/useMyProfile.ts`
+      (`useForgetSignedOutAccount`).
+      **Esfuerzo:** bajo (probar).
+- [ ] **[Bug] Borrar, importar y restaurar con cuenta llegan a la nube** —
+      hecho en código (2026-12-23) y probado en el móvil con +prueba3 y
+      +prueba4 (2026-12-23), salvo con dos dispositivos. Antes "Borrar datos"
+      solo vaciaba el móvil (la nube y los demás dispositivos seguían igual y
+      todo volvía al reinstalar) e importar o restaurar una copia no subía
+      nada. Ahora, con cuenta: sync completo obligatorio, copia en el móvil
+      con la hora en el nombre y borrado de todo en la nube (entrada `wipe`
+      del sync); importar y restaurar reemplazan también la nube.
+      **Probado:** borrar sin red no borra nada (salía el error técnico del
+      pull en vez de "Hace falta conexión": corregido en
+      `prepareCloudReplace`); con red deja el móvil vacío, la nube con 0
+      filas vivas, la rutina pública fuera de Comunidad y `user_settings` a
+      null, y guarda la copia de antes; restaurarla lo devuelve todo al móvil
+      y a la nube. Importar con cuenta deja la nube igual que el fichero (lo
+      de antes, borrado) y guarda la copia previa; un fichero vacío se
+      rechaza, con cuenta y sin ella. Con la primera bajada cortada (300
+      entrenos en la nube, móvil aún vacío) importar dice que esperes y no
+      toca la nube; "Borrar" ni aparece porque no hay nada en el móvil. Sin
+      cuenta, como antes: textos de solo este móvil y borra también sin red.
+      **Falta probar:** con dos dispositivos (móvil 2) y la misma cuenta,
+      borrar en uno deja el otro vacío al sincronizar, y restaurar la copia lo
+      repone también en el otro. Con cuenta de prueba, nunca la real.
+      **Queda abierto:** el borrado en la nube son 9 UPDATE sin transacción
+      (cortado a medias, otro móvil puede ver un estado parcial hasta el
+      reintento; lo cerraría una RPC, SQL a ejecutar a mano) y las rutinas
+      enlazadas de Comunidad se quedan en los demás dispositivos (no están en
+      la nube de la cuenta).
+      **Por qué:** quien borra sus datos espera que se borren, y una copia
+      restaurada que no sube se pierde en el siguiente móvil.
+      **Archivos:** `app/App.tsx` (`prepareCloudReplace`, `handleClearData`,
+      `importFromJson`), `lib/cloud/sync.ts` (`pushCloudWipe`, `nextStamp`),
+      `lib/db/index.ts` (`clearAppDataInDb`, `dbEnqueueAll`), `lib/storage.ts`
+      (`replaceCloudWithLocal`), `lib/backup.ts` (`runBackupBeforeReplace`),
+      `features/workout/DataScreen.tsx`.
+      **Esfuerzo:** bajo (probar) / medio (RPC).
+- [x] **[Bug] El sync no se reintenta al volver la red** — hecho en código
+      (2026-12-23) y probado en el móvil con la cuenta de Toni (2026-12-23,
+      f43d4924). Visto antes con +prueba4: al perder la red durante la
+      primera bajada, con la red de vuelta la app siguió vacía hasta mandarla
+      a segundo plano y volver. Ahora `useCloudSync` reintenta un sync
+      fallido o a medias a los 15 s, 30 s, 1 min… hasta 5 min, solo en primer
+      plano. Prueba: sync fallido en modo avión, 90 s sin red y, al devolverla,
+      "Sincronizado" al día en unos 40 s sin tocar nada (leído en
+      Configuración: abrir Datos y nube ya lanza un sync y falsea la prueba).
+      **Por qué:** quien entra en su cuenta con mala cobertura ve la app vacía
+      y puede pensar que ha perdido sus datos.
+      **Archivos:** `hooks/useCloudSync.ts` (`scheduleRetry`).
+      **Esfuerzo:** bajo (probar).
+- [ ] **Hitos de la semana: QR que invita a instalar** — hecho en código con
+      GitHub Pages: el póster lleva un QR a
+      `https://tonigallego87.github.io/GymToni/r/<id>` (`r/index.html`, base en
+      `ROUTINE_WEB_BASE`), que abre la app con un `intent://` y, sin ella, cae
+      a Google Play. Con la app instalada probado (2026-12-22): el enlace
+      `…/r/?id=` en Chrome enseña la página y "Abrir la rutina en GymBro" abre
+      la app en esa rutina pública. Falta escanear un póster de verdad y
+      probar sin la app (la ficha de Play debe existir para que el respaldo
+      lleve a algún sitio: hoy da 404) y, con dominio propio, pasar a App
+      Links (`assetlinks.json` en la raíz).
       **Decisión pendiente:** si "sin marca de agua" de GymBro Pro quita
       también el QR (propuesta: no; el QR es de la rutina, no publicidad).
-      **Depende de:** el dominio de "[Lanzamiento] Supabase y dominio listos
-      para producción" (o GitHub Pages mientras tanto).
-      **Por qué:** cada póster compartido pasa a ser una puerta de entrada:
-      quien lo ve puede probar la misma rutina y, de paso, instala la app.
-      **Archivos:** `components/AchievementPoster.tsx:677` (pie con el
-      wordmark), `lib/routineShare.ts:91` (`buildRoutineShareLink`, solo
-      `gymbro://`), `features/workout/RoutineDetailScreen.tsx:449`
-      (`QR_MAX_CHARS`), `android/app/src/main/AndroidManifest.xml:35`
-      (actividad sin `intent-filter` https), `app/App.tsx:1791`
-      (`public-routine`, destino del enlace).
-      **Estado (2026-11-20):** hecho en código con GitHub Pages
-      (`https://tonigallego87.github.io/GymToni/r/`, página `r/index.html`;
-      base en `ROUTINE_WEB_BASE` de `lib/routineShare.ts`). Sin App Links: la
-      página abre la app con un `intent://` de Android cuyo respaldo es Google
-      Play (los App Links necesitarían `assetlinks.json` en la raíz del
-      dominio, que un sitio de proyecto de Pages no tiene; con dominio propio
-      se pueden añadir). GitHub Pages ya está activo (la página responde,
-      comprobado el 2026-12-09). Pendiente: probar escaneando un póster
-      con y sin la app instalada. Ojo: la ficha de Play debe existir para
-      que el respaldo lleve a algún sitio.
-      **Esfuerzo:** alto (web + App Links) / bajo (el QR en el póster).
+      **Por qué:** cada póster compartido pasa a ser una puerta de entrada.
+      **Archivos:** `components/AchievementPoster.tsx:677`,
+      `lib/routineShare.ts` (`ROUTINE_WEB_BASE`), `r/index.html`,
+      `android/app/src/main/AndroidManifest.xml:35`.
+      **Esfuerzo:** bajo (probar) / alto (App Links).
 - [ ] **[Monetización] GymBro Pro (suscripción)** — suscripción con
       RevenueCat (Play y App Store a la vez): 3,99 €/mes, 24,99 €/año con 7
       días de prueba y un vitalicio (~49,99 €). Pro = sin anuncios + algo
@@ -354,7 +281,7 @@ primero porque sin ellas no se publica.
       debajo.
       **Por qué:** ingreso con quien no paga sin estropear el uso entre
       series, que es el corazón de la app.
-      **Archivos:** `features/workout/CommunityScreen.tsx:1040` (lista del
+      **Archivos:** `features/workout/CommunityScreen.tsx` (lista del
       tablón), `features/workout/CalendarScreen.tsx`,
       `features/workout/DetailScreen.tsx`,
       `features/workout/ExerciseProgressScreen.tsx`,
@@ -362,135 +289,23 @@ primero porque sin ellas no se publica.
       `components/FloatingPrimaryNav.tsx`, `components/GlassTopBar.tsx`,
       `components/GlassBlur.tsx`.
       **Esfuerzo:** alto.
-- [ ] **[iOS] Publicar en App Store** — con el SDK nuevo, la base de la
-      versión iPhone: cuenta Apple Developer (99 $/año), build y envío con
-      EAS (sin Mac) y pruebas en iPhone físico por TestFlight;
-      `supportsTablet: false` para no pasar revisión en iPad; textos de
-      permisos (fotos, notificaciones) en `app.json`; aviso de actualización
-      con la URL de App Store y fila `ios` en `app_releases`; compilar y
-      probar el `video-encoder` en Swift (nunca se ha ejecutado); revisar a
-      ojo los ajustes de texto por plataforma. Apple pide además lo de
-      Android (borrar cuenta, bloquear) y pago con su sistema para la
-      suscripción (RevenueCat lo cubre).
+- [ ] **[iOS] Publicar en App Store** — la base de la versión iPhone: cuenta
+      Apple Developer (99 $/año), build y envío con EAS (sin Mac) y pruebas en
+      iPhone físico por TestFlight; `supportsTablet: false` para no pasar
+      revisión en iPad; textos de permisos (fotos, notificaciones) en
+      `app.json`; aviso de actualización con la URL de App Store y fila `ios`
+      en `app_releases`; compilar y probar el `video-encoder` en Swift (nunca
+      se ha ejecutado); revisar a ojo los ajustes de texto por plataforma.
+      Apple pide además lo de Android (borrar cuenta, bloquear) y pago con su
+      sistema para la suscripción (RevenueCat lo cubre).
       **Por qué:** dobla el público con el mismo código y la misma nube: las
       cuentas valen en los dos sistemas.
       **Archivos:** `app.json` (`ios`), `eas.json`, `lib/appUpdate.ts:50`
-      (`playStoreUrls`, solo Play), `app/App.tsx:548` y `:583`,
-      `lib/cloud/release.ts:26` (`platform = 'android'` fijo),
+      (`playStoreUrls`, solo Play), `lib/cloud/release.ts:26`
+      (`platform = 'android'` fijo),
       `modules/video-encoder/ios/VideoEncoderModule.swift`,
       `lib/textStyles.ts:26`.
       **Esfuerzo:** alto.
-- [ ] **Limpiar el móvil cuando la sesión se cierra sola** — si la sesión se
-      pierde sin pedirlo (token caducado, o cuenta borrada desde otro móvil),
-      la copia del perfil y las de las pantallas sociales se quedan en ese
-      dispositivo; solo se limpian al pulsar "Cerrar sesión". Hacer la misma
-      limpieza al recibir un `SIGNED_OUT` que no inició el usuario.
-      **Por qué:** el nombre, la foto y lo visto en Comunidad de una cuenta
-      cerrada o borrada no deben seguir en un móvil.
-      **Archivos:** `lib/cloud/auth.ts:48` (`onAuthStateChange`),
-      `lib/socialCache.ts` (`clearSocialCache`), `hooks/useMyProfile.ts`
-      (`useForgetSignedOutAccount`).
-      **Estado (2026-11-04):** hecho en código; falta probarlo en el móvil.
-      Con "Datos del móvil por cuenta" (2026-12-08) una salida sola además
-      cambia al espacio sin cuenta: al probarlo, la app debe quedar vacía y
-      al volver a entrar, estar todo.
-      **Esfuerzo:** bajo.
-- [x] **Los avisos de Comunidad sobreviven a cerrar sesión** — lo ya visto
-      (seguidores y "me gusta" de tus rutinas) se guarda en
-      `gymbro_social_seen_<uid>`, que lleva el prefijo de las copias sociales:
-      al cerrar sesión `clearSocialCache` lo borra con ellas, y al volver a
-      entrar `refreshCommunityNews` siembra con lo actual y los avisos
-      pendientes desaparecen sin haberlos visto (los comentarios sin leer no,
-      van en la nube en `comment_reads`).
-      **Decisión (2026-11-07): lo visto va a la nube**, como `comment_reads`, y
-      no queda nada en el móvil. Tabla `community_seen` (una fila por cuenta:
-      `user_id` uuid PK con `on delete cascade` a `auth.users`, `followers`
-      int, `routine_likes` jsonb `{routineId: likes}` con CHECK de tamaño,
-      `updated_at`), RLS de dueño para leer, insertar y actualizar. Fuera del
-      sync, como `comment_reads`: solo sirve con red, y sin red ya no se mide.
-      `readSeen`/`writeSeen` pasan a leer y escribir esa fila; la primera vez,
-      si hay copia local de una versión anterior, se sube (para no perder lo
-      pendiente de ahora) y se borra del móvil. Sin la tabla (SQL sin
-      ejecutar) la app sigue funcionando y avisa como hoy. Vale además en
-      todos tus móviles: un aviso atendido en uno desaparece en los demás.
-      **Por qué:** cerrar sesión y volver a entrar no debería tragarse los
-      seguidores nuevos y los "me gusta" que aún no habías visto, y lo atendido
-      en un móvil no debería volver a avisar en otro.
-      **Archivos:** `hooks/useCommunityNews.ts:38` (`seenKey`, `readSeen`,
-      `writeSeen`), `:57` (`refreshCommunityNews`, siembra sin lo visto),
-      `lib/cloud/social.ts:1025` (`getCommentReads` / `markCommentsRead`, el
-      patrón a copiar), `supabase/social-schema.sql:258` (`comment_reads`, el
-      modelo de tabla y RLS), `lib/socialCache.ts:143` (`clearSocialCache`,
-      que hoy la borra por el prefijo). **Requiere ejecutar el SQL nuevo en
-      Supabase.**
-      **Estado (2026-11-07):** hecho en código y SQL ejecutado en Supabase
-      (verificado con curl). Prueba en el móvil: aviso pendiente →
-      cerrar sesión → entrar: sigue ahí.
-      Probado en el móvil (2026-12-09, f43d4924): con un "me gusta" nuevo sin
-      ver, cerrar sesión, entrar con otra cuenta y volver a la tuya, el aviso
-      sigue ahí (punto en Comunidad y "1 me gusta nuevo" en Novedades).
-      **Esfuerzo:** medio.
-- [x] **Sesión guardada al arrancar sin red** — al abrir la app sin conexión y
-      con el token caducado, Supabase da una sesión vacía aunque siga guardada:
-      la app se pinta como si no hubiera cuenta y el sync se para hasta que
-      vuelve la red. Distinguir "sin sesión" de "sesión guardada pendiente de
-      renovar" (`hasStoredSession` ya lo sabe) y usarlo en la pantalla de
-      cuenta y en el sync.
-      **Por qué:** quien entrena sin cobertura no debería ver que ha perdido la
-      cuenta; la sesión vuelve sola y el aviso es falso.
-      **Archivos:** `lib/cloud/auth.ts` (`onAuthChange`, `restoring` en
-      `useSession`), `lib/cloud/storedSession.ts` (`readStoredSession`),
-      `hooks/useCloudSync.ts` (no sincroniza mientras se renueva),
-      `features/workout/DataScreen.tsx` (texto y "Sincronizar ahora").
-      **Estado (2026-12-09):** probado en el móvil (f43d4924), todo bien: en
-      modo avión y en frío sigue la cuenta con sus datos y "Datos y nube" dice
-      que la sesión se renovará sola; al quitar el modo avión se renueva y
-      sincroniza sola. Con "Datos y nube" abierta, su "Última sincronización"
-      no se refrescaba al renovarse: arreglado (`useLastSync`, ver UPDATES.md).
-      **Esfuerzo:** medio.
-- [ ] **El nivel no debe bajar el XP de la nube** — el efecto que sube nivel
-      y XP al perfil público compara contra `profile.xp` de la copia local del
-      perfil. Al arrancar con esa copia, o al renovarse una sesión que esperaba
-      a la red (el perfil se recarga a la vez, no antes), puede subir un XP
-      menor que el que otro móvil ya dejó en la nube, y la nube no se queda con
-      el mayor: el nivel público retrocede hasta que el sync baja los entrenos
-      del otro móvil y se recalcula. Dos arreglos posibles: no subir hasta que
-      el perfil se haya leído de la nube en esta sesión (una marca en el store
-      de `useMyProfile`; solo código), o un trigger en `profiles` que guarde
-      `greatest(old.xp, new.xp)` con su nivel (más robusto, pero exige
-      ejecutar SQL). Detectado en la 3.ª revisión de código del 2026-11-07.
-      **Por qué:** quien entrena en dos móviles no debería ver su nivel
-      público bajar (ni que lo vean otros) por abrir el móvil que va por detrás.
-      **Archivos:** `hooks/useAccountLevel.ts:217-251` (subida del nivel,
-      compara con `profile?.xp`), `hooks/useMyProfile.ts:57`
-      (`readCachedProfile`, la copia que se pinta primero) y `:223`
-      (`useReloadProfileOnSessionRestore`), `supabase/schema.sql:26-31`
-      (columnas `level` / `xp`, donde iría el trigger).
-      **Estado (2026-11-07):** hecho en código con la marca en el store
-      (`fromCloud` en `useMyProfile`), sin SQL; falta probarlo en el móvil.
-      Desde "Datos del móvil por cuenta" (2026-12-08) tampoco sube con los
-      datos de otro espacio abiertos ni, en una cuenta recién entrada en el
-      móvil, antes de su primer sync completo (`awaitingCloud`).
-      **Esfuerzo:** bajo.
-- [x] **Copias de Comunidad por cuenta** — las copias sociales (tablón, listas
-      de seguir, perfiles ajenos, rutinas públicas) van marcadas con la cuenta
-      que las cargó: al cambiar de cuenta se vacían las de memoria antes de
-      repintar y las de disco de otra cuenta se ignoran; sin cuenta resuelta
-      (arranque sin red) valen las de la sesión guardada.
-      **Por qué:** la cuenta nueva no debe ver lo que cargó la anterior, ni un
-      instante, y sin cobertura Comunidad sigue enseñando lo último visto.
-      **Archivos:** `lib/socialCache.ts` (`setSocialCacheOwner`,
-      `readSocialCache`), `lib/cloud/auth.ts:42` (`apply`),
-      `features/workout/CommunityScreen.tsx` (`boardCache`),
-      `features/workout/FollowingScreen.tsx` (`listCache`),
-      `features/workout/UserProfileScreen.tsx` (`profileCache`).
-      **Estado (2026-12-09):** sin red probado en el móvil: tras cargar
-      Comunidad una vez, en frío y en modo avión enseña el tablón y los
-      contadores (sin copia previa de esa cuenta sale "Sin conexión", lo
-      esperado). Cambio de cuenta probado (2026-12-09): al cerrar sesión y
-      entrar con la cuenta de prueba sin cerrar la app, Comunidad enseña sus
-      datos desde el primer momento y nada de la anterior.
-      **Esfuerzo:** bajo.
 
 ## Descartado por restricciones del proyecto
 

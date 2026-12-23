@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   Button,
+  Collapsible,
   ConfirmModal,
   SignOutConfirmModal,
   AutofillUsername,
@@ -17,7 +18,14 @@ import {
   Toast,
   StretchScrollView,
 } from '@components';
-import { View, Text, StyleSheet, TextInput, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  Platform,
+  Pressable,
+} from 'react-native';
 import { LEGAL_VERSION, LegalDocId } from '@data/legal';
 import { LegalModal } from './LegalScreen';
 import { LegalAcceptanceChecks } from './LegalConsent';
@@ -184,6 +192,9 @@ export function DataScreen({
   const hasNoData = state.routines.length === 0 && state.logs.length === 0;
   const canBackup = canWriteLocalBackup();
   const busy = busyAction !== null;
+  // "Reparar la nube" va plegado: son herramientas para cuando el sync no
+  // cuadra, no para el día a día.
+  const [showCloudRepair, setShowCloudRepair] = useState(false);
 
   const notify = (message: string, type: 'success' | 'error') =>
     setToast({ message, type });
@@ -400,6 +411,8 @@ export function DataScreen({
   // sesión ANTES de fijar la contraseña, y sin esto el bloque saltaba a
   // "Sincronización" a mitad del cambio.
   const recovering = pending?.kind === 'recovery';
+  // Con sesión y sin un código a medias: es cuando se puede eliminar la cuenta.
+  const signedIn = !sessionLoading && !pending && !!session && !!user;
 
   // Aplica al estado en memoria lo que el sync haya bajado a la BD.
   const refreshFromDb = useCallback(async () => {
@@ -897,34 +910,35 @@ export function DataScreen({
                   ? `${t('Última sincronización')}: ${formatAgo(lastSync)}`
                   : t('Aún sin sincronizar')}
               </Text>
+              {/* El sync es automático: "Sincronizar ahora" es por si acaso,
+                  secundario. Eliminar la cuenta va en la zona de peligro, al
+                  final, no a un dedo de "Cambiar contraseña". */}
               <Button
                 title={
                   busyAction === 'sync'
                     ? t('Sincronizando…')
                     : t('Sincronizar ahora')
                 }
+                variant="secondary"
                 onPress={() => doSync(true)}
                 disabled={busy}
-                size="large"
               />
-              <Button
-                title={t('Cerrar sesión')}
-                variant="secondary"
-                onPress={() => setShowSignOut(true)}
-                disabled={busy}
-              />
-              <Button
-                title={t('Cambiar contraseña')}
-                variant="secondary"
-                onPress={() => setShowChangePassword(true)}
-                disabled={busy}
-              />
-              <Button
-                title={t('Eliminar la cuenta')}
-                variant="danger"
-                onPress={() => setShowDeleteAccount(true)}
-                disabled={busy}
-              />
+              <View style={styles.buttonRow}>
+                <Button
+                  title={t('Cambiar contraseña')}
+                  variant="secondary"
+                  onPress={() => setShowChangePassword(true)}
+                  disabled={busy}
+                  style={styles.rowButton}
+                />
+                <Button
+                  title={t('Cerrar sesión')}
+                  variant="secondary"
+                  onPress={() => setShowSignOut(true)}
+                  disabled={busy}
+                  style={styles.rowButton}
+                />
+              </View>
             </>
           ) : (
             <>
@@ -974,9 +988,8 @@ export function DataScreen({
                     disabled={busy}
                     size="large"
                   />
-                  <Button
-                    title={t('¿Ya tienes cuenta? Iniciar sesión')}
-                    variant="secondary"
+                  <TextLink
+                    label={t('¿Ya tienes cuenta? Iniciar sesión')}
                     onPress={() => setAuthMode('signin')}
                     disabled={busy}
                   />
@@ -993,19 +1006,18 @@ export function DataScreen({
                     disabled={busy}
                     size="large"
                   />
-                  <Button
-                    title={
+                  {/* Enlaces, no botones: no compiten con "Iniciar sesión". */}
+                  <TextLink
+                    label={
                       busyAction === 'recover'
                         ? t('Enviando…')
                         : t('¿Has olvidado la contraseña?')
                     }
-                    variant="secondary"
                     onPress={handleForgotPassword}
                     disabled={busy}
                   />
-                  <Button
-                    title={t('¿No tienes cuenta? Crear cuenta')}
-                    variant="secondary"
+                  <TextLink
+                    label={t('¿No tienes cuenta? Crear cuenta')}
                     onPress={() => setAuthMode('signup')}
                     disabled={busy}
                   />
@@ -1015,8 +1027,13 @@ export function DataScreen({
           )}
         </View>
 
-        {/* ─── 2. Copias ─────────────────────────────────────────────────── */}
-        <Text style={styles.sectionLabel}>{t('Copias de seguridad')}</Text>
+        {/* ─── 2. En este móvil ──────────────────────────────────────────── */}
+        {/* Las copias del propio móvil: la automática, guardar una ahora y
+            volver a una de los últimos días. Lo de la nube y el fichero va
+            aparte: son otras herramientas. */}
+        {((!hasNoData && canBackup) || autoBackups.length > 0) && (
+          <Text style={styles.sectionLabel}>{t('En este móvil')}</Text>
+        )}
 
         {!hasNoData && canBackup && (
           <View style={styles.actionCard}>
@@ -1053,9 +1070,6 @@ export function DataScreen({
                 date: formatBackupDate(lastBackupAt),
               })}
             </Text>
-            {/* Los dos destinos posibles, uno al lado del otro y con el destino
-                en el propio rótulo: antes se llamaban casi igual ("Hacer backup
-                ahora" / "Copia de seguridad ahora") en dos pantallas distintas. */}
             <Button
               title={
                 busyAction === 'backup'
@@ -1065,83 +1079,9 @@ export function DataScreen({
               onPress={handleBackupNow}
               disabled={busy}
               variant="secondary"
-              size="large"
-            />
-            {!!user && (
-              <Button
-                title={
-                  busyAction === 'cloud-backup'
-                    ? t('Subiendo…')
-                    : t('Subir copia a la nube')
-                }
-                onPress={handleCloudBackup}
-                disabled={busy}
-                variant="secondary"
-                size="large"
-              />
-            )}
-          </View>
-        )}
-
-        {!hasNoData && (
-          <View style={styles.actionCard}>
-            <GradientFill accent={theme.colors.primaryLine} />
-            <View style={styles.titleRow}>
-              <MaterialCommunityIcons
-                name="export-variant"
-                size={18}
-                color={theme.colors.text}
-              />
-              <Text
-                style={styles.actionTitle}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {t('Exportar datos')}
-              </Text>
-            </View>
-            <Text style={styles.actionSubtitle}>
-              {t('Descarga un fichero con todas las rutinas y entrenamientos.')}
-            </Text>
-            <Button
-              title={busyAction === 'export' ? t('Exportando…') : t('Exportar')}
-              onPress={() => handleAction('export', onExportData)}
-              disabled={busy}
-              size="large"
             />
           </View>
         )}
-
-        {/* ─── 3. Reemplazar o borrar ────────────────────────────────────── */}
-        <Text style={styles.sectionLabel}>{t('Reemplazar o borrar')}</Text>
-
-        <View style={styles.actionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
-          <View style={styles.titleRow}>
-            <MaterialCommunityIcons
-              name="import"
-              size={18}
-              color={theme.colors.text}
-            />
-            <Text
-              style={styles.actionTitle}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {t('Importar datos')}
-            </Text>
-          </View>
-          <Text style={styles.actionSubtitle}>
-            {t('Carga un fichero exportado con rutinas y entrenamientos.')}
-          </Text>
-          <Button
-            title={busyAction === 'import' ? t('Importando…') : t('Importar')}
-            onPress={() => setShowImportModal(true)}
-            disabled={busy}
-            variant="primary"
-            size="large"
-          />
-        </View>
 
         {/* Va aunque la app esté vacía: es justo cuando más falta hace. */}
         {autoBackups.length > 0 && (
@@ -1187,40 +1127,143 @@ export function DataScreen({
           </View>
         )}
 
+        {/* ─── 3. Fichero ────────────────────────────────────────────────── */}
+        {/* Exportar e importar juntos: son las dos caras del mismo fichero.
+            Los dos secundarios: importar reemplaza todo (lo confirma su
+            popup), no es la acción principal de nada. */}
+        <Text style={styles.sectionLabel}>{t('Fichero')}</Text>
+
+        <View style={styles.actionCard}>
+          <GradientFill accent={theme.colors.primaryLine} />
+          <View style={styles.titleRow}>
+            <MaterialCommunityIcons
+              name="file-swap-outline"
+              size={18}
+              color={theme.colors.text}
+            />
+            <Text
+              style={styles.actionTitle}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {t('Exportar e importar')}
+            </Text>
+          </View>
+          <Text style={styles.actionSubtitle}>
+            {hasNoData
+              ? t('Carga un fichero exportado con rutinas y entrenamientos.')
+              : t(
+                  'Un fichero con todas las rutinas y entrenamientos, para guardarlo aparte o pasarlo a otro móvil. Importar uno reemplaza lo que hay.'
+                )}
+          </Text>
+          <View style={styles.buttonRow}>
+            {!hasNoData && (
+              <Button
+                title={
+                  busyAction === 'export' ? t('Exportando…') : t('Exportar')
+                }
+                onPress={() => handleAction('export', onExportData)}
+                disabled={busy}
+                variant="secondary"
+                style={styles.rowButton}
+              />
+            )}
+            <Button
+              title={busyAction === 'import' ? t('Importando…') : t('Importar')}
+              onPress={() => setShowImportModal(true)}
+              disabled={busy}
+              variant="secondary"
+              style={styles.rowButton}
+            />
+          </View>
+        </View>
+
+        {/* ─── 4. Reparar la nube ────────────────────────────────────────── */}
+        {/* Subir o bajar la nube ENTERA: para cuando el sync no cuadra. Plegado
+            para que no se confunda con las copias de cada día. */}
         {!!user && (
           <View style={styles.actionCard}>
             <GradientFill accent={theme.colors.primaryLine} />
-            <View style={styles.titleRow}>
+            <Pressable
+              onPress={() => setShowCloudRepair((v) => !v)}
+              style={({ pressed }) => [
+                styles.titleRow,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showCloudRepair }}
+              accessibilityLabel={t('Reparar la nube')}
+            >
               <MaterialCommunityIcons
-                name="cloud-download-outline"
+                name="cloud-sync-outline"
                 size={18}
                 color={theme.colors.text}
               />
               <Text
-                style={styles.actionTitle}
+                style={[styles.actionTitle, styles.flexTitle]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
-                {t('Restaurar')}
+                {t('Reparar la nube')}
               </Text>
-            </View>
+              <MaterialCommunityIcons
+                name={showCloudRepair ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color={theme.colors.textSecondary}
+              />
+            </Pressable>
             <Text style={styles.actionSubtitle}>
               {t(
-                'Reemplaza lo que hay en este móvil por lo que haya guardado en la nube.'
+                'Solo si la sincronización no cuadra: sube este móvil entero a la nube o bájala entera a este móvil.'
               )}
             </Text>
-            <Button
-              title={
-                busyAction === 'restore'
-                  ? t('Restaurando…')
-                  : t('Restaurar desde la nube')
-              }
-              variant="secondary"
-              onPress={() => setShowRestoreConfirm(true)}
-              disabled={busy}
-              size="large"
-            />
+            <Collapsible open={showCloudRepair}>
+              <View style={styles.repairBody}>
+                {!hasNoData && (
+                  <>
+                    <Text style={styles.metaLine}>
+                      {t(
+                        'Reemplaza lo que hay en la nube por lo de este móvil.'
+                      )}
+                    </Text>
+                    <Button
+                      title={
+                        busyAction === 'cloud-backup'
+                          ? t('Subiendo…')
+                          : t('Subir copia a la nube')
+                      }
+                      onPress={handleCloudBackup}
+                      disabled={busy}
+                      variant="secondary"
+                    />
+                  </>
+                )}
+                <Text style={styles.metaLine}>
+                  {t(
+                    'Reemplaza lo que hay en este móvil por lo que haya guardado en la nube.'
+                  )}
+                </Text>
+                <Button
+                  title={
+                    busyAction === 'restore'
+                      ? t('Restaurando…')
+                      : t('Restaurar desde la nube')
+                  }
+                  variant="secondary"
+                  onPress={() => setShowRestoreConfirm(true)}
+                  disabled={busy}
+                />
+              </View>
+            </Collapsible>
           </View>
+        )}
+
+        {/* ─── 5. Zona de peligro ────────────────────────────────────────── */}
+        {/* Lo que no tiene vuelta atrás, al final y en rojo. */}
+        {(!hasNoData || signedIn) && (
+          <Text style={[styles.sectionLabel, styles.dangerTitle]}>
+            {t('Zona de peligro')}
+          </Text>
         )}
 
         {!hasNoData && (
@@ -1241,22 +1284,56 @@ export function DataScreen({
               </Text>
             </View>
             <Text style={[styles.actionSubtitle, styles.dangerSubtitle]}>
-              {t('Elimina todas las rutinas y entrenamientos guardados.')}
+              {user
+                ? t(
+                    'Elimina tus rutinas y entrenamientos de este móvil, de la nube y de tus otros dispositivos.'
+                  )
+                : t('Elimina todas las rutinas y entrenamientos guardados.')}
             </Text>
             <Button
               title={t('Borrar')}
               onPress={() => setShowClearModal(true)}
               variant="danger"
-              size="large"
+            />
+          </View>
+        )}
+
+        {signedIn && (
+          <View style={[styles.actionCard, styles.dangerCard]}>
+            <GradientFill accent={theme.colors.error} />
+            <View style={styles.titleRow}>
+              <MaterialCommunityIcons
+                name="account-remove-outline"
+                size={18}
+                color={theme.colors.error}
+              />
+              <Text
+                style={[styles.actionTitle, styles.dangerTitle]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {t('Eliminar la cuenta')}
+              </Text>
+            </View>
+            <Text style={[styles.actionSubtitle, styles.dangerSubtitle]}>
+              {t(
+                'Tu cuenta y lo que guarda en la nube. Tienes {n} días para recuperarla iniciando sesión.',
+                { n: ACCOUNT_DELETION_GRACE_DAYS }
+              )}
+            </Text>
+            <Button
+              title={t('Eliminar la cuenta')}
+              variant="danger"
+              onPress={() => setShowDeleteAccount(true)}
+              disabled={busy}
             />
           </View>
         )}
       </StretchScrollView>
 
-      {/* El subtítulo resume las tres secciones de la pantalla, en su orden:
-          "Tu cuenta", "Copias de seguridad" y "Reemplazar o borrar". Antes
-          prometía "tu historial", que no es ninguna de ellas —la tercera es
-          justo lo contrario: deshacer y vaciar—. */}
+      {/* El subtítulo dice lo primero que se viene a mirar: si los datos
+          están a salvo (cuándo fue el último sync, o que sin cuenta solo están
+          en este móvil). */}
       <GlassTopBar
         title={t('Datos y nube')}
         icon="folder-cog-outline"
@@ -1284,9 +1361,15 @@ export function DataScreen({
       <ConfirmModal
         visible={showImportModal}
         title={t('Importar datos')}
-        message={t(
-          'Esta acción eliminará los datos actuales y los reemplazará con los del fichero. ¿Estás seguro?'
-        )}
+        message={
+          user
+            ? t(
+                'Esta acción eliminará los datos actuales, también en la nube y en tus otros dispositivos, y los reemplazará con los del fichero. ¿Estás seguro?'
+              )
+            : t(
+                'Esta acción eliminará los datos actuales y los reemplazará con los del fichero. ¿Estás seguro?'
+              )
+        }
         confirmLabel={t('Importar')}
         confirmVariant="primary"
         busy={busyAction === 'import'}
@@ -1403,10 +1486,17 @@ export function DataScreen({
       <ConfirmModal
         visible={!!pendingBackup}
         title={t('Restaurar una copia del móvil')}
-        message={t(
-          'Se reemplazarán los datos actuales por los de la copia del {date}. ¿Continuar?',
-          { date: pendingBackup ? formatBackupLabel(pendingBackup) : '' }
-        )}
+        message={
+          user
+            ? t(
+                'Se reemplazarán los datos actuales, también en la nube y en tus otros dispositivos, por los de la copia del {date}. ¿Continuar?',
+                { date: pendingBackup ? formatBackupLabel(pendingBackup) : '' }
+              )
+            : t(
+                'Se reemplazarán los datos actuales por los de la copia del {date}. ¿Continuar?',
+                { date: pendingBackup ? formatBackupLabel(pendingBackup) : '' }
+              )
+        }
         confirmLabel={t('Restaurar')}
         confirmVariant="primary"
         onConfirm={handleRestoreAutoBackup}
@@ -1416,14 +1506,29 @@ export function DataScreen({
       <ConfirmModal
         visible={showClearModal}
         title={t('Borrar datos')}
-        message={t(
-          'Esta acción borrará toda la información guardada en la app.'
-        )}
+        message={
+          user
+            ? t(
+                'Se borrarán tus rutinas y entrenamientos de este móvil, de la nube y de tus otros dispositivos, y tus rutinas públicas dejarán de verse en Comunidad. Antes se guarda una copia en este móvil: desde Copias de seguridad puedes recuperarlo todo.'
+              )
+            : t('Esta acción borrará toda la información guardada en la app.')
+        }
         confirmLabel={t('Borrar')}
         onConfirm={async () => {
           setShowClearModal(false);
-          await onClearData();
-          setToast({ message: t('Datos eliminados'), type: 'success' });
+          try {
+            await onClearData();
+            void refreshAutoBackups();
+            notify(t('Datos eliminados'), 'success');
+          } catch (error) {
+            // Con cuenta, si no se pudo guardar la copia de antes no se borra.
+            notify(
+              error instanceof Error
+                ? error.message
+                : t('No se pudo completar la acción'),
+              'error'
+            );
+          }
         }}
         onCancel={() => setShowClearModal(false)}
       />
@@ -1437,6 +1542,33 @@ export function DataScreen({
       )}
       <LegalModal doc={legalDoc} onClose={() => setLegalDoc(null)} />
     </View>
+  );
+}
+
+/** Enlace de texto (las salidas del login): no compite con el botón. */
+function TextLink({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.textLink,
+        (pressed || disabled) && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+    >
+      <Text style={styles.textLinkText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -1555,6 +1687,34 @@ const makeStyles = () =>
     },
     dangerCard: {
       borderColor: theme.colors.error,
+    },
+    buttonRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    rowButton: {
+      flex: 1,
+    },
+    flexTitle: {
+      flex: 1,
+    },
+    repairBody: {
+      gap: 10,
+      paddingTop: 4,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    textLink: {
+      alignSelf: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 8,
+    },
+    textLinkText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.primary,
+      textAlign: 'center',
     },
     dangerTitle: {
       color: theme.colors.error,

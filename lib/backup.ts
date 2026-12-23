@@ -55,6 +55,24 @@ export async function runAutoBackup(
   return uri;
 }
 
+/**
+ * Copia de antes de borrar o reemplazar los datos de una cuenta (también en su
+ * nube). Con la hora en el nombre: la del día lleva solo la fecha, y otra copia
+ * ese mismo día la pisaría con lo que hubiera entonces (quizá ya nada). Entra
+ * en la misma rotación y no mueve la marca de la copia diaria.
+ */
+export async function runBackupBeforeReplace(
+  json: string,
+  now: number = Date.now()
+): Promise<string> {
+  const iso = new Date(now).toISOString();
+  const time = iso.slice(11, 19).replace(/:/g, '');
+  const fileName = `gymbro-backup-${iso.slice(0, 10)}-${time}.json`;
+  const uri = await writeLocalBackup(autoBackupDir(), fileName, json);
+  await pruneLocalBackups(autoBackupDir(), MAX_AUTO_BACKUPS);
+  return uri;
+}
+
 export interface AutoBackupFile {
   fileName: string;
   /** Clave `YYYY-MM-DD` sacada del nombre (`gymbro-backup-AAAA-MM-DD.json`). */
@@ -62,7 +80,9 @@ export interface AutoBackupFile {
   size: number;
 }
 
-const BACKUP_DATE = /(\d{4}-\d{2}-\d{2})\.json$/;
+// `AAAA-MM-DD.json` (la del día) o `AAAA-MM-DD-HHMMSS.json` (la de antes de
+// borrar o reemplazar, ver runBackupBeforeReplace).
+const BACKUP_DATE = /(\d{4}-\d{2}-\d{2})(?:-\d{6})?\.json$/;
 
 /** Backups automáticos del dispositivo, el más reciente primero. */
 export async function listAutoBackups(): Promise<AutoBackupFile[]> {

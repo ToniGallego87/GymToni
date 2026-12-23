@@ -52,7 +52,6 @@ import {
   ChallengesModal,
   Collapsible,
   ConfirmModal,
-  AppModal,
   DayAccentIcon,
   getFloatingPrimaryNavMetrics,
   GlassTopBar,
@@ -97,6 +96,9 @@ interface HomeScreenProps {
     achievements: WeekAchievements,
     routine?: WorkoutRoutine
   ) => void;
+  // "Día sin entrenar" → el Calendario abierto en el mes de esa semana, donde
+  // el entreno olvidado se apunta en su propia fecha.
+  onOpenCalendarAt?: (date: string) => void;
 }
 
 // Una tarjeta del cuerpo de una semana: un entreno (`log`), un día que no se
@@ -196,6 +198,7 @@ export function HomeScreen({
   onCreateRoutine,
   onOpenCommunity,
   onShowWeekAchievement,
+  onOpenCalendarAt,
 }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
   const { state, dispatch } = useWorkout();
@@ -232,19 +235,19 @@ export function HomeScreen({
   const [logToDeleteId, setLogToDeleteId] = useState<string | undefined>(
     undefined
   );
-  // Al eliminar un día con cardio: marcado borra el log entero, desmarcado (por
-  // defecto) conserva el cardio degradando el día a "Solo cardio".
+  // Entreno de hoy cuyo ⋯ está abierto (menú anclado: Ver detalle / Eliminar).
   const [logWithOptionsId, setLogWithOptionsId] = useState<string | undefined>(
     undefined
   );
   const [selectedLogDayForOptions, setSelectedLogDayForOptions] = useState<
     WorkoutDay | undefined
   >(undefined);
-  // Día de una semana pasada que no se entrenó, cuando se toca su tarjeta: el
-  // aviso explica que ese hueco no se puede rellenar desde aquí.
-  const [missingDayInfo, setMissingDayInfo] = useState<WorkoutDay | undefined>(
-    undefined
-  );
+  // Día de una semana pasada que no se entrenó, cuando se toca su tarjeta, con
+  // una fecha de esa semana (su primer entreno): el aviso lleva al Calendario
+  // de ese mes para apuntarlo en su fecha.
+  const [missingDayInfo, setMissingDayInfo] = useState<
+    { day: WorkoutDay; weekDate?: string } | undefined
+  >(undefined);
   // Marcar/quitar descarga en una semana pide confirmación (cambia estadísticas).
   const [pendingWeekDeload, setPendingWeekDeload] = useState<{
     block: number;
@@ -874,7 +877,6 @@ export function HomeScreen({
   const logToDelete = state.logs.find(
     (l: WorkoutLog) => l.id === logToDeleteId
   );
-  // El check del cardio solo se ofrece si el día tiene cardio que salvar.
 
   const closeDeleteLogModal = () => setLogToDeleteId(undefined);
 
@@ -1448,7 +1450,16 @@ export function HomeScreen({
                                 styles.historyLogCardMissing,
                                 pressed && styles.historyLogCardPressed,
                               ]}
-                              onPress={() => setMissingDayInfo(day)}
+                              onPress={() =>
+                                setMissingDayInfo({
+                                  day,
+                                  weekDate: weekLogs.reduce<string | undefined>(
+                                    (min, l) =>
+                                      !min || l.date < min ? l.date : min,
+                                    undefined
+                                  ),
+                                })
+                              }
                               accessibilityRole="button"
                               accessibilityLabel={t('{day}: sin entrenar', {
                                 day: getDisplayDayName(day.name),
@@ -1642,28 +1653,27 @@ export function HomeScreen({
         ]}
       />
 
-      {/* Toque en el hueco de un día que no se entrenó. Es informativo (un solo
-          botón): explica qué significa el hueco y que una semana cerrada no se
-          rellena desde el historial. Para meter ese día a posteriori hay que
-          registrarlo y cambiarle la fecha desde su Detalle. */}
-      <AppModal
+      {/* Toque en el hueco de un día que no se entrenó: explica qué significa
+          y lleva por el camino corto, el Calendario en el mes de esa semana,
+          donde el entreno olvidado se apunta en su fecha. Antes mandaba a
+          registrarlo hoy (gastando el entreno de hoy) y cambiarle la fecha. */}
+      <ConfirmModal
         visible={!!missingDayInfo}
-        onRequestClose={() => setMissingDayInfo(undefined)}
-        onOverlayPress={() => setMissingDayInfo(undefined)}
         icon="calendar-remove-outline"
         title={t('Día sin entrenar')}
         message={t(
-          'Esa semana se cerró sin «{day}», así que no cuenta como completa ni suma en la racha. Un hueco de una semana pasada no se rellena desde aquí: registra el día y cámbiale la fecha en su Detalle.',
-          { day: getDisplayDayName(missingDayInfo?.name ?? '') }
+          'Esa semana se cerró sin «{day}», así que no cuenta como completa ni suma en la racha. Si lo entrenaste y no lo apuntaste, toca su fecha en el Calendario.',
+          { day: getDisplayDayName(missingDayInfo?.day.name ?? '') }
         )}
-        footer={
-          <Button
-            title={t('Entendido')}
-            onPress={() => setMissingDayInfo(undefined)}
-            variant="primary"
-            size="medium"
-          />
-        }
+        cancelLabel={t('Entendido')}
+        confirmLabel={t('Ir al calendario')}
+        confirmVariant="primary"
+        onCancel={() => setMissingDayInfo(undefined)}
+        onConfirm={() => {
+          const date = missingDayInfo?.weekDate ?? getToday();
+          setMissingDayInfo(undefined);
+          onOpenCalendarAt?.(date);
+        }}
       />
 
       <ConfirmModal

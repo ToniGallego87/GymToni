@@ -34,6 +34,53 @@ export function withExerciseCatalogId(
 }
 
 /**
+ * Número de los días archivados: a partir de aquí, para que no coincida con el
+ * de ningún día del plan. Las semanas se parten cuando un número de día se
+ * repite (lib/weeks.ts), y al renumerar el plan otro día heredaría el del
+ * archivado: las semanas pasadas se partirían en dos.
+ */
+export const ARCHIVED_DAY_NUMBER_BASE = 1000;
+
+/**
+ * Saca un día del plan sin perder su historial: pasa a `archivedDays` con un
+ * número propio (ver `ARCHIVED_DAY_NUMBER_BASE`). Los días del plan se quedan
+ * tal cual: renumerarlos es cosa de quien llama, como al borrar.
+ */
+export function archiveDay(
+  routine: WorkoutRoutine,
+  dayId: string
+): WorkoutRoutine {
+  const day = routine.days.find((d) => d.id === dayId);
+  if (!day) return routine;
+  const archived = routine.archivedDays ?? [];
+  const nextNumber =
+    Math.max(ARCHIVED_DAY_NUMBER_BASE, ...archived.map((d) => d.dayNumber)) + 1;
+  return {
+    ...routine,
+    days: routine.days.filter((d) => d.id !== dayId),
+    archivedDays: [...archived, { ...day, dayNumber: nextNumber }],
+  };
+}
+
+/**
+ * Devuelve un día archivado al plan, al final (quien llama renumera). Su id
+ * no cambia, así que su historial vuelve a contar como de ese día.
+ */
+export function restoreArchivedDay(
+  routine: WorkoutRoutine,
+  dayId: string
+): WorkoutRoutine {
+  const day = routine.archivedDays?.find((d) => d.id === dayId);
+  if (!day) return routine;
+  const rest = (routine.archivedDays ?? []).filter((d) => d.id !== dayId);
+  return {
+    ...routine,
+    days: [...routine.days, { ...day, dayNumber: routine.days.length + 1 }],
+    archivedDays: rest.length ? rest : undefined,
+  };
+}
+
+/**
  * Nombre libre para la copia de una rutina: "Push Pull (copia)" y, si ya
  * existe, "(copia 2)", "(copia 3)"…
  */
@@ -86,6 +133,8 @@ export function duplicateRoutine(
       : routine.sourceRoutineId,
     sourceAuthor: routine.sourceAuthor,
     sourceOwnerId: routine.linkedOwnerId ?? routine.sourceOwnerId,
+    // Los archivados son historial de ESTA rutina: la copia nace sin él.
+    archivedDays: undefined,
     days: routine.days.map((day) => ({
       ...day,
       id: generateId(),

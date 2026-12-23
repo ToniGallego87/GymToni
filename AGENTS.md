@@ -148,7 +148,9 @@ de carpeta (junctions) en su propio `.claude/`.
   acciones. Nunca montar un `Modal` + overlay a mano
 - Confirmaciones (eliminar/importar/limpiar): `ConfirmModal` (es `AppModal` + cancelar/confirmar).
   Las otras especializaciones ya escritas: `RestTimerModal` (descanso por defecto
-  entre series, ajuste de la persona) y `ReportModal` (reportar rutina/perfil/comentario)
+  entre series, ajuste de la persona), `ReportModal` (reportar rutina/perfil/comentario),
+  `SignOutConfirmModal` (cerrar sesión, desde Perfil y Datos y nube) y
+  `WeekDateConfirmModal` (fecha que parte o aísla una semana, desde el registro y el Detalle)
 - Gráficas de barras: `BarChart`. Filtros de gráfica: `SegmentedFilter`
 - Nada de acciones escondidas tras long-press: si algo se puede hacer, tiene que
   verse (botón propio con su icono)
@@ -166,6 +168,10 @@ de carpeta (junctions) en su propio `.claude/`.
 ---
 
 ## Estilo de respuesta
+
+Responde SIEMPRE en español: respuestas, resúmenes, listas y preguntas al
+usuario. En inglés solo lo que va en inglés por sí mismo (código,
+identificadores, nombres de comandos y mensajes de error literales).
 
 Responde como cavernícola. Sin artículos, sin relleno, sin cortesías.
 Corto. Directo. Brevedad nivel gruñido. Código habla solo.

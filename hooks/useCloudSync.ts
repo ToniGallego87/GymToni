@@ -12,7 +12,9 @@ import { markSpaceSynced, useSpaceOwner } from '@lib/dataSpace';
 
 // Sincronización de fondo (Fase 3). Mientras haya sesión, sincroniza al iniciar
 // sesión, al volver la app a primer plano y deja el usuario registrado para el
-// push automático tras cada escritura (lib/cloud/sync + lib/persistence).
+// push automático tras cada escritura (lib/cloud/sync + lib/persistence). Si un
+// sync falla o queda a medias, lo reintenta con espera creciente mientras la app
+// esté en primer plano.
 //
 // Si el pull trae cambios, recarga el estado desde el SQLite ya actualizado y lo
 // vuelca en el reducer (SET_APP_DATA) para reflejar en la UI lo bajado de la nube.
@@ -26,6 +28,11 @@ import { markSpaceSynced, useSpaceOwner } from '@lib/dataSpace';
 // pintado y está quieta. Sin eso, el primer `syncNow` salía a la vez que la
 // hidratación —compitiendo por la misma BD— y su `SET_APP_DATA` podía caer en
 // mitad de la apertura, repintando de golpe todas las pantallas montadas.
+// Espera del primer reintento tras un sync fallido; se dobla en cada fallo
+// seguido hasta el tope (15 s, 30 s, 1 min… 5 min).
+const RETRY_FIRST_MS = 15_000;
+const RETRY_MAX_MS = 5 * 60_000;
+
 export function useCloudSync(
   dispatch: Dispatch<WorkoutAction>,
   routines: WorkoutRoutine[],
@@ -56,12 +63,34 @@ export function useCloudSync(
     if (!userId) return;
 
     let cancelled = false;
+    // Reintento tras un sync fallido o a medias (sin red, sobre todo). Sin él,
+    // la app esperaba al siguiente primer plano o a una escritura: quien entra
+    // en su cuenta con mala cobertura veía la app vacía con la red ya de vuelta.
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryDelay = RETRY_FIRST_MS;
+    const clearRetry = () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+    };
+    const scheduleRetry = () => {
+      clearRetry();
+      // En segundo plano no: al volver a primer plano ya se sincroniza.
+      if (cancelled || AppState.currentState !== 'active') return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        run();
+      }, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+    };
 
     const run = async () => {
       if (inFlight.current) return;
       inFlight.current = true;
+      clearRetry();
+      let ok = false;
       try {
         const { pulled, complete } = await syncNow(userId);
+        ok = complete;
         if (cancelled) return;
         let current = routinesRef.current;
         if (pulled > 0) {
@@ -84,19 +113,30 @@ export function useCloudSync(
         // que tienes (también las añadidas antes de existir el recuento).
         await recordOwnedRoutineSaves(current, userId);
       } catch {
-        // Sin red o error puntual: se reintenta en el próximo disparo.
+        // Sin red o error puntual. Se reintenta (abajo) solo si falló el
+        // propio sync: lo de después (enlazadas, recuento) espera al próximo
+        // disparo, o un fallo fijo suyo reintentaría sin fin.
       } finally {
         inFlight.current = false;
       }
+      if (cancelled) return;
+      if (ok) retryDelay = RETRY_FIRST_MS;
+      else scheduleRetry();
     };
 
     run();
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') run();
+      if (next === 'active') {
+        retryDelay = RETRY_FIRST_MS;
+        run();
+      } else {
+        clearRetry();
+      }
     });
 
     return () => {
       cancelled = true;
+      clearRetry();
       sub.remove();
     };
   }, [userId, dispatch, enabled]);

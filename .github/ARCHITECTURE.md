@@ -4,7 +4,7 @@
 
 | Capa          | Tecnología                                                                               |
 | ------------- | ---------------------------------------------------------------------------------------- |
-| Framework     | React Native 0.81 + Expo (SDK 54), arquitectura antigua (`newArchEnabled=false`)        |
+| Framework     | React Native 0.81 + Expo (SDK 54), arquitectura antigua (`newArchEnabled=false`)         |
 | Lenguaje      | TypeScript strict                                                                        |
 | Estado global | Context API + useReducer (dominio); stores de módulo con `useSyncExternalStore` (resto)  |
 | Persistencia  | SQLite local (`expo-sqlite`) en nativo; JSON/localStorage en web                         |
@@ -80,8 +80,10 @@ Tanto `storage.ts` como `WorkoutContext.tsx` usan estas funciones compartidas.
 
 ```typescript
 WorkoutRoutine        // Contiene días y metadata de rutina
-  └─ WorkoutDay[]     // 1–7 días por rutina
-       └─ WorkoutExercise[]  // Ejercicios del día
+  ├─ WorkoutDay[]     // 1–7 días por rutina (el plan)
+  │    └─ WorkoutExercise[]  // Ejercicios del día
+  └─ archivedDays?    // Días que salieron del plan con entrenos: solo para
+                      // resolver el historial (findDayInRoutines)
 
 WorkoutLog            // Registro de una sesión completada
   ├─ ExerciseLog[]    // Resultado por ejercicio (series parseadas)
@@ -183,6 +185,8 @@ lib/                    → Lógica compartida
   ├── weekExtras.ts     → Retos, logros y nivel de una semana cerrada (póster)
   ├── extraExercises.ts → Ejercicios adicionales del registro (fuera del día de
   │                       la rutina, sin tocar la rutina)
+  ├── logExercises.ts   → Emparejar lo apuntado en un entreno con el plan de hoy
+  │                       (Detalle: manda lo registrado, nunca la posición)
   ├── bodyWeight.ts     → Peso corporal por tramos (store): las kcal del cardio
   │                       usan el peso vigente en cada sesión
   ├── restFill.ts       → Relleno del descanso, el único lenguaje de su paso
@@ -212,7 +216,7 @@ lib/                    → Lógica compartida
   ├── workoutReminder.ts→ Recordatorios de entreno (plan puro: planWorkoutReminders)
   ├── userQuiet.ts      → ¿Está el usuario tocando? El arranque pone su trabajo de
   │                       fondo en los huecos sin toques (runWhenQuiet)
-  ├── layoutAnimation.ts→ animateLayout compartido (habilita LayoutAnimation en Android)
+  ├── layoutAnimation.ts→ animateLayout compartido (habilita LayoutAnimation en Android) y presets de Reanimated (layoutTransition, fadeIn, fadeOut)
   ├── utils.ts          → Utilidades genéricas (generateId, findDayInRoutines,
   │                       formatRestTime, getImprovementColor) y la FUENTE ÚNICA
   │                       de fechas: dateKey/getToday/logDateKey (clave de día en
@@ -400,13 +404,22 @@ en [docs/backend-design.md](docs/backend-design.md).
   paginado. Antes, `sync_max_updated()` responde en una petición si hay algo nuevo.
   Conflictos: last-write-wins.
 - **Cuándo**: al arrancar y al volver a primer plano (`hooks/useCloudSync.ts`),
-  y tras cada escritura con debounce (`schedulePush` de `lib/cloud/sync.ts`, que
-  llama `lib/persistence.ts`).
+  tras cada escritura con debounce (`schedulePush` de `lib/cloud/sync.ts`, que
+  llama `lib/persistence.ts`) y, si un sync falla o queda a medias, de nuevo a
+  los 15 s, 30 s… hasta 5 min mientras la app siga en primer plano.
 - **Filas del plan** (rutina, días, ejercicios): las arma `lib/cloud/cloudRows.ts`
   para el sync y para la copia completa por igual: quita las columnas que solo
   existen en local y recorta los textos a los topes de la nube.
 - **Rutinas enlazadas** (de otra persona, `linkedOwnerId`): nunca se suben; se
   refrescan del autor tras cada sync (`refreshLinkedRoutines`).
+- **Vaciar la nube** solo pasa a propósito, nunca porque el móvil esté vacío:
+  "Borrar datos" con cuenta, o importar un fichero / restaurar una copia del
+  móvil con cuenta (que reemplazan la nube). Encolan la entidad `wipe`, que
+  marca borrado todo lo de la cuenta por `user_id` (`pushCloudWipe`), y detrás
+  lo que lo repone. Antes, `prepareCloudReplace` (`app/App.tsx`) exige un sync
+  completo y guarda una copia en el móvil (`runBackupBeforeReplace`). El `wipe`
+  no se descarta por intentos y, si falla, para la cola y el pull. Las rutinas
+  enlazadas no están en la nube: en los demás dispositivos se quedan.
 - **Versiones conviviendo**: las migraciones de Supabase se ejecutan a mano y la
   app puede llegar antes. Una columna nueva que la app sube va en
   `OPTIONAL_COLUMNS` (`lib/cloud/optionalColumns.ts`): sin ella en la nube el dato

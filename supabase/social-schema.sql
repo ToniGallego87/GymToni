@@ -93,14 +93,17 @@ create policy "read public routines" on public.routines
 -- condición ese día salía dentro de la rutina pública de otro para todo el que
 -- la abriera, y viajaba a las copias enlazadas en cada sync.
 --
--- Y solo filas vivas: lo borrado de una rutina pública (un día que quitaste)
--- no es asunto de nadie más. Tú sigues viendo tus tombstones (el sync los
--- necesita para propagar los borrados entre tus móviles).
+-- Y solo filas vivas y del plan: lo borrado de una rutina pública (un día que
+-- quitaste) y sus días archivados (los que salieron del plan con entrenos, que
+-- son tu historial) no son asunto de nadie más. Tú sigues viendo los tuyos (el
+-- sync los necesita para llevarlos entre tus móviles).
 drop policy if exists "read public days" on public.workout_days;
 create policy "read public days" on public.workout_days
   for select using (
     user_id = auth.uid() or (
-      workout_days.deleted = false and exists (
+      workout_days.deleted = false
+      and coalesce(workout_days.archived, 0) = 0
+      and exists (
         select 1 from public.routines r
         where r.id = workout_days.routines_id
           and r.user_id = workout_days.user_id
@@ -119,6 +122,7 @@ create policy "read public exercises" on public.exercises
         where d.id = exercises.workout_days_id
           and d.user_id = exercises.user_id
           and d.deleted = false
+          and coalesce(d.archived, 0) = 0
           and r.user_id = d.user_id
           and r.is_public = true and r.deleted = false
       )

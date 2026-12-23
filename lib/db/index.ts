@@ -41,7 +41,9 @@ type SyncEntity =
   | 'workout_day'
   | 'workout_log'
   | 'settings'
-  | 'exercise_note';
+  | 'exercise_note'
+  // Borrar todo lo de la cuenta en la nube (borrar datos o reemplazarlos).
+  | 'wipe';
 type SyncOp = 'upsert' | 'delete';
 
 // Encola una operación en sync_outbox dentro de la MISMA transacción que la
@@ -292,6 +294,14 @@ function getDb(): Promise<SQLiteDatabase> {
         // v12: notas por rutina y ejercicio (exercise_notes, creada por
         // SCHEMA_SQL). Las viejas por entreno se quedan donde están y se leen
         // juntas mientras no haya nota nueva (ver lib/exerciseNotes.ts).
+        // v13: días archivados (salieron del plan con entrenamientos, ver
+        // lib/routines.ts `archiveDay`). Anulable: lo anterior queda a NULL,
+        // que se lee como "del plan".
+        try {
+          await db.execAsync(
+            'ALTER TABLE workout_days ADD COLUMN archived INTEGER'
+          );
+        } catch {}
         await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
       }
       return db;
@@ -547,7 +557,7 @@ export async function saveAppDataToDb(data: WorkoutAppData): Promise<void> {
     );
     await bulkInsert(
       txn,
-      'INSERT INTO workout_days (id, routines_id, day_number, name, emoji, description) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO workout_days (id, routines_id, day_number, name, emoji, description, archived) VALUES (?, ?, ?, ?, ?, ?, ?)',
       rows.workoutDays,
       (row) => [
         row.id,
@@ -556,6 +566,7 @@ export async function saveAppDataToDb(data: WorkoutAppData): Promise<void> {
         row.name,
         row.emoji,
         row.description,
+        row.archived ?? 0,
       ]
     );
     await bulkInsert(
@@ -666,7 +677,13 @@ export async function saveAppDataToDb(data: WorkoutAppData): Promise<void> {
 
 // Deja la BD vacía pero inicializada: tras vaciar, una rutina creada antes de
 // reiniciar persiste (la marca initialized impide resucitar la seed).
-export async function clearAppDataInDb(): Promise<void> {
+// `wipeCloud` (espacio de una cuenta): encola además el borrado de todo en su
+// nube, en la misma transacción. Sin eso el móvil quedaba vacío, la nube y los
+// demás dispositivos intactos, y lo borrado volvía al reinstalar o entrar en
+// otro móvil.
+export async function clearAppDataInDb(
+  options: { wipeCloud?: boolean } = {}
+): Promise<void> {
   const db = await getDb();
   await db.withExclusiveTransactionAsync(async (txn) => {
     // Borrado explícito: la cascada no aplica en esta conexión (ver saveAppDataToDb).
@@ -686,7 +703,23 @@ export async function clearAppDataInDb(): Promise<void> {
       SETTING_INITIALIZED,
       '1',
     ]);
+    if (options.wipeCloud) {
+      await enqueueCloudWipe(txn);
+      await enqueueSettings(txn, null, null);
+    }
   });
+}
+
+// Borrado de TODO lo de la cuenta en la nube (ver pushCloudWipe en
+// lib/cloud/sync.ts). Va por la cola como cualquier cambio: sin red espera, y
+// lo que se encole detrás sube después. No lleva payload: se borra lo que haya en la
+// nube, también lo que este móvil aún no había bajado. Lo que hubiera en la cola
+// se tira: ya no vale (todo se borra, o se vuelve a encolar detrás), y una
+// entrada de antes que fallara una vez se reintentaría DESPUÉS del borrado y
+// devolvería a la nube algo borrado.
+async function enqueueCloudWipe(runner: SQLiteRunner): Promise<void> {
+  await runner.runAsync('DELETE FROM sync_outbox', []);
+  await enqueueOutbox(runner, 'wipe', 'all', 'delete', null);
 }
 
 // --- Escrituras granulares (fase 2) ---
@@ -753,6 +786,9 @@ export async function dbUpsertRoutine(routine: WorkoutRoutine): Promise<void> {
     for (const day of routine.days) {
       await upsertDayWithExercises(txn, routine.id, day);
     }
+    for (const day of routine.archivedDays ?? []) {
+      await upsertDayWithExercises(txn, routine.id, day, true);
+    }
 
     // Una rutina ENLAZADA es de otra persona: sus ids ya existen en la nube a
     // nombre de su dueño, así que subirla como propia chocaría contra la RLS.
@@ -773,19 +809,21 @@ export async function dbUpsertRoutine(routine: WorkoutRoutine): Promise<void> {
 async function upsertDayWithExercises(
   runner: SQLiteRunner,
   routineId: string,
-  day: WorkoutDay
+  day: WorkoutDay,
+  archived = false
 ): Promise<void> {
-  const { day: dayRow, exercises } = dayToRows(routineId, day);
+  const { day: dayRow, exercises } = dayToRows(routineId, day, archived);
 
   await runner.runAsync(
-    `INSERT INTO workout_days (id, routines_id, day_number, name, emoji, description, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO workout_days (id, routines_id, day_number, name, emoji, description, archived, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        routines_id = excluded.routines_id,
        day_number = excluded.day_number,
        name = excluded.name,
        emoji = excluded.emoji,
        description = excluded.description,
+       archived = excluded.archived,
        updated_at = excluded.updated_at`,
     [
       dayRow.id,
@@ -794,6 +832,7 @@ async function upsertDayWithExercises(
       dayRow.name,
       dayRow.emoji,
       dayRow.description,
+      dayRow.archived ?? 0,
       Date.now(),
     ]
   );
@@ -1119,12 +1158,21 @@ export async function dbEnqueueLogUpserts(logs: WorkoutLog[]): Promise<void> {
  * (lib/spaces.ts): la cola de antes puede no tenerlo todo (una importación
  * reescribe la BD sin pasar por ella) y la nube de esa cuenta aún no lo tiene.
  * Subir de más no duplica: son upserts por id.
+ *
+ * `replaceCloud`: lo de la nube que no esté en el móvil se borra antes (al
+ * importar un fichero o restaurar una copia con cuenta: el móvil se acaba de
+ * reemplazar entero y la nube tiene que quedar igual). Va en la misma
+ * transacción que las subidas, así nunca queda el borrado sin lo que lo repone.
  */
-export async function dbEnqueueAll(): Promise<void> {
+export async function dbEnqueueAll(
+  options: { replaceCloud?: boolean } = {}
+): Promise<void> {
   const data = await loadAppDataFromDb();
   if (!data) return;
   const db = await getDb();
   await db.withExclusiveTransactionAsync(async (txn) => {
+    // Antes que las subidas: en la cola manda el orden.
+    if (options.replaceCloud) await enqueueCloudWipe(txn);
     for (const routine of data.routines) {
       // Las enlazadas son de su autor (ver dbUpsertRoutine).
       if (routine.linkedOwnerId) continue;
@@ -1284,8 +1332,11 @@ const REMOTE_TABLES: {
       'name',
       'emoji',
       'description',
+      'archived',
       'updated_at',
     ],
+    // La nube puede no tener aún la columna (migración SQL manual).
+    keepLocal: ['archived'],
   },
   {
     key: 'exercises',

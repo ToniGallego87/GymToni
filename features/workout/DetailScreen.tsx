@@ -17,6 +17,7 @@ import {
   StretchScrollView,
   TopBarActionButton,
   FitText,
+  WeekDateConfirmModal,
 } from '@components';
 import {
   dateAssignmentConflict,
@@ -51,7 +52,8 @@ import {
   logDateKey,
   weekdayDayMonth,
 } from '@lib/utils';
-import { WorkoutLog, WorkoutDay, ExerciseLog } from '../../types';
+import { WorkoutLog, WorkoutDay } from '../../types';
+import { findLoggedExercise, pairLoggedWithPlan } from '@lib/logExercises';
 import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
 import { useExerciseNoteOf } from '@hooks/useExerciseNotes';
@@ -386,40 +388,18 @@ export function DetailScreen({
   // Ejercicios ADICIONALES (lib/extraExercises): no son del día, así que no
   // se emparejan con los suyos (ni por nombre ni por orden) ni se comparan con
   // nada. Van al final, marcados.
-  const routineExerciseLogs = (log.exercises ?? []).filter(
-    (e) => !isExtraExerciseLog(e)
-  );
   const extraExerciseLogs = (log.exercises ?? [])
     .filter(isExtraExerciseLog)
     .sort((a, b) => a.order - b.order);
 
-  const getExerciseFromLog = (
-    sourceLog: WorkoutLog | null,
-    exerciseId: string,
-    exerciseName: string,
-    order?: number
-  ): ExerciseLog | null => {
-    if (!sourceLog || !sourceLog.exercises) return null;
-    const candidates = sourceLog.exercises.filter(
-      (e) => !isExtraExerciseLog(e)
-    );
-
-    // Buscar por ID de ejercicio
-    let found = candidates.find((e) => e.exerciseId === exerciseId);
-    if (found) return found;
-
-    // Buscar por nombre
-    found = candidates.find((e) => e.exerciseName === exerciseName);
-    if (found) return found;
-
-    // Buscar por orden si todo lo demás falla
-    if (order !== undefined) {
-      found = candidates.find((e) => e.order === order);
-      if (found) return found;
-    }
-
-    return null;
-  };
+  // Lo que se apuntó ESE día, no lo que dice hoy el plan: ver lib/logExercises.
+  // Del plan solo salen el objetivo de series/reps y el GIF (si el ejercicio
+  // sigue en el día).
+  const exerciseRows = pairLoggedWithPlan(
+    log.exercises ?? [],
+    day.exercises,
+    resolveExerciseKey
+  );
 
   return (
     <View style={styles.container}>
@@ -523,72 +503,51 @@ export function DetailScreen({
               </View>
             )}
 
-            {day.exercises.map((exercise, exerciseIndex) => {
-              const currentExercise = getExerciseFromLog(
-                log,
-                exercise.id,
-                exercise.name,
-                exercise.order
-              );
-
-              // Si no encuentra el ejercicio por ID/nombre/order, intenta por índice
-              const fallbackExercise =
-                !currentExercise && routineExerciseLogs[exerciseIndex]
-                  ? routineExerciseLogs[exerciseIndex]
-                  : currentExercise;
-
-              const prevExercise = getExerciseFromLog(
+            {exerciseRows.map(({ logged, plan }) => {
+              const catalogId = plan
+                ? liveCatalogId(plan.id) ?? plan.catalogId
+                : logged.catalogId;
+              const exerciseRef = {
+                name: plan?.name ?? logged.exerciseName,
+                catalogId,
+              };
+              const prevExercise = findLoggedExercise(
                 previousLog,
-                exercise.id,
-                exercise.name,
-                exercise.order
+                logged.exerciseId,
+                { name: logged.exerciseName, catalogId: logged.catalogId },
+                resolveExerciseKey
               );
               // Sin series válidas en alguno de los dos lados no hay comparación:
               // un ejercicio que no se hizo salía como −100%, no como "sin dato".
               const exerciseImprovement =
-                hasScoringSets(fallbackExercise || currentExercise) &&
-                hasScoringSets(prevExercise)
+                hasScoringSets(logged) && hasScoringSets(prevExercise)
                   ? buildImprovementFromStrengthScores(
-                      getExerciseStrengthScore(
-                        fallbackExercise || currentExercise
-                      ),
+                      getExerciseStrengthScore(logged),
                       getExerciseStrengthScore(prevExercise)
                     )
                   : null;
 
-              const selectedExercise = fallbackExercise || currentExercise;
-
               return (
                 <ExerciseResultDisplay
-                  key={exercise.id}
-                  exerciseName={exercise.name}
-                  catalogId={liveCatalogId(exercise.id) ?? exercise.catalogId}
-                  onAssignGif={(catalogId) =>
-                    handleAssignGif(exercise.id, catalogId)
+                  key={logged.exerciseId}
+                  exerciseName={exerciseRef.name}
+                  catalogId={catalogId}
+                  onAssignGif={
+                    plan ? (id) => handleAssignGif(plan.id, id) : undefined
                   }
                   onOpenProgress={
                     onOpenExerciseProgress
                       ? () =>
                           onOpenExerciseProgress(
-                            resolveExerciseKey({
-                              name: exercise.name,
-                              catalogId:
-                                liveCatalogId(exercise.id) ??
-                                exercise.catalogId,
-                            })
+                            resolveExerciseKey(exerciseRef)
                           )
                       : undefined
                   }
-                  targetSets={exercise.targetSets}
-                  targetReps={
-                    exercise.targetReps as string | number | undefined
-                  }
-                  rawInput={selectedExercise?.rawInput || '-'}
-                  parsedSets={selectedExercise?.parsedSets || []}
-                  notes={exerciseNoteOf(log.routineId, {
-                    name: exercise.name,
-                    catalogId: liveCatalogId(exercise.id) ?? exercise.catalogId,
-                  })}
+                  targetSets={plan?.targetSets}
+                  targetReps={plan?.targetReps as string | number | undefined}
+                  rawInput={logged.rawInput || '-'}
+                  parsedSets={logged.parsedSets || []}
+                  notes={exerciseNoteOf(log.routineId, exerciseRef)}
                   previousSets={prevExercise?.parsedSets}
                   improvement={exerciseImprovement}
                   isDetail={true}
@@ -623,7 +582,7 @@ export function DetailScreen({
               <>
                 {/* En un día de solo cardio (sin ejercicios) el título "Cardio"
                 sobra: toda la vista es cardio. */}
-                {day.exercises.length > 0 && (
+                {exerciseRows.length > 0 && (
                   <Text
                     style={[
                       styles.sectionTitle,
@@ -801,24 +760,8 @@ export function DetailScreen({
         }
       />
 
-      <ConfirmModal
-        visible={pendingDate !== null}
-        title={
-          pendingDate?.reason === 'lone'
-            ? t('¿Semana aparte?')
-            : t('¿Dividir la semana?')
-        }
-        message={
-          pendingDate?.reason === 'lone'
-            ? t(
-                'Esa fecha no encaja en ninguna semana ya registrada: este entreno quedará como una semana aparte, solo con este día, y puede afectar a la racha y al progreso. ¿Continuar?'
-              )
-            : t(
-                'Esa fecha cae en una semana que ya tiene este día. Se partirá en dos y puede afectar a la racha y al progreso. ¿Continuar?'
-              )
-        }
-        confirmLabel={t('Continuar')}
-        confirmVariant="primary"
+      <WeekDateConfirmModal
+        reason={pendingDate?.reason ?? null}
         onConfirm={() => {
           if (pendingDate) commitDate(pendingDate.date);
           setPendingDate(null);

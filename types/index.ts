@@ -25,6 +25,11 @@ export interface WorkoutRoutine {
   description?: string;
   isActive: boolean;
   days: WorkoutDay[];
+  // Días que salieron del plan teniendo entrenamientos: no se entrenan ni
+  // cuentan para "semana completa", pero el historial los sigue resolviendo
+  // por su id (ver lib/routines.ts `archiveDay` y `findDayInRoutines`). Se
+  // guardan con los demás, marcados (`workout_days.archived`).
+  archivedDays?: WorkoutDay[];
   createdAt: number;
   // El descanso entre series NO va aquí: es un ajuste de la persona
   // (lib/restTimerStore `getRestDuration`), no de cada rutina.
