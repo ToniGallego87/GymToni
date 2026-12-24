@@ -350,8 +350,10 @@ const WEIGHT_STEPS = [0.5, 1, 1.25, 2, 2.5, 5];
 /**
  * Cuánto suben y bajan las flechas del peso de un ejercicio: el escalón más
  * pequeño entre los pesos distintos que ya se han usado en él (60 → 62,5 → 65
- * da 2,5; mancuernas de 20, 22 y 24 dan 2). Sin historial, o con un escalón que
- * no es de material de gimnasio (0,25, 7…), 1 kg, como antes.
+ * da 2,5; mancuernas de 20, 22 y 24 dan 2). Un escalón mayor se reduce al
+ * salto de material más grande que lo divide (40 → 50 da 5, no 1: antes la
+ * doble progresión proponía subir 1 kg). Sin historial, o con un escalón que
+ * no sale de material de gimnasio (0,25…), 1 kg, como antes.
  */
 export function weightStepFromHistory(weights: number[]): number {
   const distinct = Array.from(new Set(weights.filter((w) => w > 0))).sort(
@@ -361,6 +363,55 @@ export function weightStepFromHistory(weights: number[]): number {
   for (let i = 1; i < distinct.length; i++) {
     smallest = Math.min(smallest, distinct[i] - distinct[i - 1]);
   }
-  const step = WEIGHT_STEPS.find((s) => Math.abs(s - smallest) < 1e-6);
+  if (!Number.isFinite(smallest)) return 1;
+  const divides = (s: number) => {
+    const ratio = smallest / s;
+    return Math.abs(ratio - Math.round(ratio)) < 1e-6;
+  };
+  // De mayor a menor: el primero que lo divide es el salto más grande.
+  const step = [...WEIGHT_STEPS].reverse().find(divides);
   return step ?? 1;
+}
+
+/**
+ * Rango de repeticiones del objetivo: '8-10' → { min: 8, max: 10 }, '10' →
+ * { min: 10, max: 10 }, '10-12/lado' → { min: 10, max: 12 }. null sin números
+ * o si es por tiempo ('30-45s'), donde no se sube de peso.
+ */
+export function targetRepRange(
+  targetReps?: string
+): { min: number; max: number } | null {
+  if (!targetReps || /\d+\s*(s\b|seg|sec|min)/i.test(targetReps)) return null;
+  const nums = targetReps.match(/\d+/g)?.map(Number);
+  if (!nums?.length) return null;
+  return { min: Math.min(...nums), max: Math.max(...nums) };
+}
+
+/**
+ * Doble progresión: si la vez anterior TODAS las series (las del plan, sin
+ * saltadas ni extras) llegaron al tope del rango, toca subir. Propone el peso
+ * de la primera serie más el salto de siempre del ejercicio, con el mínimo
+ * del rango. null si no toca (o no se puede decir: sin rango, por tiempo, sin
+ * peso, o con menos series que el plan).
+ */
+export function doubleProgressionSuggestion(
+  previousSets: ParsedSet[],
+  targetReps: string | undefined,
+  targetSets: number | undefined,
+  weightStep: number
+): { weight: number; reps: number } | null {
+  const range = targetRepRange(targetReps);
+  if (!range) return null;
+  const done = previousSets.filter(
+    (s) => s.weight >= 0 && s.reps >= 0 && !s.extra
+  );
+  if (!done.length) return null;
+  if (targetSets && done.length < targetSets) return null;
+  const weight = done[0].weight;
+  if (!(weight > 0)) return null;
+  if (!done.every((s) => s.reps >= range.max)) return null;
+  return {
+    weight: Math.round((weight + weightStep) * 100) / 100,
+    reps: range.min,
+  };
 }

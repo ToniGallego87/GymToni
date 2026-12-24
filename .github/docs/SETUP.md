@@ -134,7 +134,8 @@ GymToni/
 │   ├── HistoryCard.tsx       ← Tarjeta de un día del historial (icono, título, fecha y dato a la derecha), compartida por Inicio y Cardio; `HistoryCardHeader` para los días de varias disciplinas
 │   ├── FitText.tsx           ← Texto que baja de letra lo justo para caber sin cortarse ni partir palabras (nombres de día, de ejercicio, de rutina…)
 │   ├── ExerciseInputField.tsx← Registro serie a serie (60x8 → ➕)
-│   ├── ExerciseFormRow.tsx   ← Popup de edición de un ejercicio (crear rutina y editar día)
+│   ├── ExerciseEditorModal.tsx ← Popup de edición de un ejercicio (crear rutina, editar día y adicional del registro)
+│   ├── ExerciseTileGrid.tsx  ← Casillas de ejercicios: ruleta del registro (con su fila de puntos) y cuadrícula de la ficha de rutina
 │   ├── CardioInputField.tsx  ← Registro de cardio por disciplina
 │   ├── GymIcon.tsx / DayAccentIcon.tsx ← Iconos de grupo muscular por día
 │   ├── Avatar.tsx            ← Foto de perfil (fuente única de las pantallas sociales)
@@ -183,7 +184,8 @@ GymToni/
 │   └── parsers.ts, progress.ts, weeks.ts, exerciseProgress.ts, routines.ts,
 │       cardio.ts, achievements.ts (póster semanal), badges.ts (logros de Perfil),
 │       challenges.ts (retos semanales), level.ts (nivel permanente de la cuenta),
-│       awards.ts (cola de premios: reto / logro / nivel)…
+│       awards.ts (cola de premios: reto / logro / nivel),
+│       plates.ts (discos por lado de la barra)…
 ├── lib/__tests__/            ← Tests Jest de la lógica pura
 ├── types/index.ts            ← Tipos centralizados
 ├── data/

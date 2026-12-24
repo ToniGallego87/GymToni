@@ -65,6 +65,7 @@ import {
   buildWorkoutImprovement,
   getExerciseStrengthScore,
   hasScoringSets,
+  shiftExerciseTimestamps,
   workoutDurationMinutes,
 } from '@lib/progress';
 
@@ -127,7 +128,17 @@ export function DetailScreen({
     const createdAt = combineDateWithTime(date, baseCreatedAt);
     dispatch({
       type: 'UPDATE_WORKOUT_LOG',
-      payload: { ...log, date, createdAt, updatedAt: Date.now() },
+      payload: {
+        ...log,
+        date,
+        createdAt,
+        // Las horas de los ejercicios van con el entreno (si no, sin duración).
+        exercises: shiftExerciseTimestamps(
+          log.exercises ?? [],
+          createdAt - baseCreatedAt
+        ),
+        updatedAt: Date.now(),
+      },
     });
     setCurrentDate(date);
   };

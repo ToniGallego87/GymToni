@@ -67,6 +67,7 @@ import {
   routineAuthorId,
   routineIntensity,
   restoreArchivedDay,
+  routineHasWorkouts,
   routineStatus,
 } from '@lib/routines';
 import { useSession } from '@lib/cloud/auth';
@@ -224,7 +225,7 @@ export function RoutineDetailScreen({
   // Rutina cerrada: tiene entrenamientos y ya no es la activa (misma regla que
   // la tarjeta "Rutina Cerrada" de Inicio). No se permite editar su información.
   const isClosed =
-    state.logs.some((log) => log.routineId === currentRoutine.id) &&
+    routineHasWorkouts(currentRoutine.id, state.logs) &&
     currentRoutine.id !== state.activeRoutineId;
 
   // Rutina traída de la comunidad: es de otra persona, así que aquí se consulta
@@ -248,9 +249,7 @@ export function RoutineDetailScreen({
   const canEdit = !isLinked;
   const showsEditableName = isEditing && canEdit && !isClosed;
   // Se borra con la regla de la lista de Rutinas: solo sin entrenamientos.
-  const canDelete = !state.logs.some(
-    (log) => log.routineId === currentRoutine.id
-  );
+  const canDelete = !routineHasWorkouts(currentRoutine.id, state.logs);
   // Subtítulo de la barra: el estado de la rutina (el rótulo de su tarjeta en
   // Rutinas) y cuántos días tiene.
   const status = routineStatus(
@@ -854,12 +853,28 @@ export function RoutineDetailScreen({
 
           {/* Plegado, lo único que se dice del contenido: cuántos
                 ejercicios hay. A la derecha del todo, que es donde se busca
-                un número en una fila que empieza por un nombre. */}
-          {!expanded && (
-            <Text style={styles.dayCount} numberOfLines={1}>
-              {exerciseCountLabel(day)}
-            </Text>
-          )}
+                un número en una fila que empieza por un nombre. Y el chevron
+                que dice que la cabecera abre (como en Inicio y Cardio): es
+                parte de la misma cabecera, no un control aparte. */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.dayHeaderRight,
+              pressed && styles.buttonPressed,
+            ]}
+            onPress={() => toggleDay(day)}
+            importantForAccessibility="no"
+          >
+            {!expanded && (
+              <Text style={styles.dayCount} numberOfLines={1}>
+                {exerciseCountLabel(day)}
+              </Text>
+            )}
+            <MaterialCommunityIcons
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color={accent}
+            />
+          </Pressable>
           {isEditing && canEdit && (
             <Pressable
               style={({ pressed }) => [
@@ -986,32 +1001,35 @@ export function RoutineDetailScreen({
           </Animated.View>
         )}
 
-        {/* Peldaño de pliegue al pie de la tarjeta: la MISMA barra con
-              chevron que cierra las tarjetas de la pantalla de registro. Va
-              la última porque es el borde inferior del bloque. */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.collapseBar,
-            pressed && styles.collapseBarPressed,
-          ]}
-          onPress={() => toggleDay(day)}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? t('Plegar día') : t('Desplegar día')}
-        >
-          <LinearGradient
-            colors={theme.gradients.heroStep}
-            locations={STEP_SHADE_STOPS}
-            start={{ x: 0, y: 1 }}
-            end={{ x: 0, y: 0 }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-          <MaterialCommunityIcons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={24}
-            color={accent}
-          />
-        </Pressable>
+        {/* Peldaño de pliegue al pie de la tarjeta, solo con el día abierto:
+              cierra un día largo sin volver arriba. Plegado sobraba (la
+              cabecera ya abre, con su chevron). Va el último porque es el
+              borde inferior del bloque. */}
+        {expanded && (
+          <Pressable
+            style={({ pressed }) => [
+              styles.collapseBar,
+              pressed && styles.collapseBarPressed,
+            ]}
+            onPress={() => toggleDay(day)}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? t('Plegar día') : t('Desplegar día')}
+          >
+            <LinearGradient
+              colors={theme.gradients.heroStep}
+              locations={STEP_SHADE_STOPS}
+              start={{ x: 0, y: 1 }}
+              end={{ x: 0, y: 0 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <MaterialCommunityIcons
+              name="chevron-up"
+              size={24}
+              color={accent}
+            />
+          </Pressable>
+        )}
       </Animated.View>
     );
   };
@@ -1490,7 +1508,7 @@ export function RoutineDetailScreen({
           </View>
         }
       >
-        <Text style={styles.fieldLabel}>{t('Nombre del día:')}</Text>
+        <Text style={styles.fieldLabel}>{t('Nombre del día')}</Text>
         <TextInput
           style={styles.fieldInput}
           placeholder={t('Ej: Push pesado')}
@@ -1499,7 +1517,7 @@ export function RoutineDetailScreen({
           onChangeText={setDayNameInput}
           maxLength={DAY_TITLE_MAX_LENGTH}
         />
-        <Text style={styles.fieldLabel}>{t('Icono:')}</Text>
+        <Text style={styles.fieldLabel}>{t('Icono')}</Text>
         <GymIconGrid
           style={styles.iconGrid}
           activeIcon={dayIconShown}
@@ -1536,7 +1554,7 @@ export function RoutineDetailScreen({
           </View>
         }
       >
-        <Text style={styles.fieldLabel}>{t('Nombre:')}</Text>
+        <Text style={styles.fieldLabel}>{t('Nombre')}</Text>
         <TextInput
           style={styles.fieldInput}
           placeholder={t('Nombre de la rutina')}
@@ -1545,7 +1563,7 @@ export function RoutineDetailScreen({
           onChangeText={setNameInput}
           maxLength={ROUTINE_NAME_MAX_LENGTH}
         />
-        <Text style={styles.fieldLabel}>{t('Descripción:')}</Text>
+        <Text style={styles.fieldLabel}>{t('Descripción')}</Text>
         <TextInput
           style={styles.fieldInput}
           placeholder={t('Descripción (opcional)')}
@@ -2013,8 +2031,8 @@ const makeStyles = () =>
       marginBottom: 10,
       gap: 8,
     },
-    // Plegado no hay nada debajo salvo el peldaño del pliegue: el hueco de 10
-    // solo hacía la tarjeta más alta sin separar nada.
+    // Plegado no hay nada debajo: el hueco de 10 solo hacía la tarjeta más
+    // alta sin separar nada.
     dayHeaderCollapsed: {
       marginBottom: 0,
     },
@@ -2030,6 +2048,13 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'center',
       flex: 1,
+    },
+    // Recuento (plegado) + chevron: el lado derecho de la cabecera.
+    dayHeaderRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      alignSelf: 'stretch',
     },
     dayIconButton: {
       marginRight: 10,

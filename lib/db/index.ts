@@ -29,7 +29,7 @@ import {
   rowsToAppData,
 } from './mappers';
 import { SCHEMA_SQL, SCHEMA_VERSION } from './schema';
-import { cardioEntriesFromRaw } from '../cardio';
+import { CARDIO_ONLY_DAY_ID, cardioEntriesFromRaw } from '../cardio';
 import { generateId } from '../utils';
 import { seedRestDuration } from '../restTimerStore';
 import { getSpaceFile } from '../dataSpace';
@@ -847,6 +847,11 @@ async function upsertDayWithExercises(
   }
 }
 
+// Entrenos de fuerza (no el cardio suelto, que lleva la rutina activa de ese
+// día pero no es suyo): los que se van al borrar una rutina.
+const STRENGTH_LOG_SQL = `cardio_only = 0 AND (workout_days_id IS NULL OR workout_days_id <> '${CARDIO_ONLY_DAY_ID}')`;
+const STRENGTH_LOG_SQL_WL = `wl.cardio_only = 0 AND (wl.workout_days_id IS NULL OR wl.workout_days_id <> '${CARDIO_ONLY_DAY_ID}')`;
+
 // Borra la rutina y su historial asociado (igual que el reducer).
 export async function dbDeleteRoutine(routineId: string): Promise<void> {
   const db = await getDb();
@@ -857,24 +862,25 @@ export async function dbDeleteRoutine(routineId: string): Promise<void> {
       `DELETE FROM log_sets WHERE exercise_logs_id IN (
          SELECT el.id FROM exercise_logs el
          JOIN workout_logs wl ON el.workout_logs_id = wl.id
-         WHERE wl.routines_id = ?)`,
+         WHERE wl.routines_id = ? AND ${STRENGTH_LOG_SQL_WL})`,
       [routineId]
     );
     await txn.runAsync(
-      'DELETE FROM exercise_logs WHERE workout_logs_id IN (SELECT id FROM workout_logs WHERE routines_id = ?)',
+      `DELETE FROM exercise_logs WHERE workout_logs_id IN (SELECT id FROM workout_logs WHERE routines_id = ? AND ${STRENGTH_LOG_SQL})`,
       [routineId]
     );
     await txn.runAsync(
-      'DELETE FROM cardio_entries WHERE workout_logs_id IN (SELECT id FROM workout_logs WHERE routines_id = ?)',
+      `DELETE FROM cardio_entries WHERE workout_logs_id IN (SELECT id FROM workout_logs WHERE routines_id = ? AND ${STRENGTH_LOG_SQL})`,
       [routineId]
     );
     await txn.runAsync(
-      'DELETE FROM cardio_logs WHERE workout_logs_id IN (SELECT id FROM workout_logs WHERE routines_id = ?)',
+      `DELETE FROM cardio_logs WHERE workout_logs_id IN (SELECT id FROM workout_logs WHERE routines_id = ? AND ${STRENGTH_LOG_SQL})`,
       [routineId]
     );
-    await txn.runAsync('DELETE FROM workout_logs WHERE routines_id = ?', [
-      routineId,
-    ]);
+    await txn.runAsync(
+      `DELETE FROM workout_logs WHERE routines_id = ? AND ${STRENGTH_LOG_SQL}`,
+      [routineId]
+    );
     await txn.runAsync(
       'DELETE FROM exercises WHERE workout_days_id IN (SELECT id FROM workout_days WHERE routines_id = ?)',
       [routineId]
@@ -933,6 +939,13 @@ export async function dbUpsertWorkoutLog(log: WorkoutLog): Promise<void> {
     ]);
     await txn.runAsync('DELETE FROM workout_logs WHERE id = ?', [log.id]);
     await insertLogRows(txn, log);
+    // Solo cuenta el último cambio del entreno (la entrada lleva el log
+    // entero), como con las notas: el autoguardado escribe en cada serie y
+    // cada una subía el entreno completo otra vez.
+    await txn.runAsync(
+      "DELETE FROM sync_outbox WHERE entity = 'workout_log' AND entity_id = ? AND op = 'upsert'",
+      [log.id]
+    );
     await enqueueOutbox(
       txn,
       'workout_log',

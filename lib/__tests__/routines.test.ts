@@ -9,6 +9,7 @@ import {
   linkPublicRoutine,
   refreshLinkedRoutine,
   routineAuthorId,
+  routineHasWorkouts,
   routineIntensity,
   routineStatus,
   sortRoutinesForList,
@@ -338,6 +339,25 @@ describe('situación, cierre y orden de la lista', () => {
     expect(routineStatus(activa, logs, 'activa')).toBe('active');
     expect(routineStatus(cerrada, logs, 'activa')).toBe('closed');
     expect(routineStatus(nueva, logs, 'activa')).toBe('prepared');
+  });
+
+  it('el cardio suelto no estrena ni cierra una rutina', () => {
+    const vieja = makeRoutine('vieja', 10);
+    const cardio = { ...makeLog('c1', 'vieja', 100), cardioOnly: true };
+    const cardioPorDia = {
+      ...makeLog('c2', 'vieja', 200),
+      dayId: '__cardio_only__',
+    };
+    const logs = [cardio, cardioPorDia];
+
+    expect(routineHasWorkouts('vieja', logs)).toBe(false);
+    expect(routineStatus(vieja, logs, 'otra')).toBe('prepared');
+    expect(lastTrainedByRoutine(logs).get('vieja')).toBeUndefined();
+    // Con un entreno de fuerza, sí.
+    const conFuerza = [...logs, makeLog('l1', 'vieja', 50)];
+    expect(routineHasWorkouts('vieja', conFuerza)).toBe(true);
+    expect(routineStatus(vieja, conFuerza, 'otra')).toBe('closed');
+    expect(lastTrainedByRoutine(conFuerza).get('vieja')).toBe(50);
   });
 
   it('la fecha de cierre es la del último entrenamiento', () => {

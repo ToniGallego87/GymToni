@@ -2,6 +2,9 @@ import {
   parseSeriesString,
   formatParsedSet,
   formatSeriesString,
+  isSkippedSet,
+  loggedSetsOf,
+  planSetCount,
 } from '../parsers';
 
 describe('serie extra en el texto (rawInput)', () => {
@@ -72,5 +75,44 @@ describe('formatParsedSet', () => {
 
   it('muestra guion para sets centinela', () => {
     expect(formatParsedSet({ weight: -1, reps: -1 })).toBe('—');
+  });
+});
+
+describe('series de un ejercicio guardado (loggedSetsOf)', () => {
+  it('manda lo parseado', () => {
+    const parsedSets = [{ weight: 60, reps: 8 }];
+    expect(loggedSetsOf({ parsedSets, rawInput: '99x1' })).toBe(parsedSets);
+  });
+
+  it('sin parseadas, las del texto (un registro viejo)', () => {
+    expect(loggedSetsOf({ parsedSets: [], rawInput: '60x8, 65x6' })).toEqual([
+      { weight: 60, reps: 8 },
+      { weight: 65, reps: 6 },
+    ]);
+  });
+
+  it('nada, un guion o un texto vacío no dan series', () => {
+    expect(loggedSetsOf(null)).toEqual([]);
+    expect(loggedSetsOf(undefined)).toEqual([]);
+    expect(loggedSetsOf({ rawInput: '-' })).toEqual([]);
+    expect(loggedSetsOf({ rawInput: '  ' })).toEqual([]);
+  });
+});
+
+describe('series saltadas y del plan', () => {
+  it('saltada es la de -1 en peso o reps', () => {
+    expect(isSkippedSet({ weight: -1, reps: -1 })).toBe(true);
+    expect(isSkippedSet({ weight: 0, reps: 10 })).toBe(false);
+  });
+
+  it('las del plan cuentan las saltadas y no las extra', () => {
+    expect(
+      planSetCount([
+        { weight: 60, reps: 8 },
+        { weight: -1, reps: -1 },
+        { weight: 55, reps: 10, extra: true },
+      ])
+    ).toBe(2);
+    expect(planSetCount(undefined)).toBe(0);
   });
 });

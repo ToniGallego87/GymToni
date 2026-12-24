@@ -202,7 +202,11 @@ function buildTheme(mode: ThemeMode) {
         ? ['#FFD858', '#F7C21A', '#E0A50C']
         : ['#F9D85A', '#F7CC3D', '#E0B226']) as [string, string, string],
       success: ['#7CD99A', '#52C878', '#3DA866'] as [string, string, string],
-      danger: ['#F59898', '#F06A6A', '#D85151'] as [string, string, string],
+      // De día, rojo profundo (base = `error` de día): la tinta es blanca
+      // (`onDanger`) y sobre el rojo claro de noche no llegaba a 4,5:1.
+      danger: (mode === 'light'
+        ? ['#D24545', '#C93B3B', '#A82F2F']
+        : ['#F59898', '#F06A6A', '#D85151']) as [string, string, string],
       warning: ['#FFC97A', '#FFB347', '#F2982C'] as [string, string, string],
       amber: (mode === 'light'
         ? ['#FFC94F', '#F0A81C', '#C98505']

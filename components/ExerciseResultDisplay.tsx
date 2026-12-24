@@ -3,7 +3,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ParsedSet } from '../types';
-import { parseSeriesString, formatParsedSet } from '@lib/parsers';
+import { formatParsedSet, loggedSetsOf } from '@lib/parsers';
 import { getSetPerformanceScore } from '@lib/progress';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -85,12 +85,7 @@ export function ExerciseResultDisplay({
     same: theme.colors.textSecondary,
     missing: theme.colors.textMuted,
   };
-  const effectiveParsedSets =
-    parsedSets && parsedSets.length > 0
-      ? parsedSets
-      : rawInput && rawInput !== '-' && rawInput.trim()
-      ? parseSeriesString(rawInput)
-      : [];
+  const effectiveParsedSets = loggedSetsOf({ parsedSets, rawInput });
 
   // Sin sesión anterior con la que comparar, la mitad de la tarjeta serían
   // placeholders ("—" y glifos "·"): se colapsa a una sola columna ("lo que
@@ -118,9 +113,7 @@ export function ExerciseResultDisplay({
     return Array.from({ length: count }).map((_, i) => ({
       currentText: text(current[i]),
       previousText: text(previous[i]),
-      status: isExtra
-        ? null
-        : compareSetPerformance(current[i], previous[i]),
+      status: isExtra ? null : compareSetPerformance(current[i], previous[i]),
       isExtra,
     }));
   };
@@ -257,7 +250,22 @@ export function ExerciseResultDisplay({
         </View>
       ))}
 
-      {!!notes && <Text style={styles.notes}>{notes}</Text>}
+      {/* La nota del ejercicio, con su chincheta (la de la sesión lleva hoja). */}
+      {!!notes && (
+        <View
+          style={styles.notesRow}
+          accessible
+          accessibilityLabel={`${t('Nota del ejercicio')}: ${notes}`}
+        >
+          <MaterialCommunityIcons
+            name="pin-outline"
+            size={13}
+            color={theme.colors.textSecondary}
+            style={styles.notesIcon}
+          />
+          <Text style={styles.notes}>{notes}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -407,11 +415,20 @@ const makeStyles = () =>
       lineHeight: 23,
     },
 
-    notes: {
+    notesRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 6,
       marginTop: 8,
       paddingTop: 8,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
+    },
+    notesIcon: {
+      marginTop: 2,
+    },
+    notes: {
+      flex: 1,
       fontSize: 12,
       color: theme.colors.textSecondary,
       fontStyle: 'italic',

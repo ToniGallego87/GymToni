@@ -13,7 +13,7 @@ import {
   reconcileCardioEntries,
   sameCardioEntry,
 } from './cardio';
-import { parseSeriesString } from './parsers';
+import { isSkippedSet, loggedSetsOf, parseSeriesString } from './parsers';
 import { sanitizeExerciseNotes } from './exerciseNotes';
 
 /**
@@ -39,9 +39,7 @@ export function ensureParsedSets(logs: WorkoutLog[]): WorkoutLog[] {
     ...log,
     exercises: (log.exercises || []).map((exercise) => ({
       ...exercise,
-      parsedSets: exercise.parsedSets?.length
-        ? exercise.parsedSets
-        : parseSeriesString(exercise.rawInput || ''),
+      parsedSets: loggedSetsOf(exercise),
     })),
   }));
 }
@@ -66,10 +64,6 @@ function rawEntries(rawInput: string): string[] {
     .split(',')
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
-}
-
-function isSkippedSet(set: ParsedSet): boolean {
-  return set.weight === -1 || set.reps === -1;
 }
 
 /**

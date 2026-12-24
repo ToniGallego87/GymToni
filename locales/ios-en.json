@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "GymBro uses your photos so you can choose your profile picture."
+  }
+}

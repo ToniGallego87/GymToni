@@ -21,6 +21,96 @@ aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
 
+- [ ] **Lectores de pantalla y letra grande del sistema** — hecho en código
+      (2026-12-23). Probado en el móvil (2026-12-23): botones, rejilla de iconos (nombre y elegido), ruleta y "Volver" se anuncian bien, y con la letra del sistema al 130 % y al 200 % la cifra de peso/reps no se corta. La cabecera de semana de Inicio y "Cargar más" se leían con los glifos de los iconos ("Semana 8, , 1,8%, "): corregido el 2026-12-24 con etiqueta propia ("Semana 8, Sube 1,8 %, 3 de 5 días") y probado. Falta: el reloj del descanso y los avisos (`Toast`) con TalkBack (hace falta meter una serie), y la cabecera de "Progreso / semana" (`ChartCard`), que aún lee los glifos. Las piezas
+      compartidas no dicen qué son: `Button` (todos los botones de los
+      popups) no lleva rol de botón ni estado "desactivado", "Volver" tampoco,
+      la rejilla de iconos del día no dice el nombre del icono ni cuál está
+      elegido, las tarjetas del historial no son "botón" y la cabecera de cada
+      semana de Inicio no dice si está desplegada. Los avisos (`Toast`: "Serie
+      borrada · Deshacer", "Récord") no se anuncian, y una serie saltada se
+      lee "guion". Con la letra del sistema al 130 % o más, la cifra de peso y
+      reps (30 px en una caja fija de 56) y el reloj del descanso se cortan:
+      tope de escala en esas cifras, que ya son grandes.
+      **Por qué:** con TalkBack la app se usa a ciegas (botones sin nombre ni
+      estado), y quien sube la letra del móvil no ve la cifra que va a guardar.
+      **Archivos:** `components/Button.tsx:69`,
+      `components/FloatingBackButton.tsx:51`, `components/GymIconGrid.tsx:32`,
+      `components/HistoryCard.tsx:35`, `features/workout/HomeScreen.tsx:1165`,
+      `components/Toast.tsx`, `components/LoadMoreButton.tsx:51`,
+      `components/ExerciseInputField.tsx:559` (burbuja "—") y `:1463`
+      (`bigInput`), `features/workout/WorkoutLogScreen.tsx:2694` (`timerText`).
+      **Esfuerzo:** bajo.
+- [x] **Botón rojo legible en el tema día** — hecho en código y
+      probado en el móvil (2026-12-23, f43d4924). `gradients.danger` es el mismo
+      rojo claro en los dos temas y de día lleva tinta blanca (`onDanger`):
+      ≈ 3:1 sobre `#F06A6A`, por debajo del 4,5:1 del texto normal ("Eliminar",
+      "Borrar datos", "Eliminar la cuenta"). Darle al día una terna más
+      profunda (base `#C93B3B`, el `error` de día: ≈ 5:1), como ya tienen
+      `primary` y `amber`.
+      **Por qué:** las acciones que no tienen vuelta atrás son justo las que
+      peor se leen con luz fuerte.
+      **Archivos:** `lib/theme.ts` (`gradients.danger`),
+      `components/Button.tsx:36`.
+      **Esfuerzo:** bajo.
+- [x] **Saltar un ejercicio se puede deshacer** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24, f43d4924): "Deshacer" tras "Saltar resto" devuelve las series y el ejercicio elegido. "Saltar ejercicio" / "Saltar
+      resto" del ⋯ rellena con "—" las series que faltan y pasa al siguiente
+      sin vuelta atrás; para recuperarlo hay que borrar los guiones uno a uno
+      con su ×. La × de una serie ya da "Serie borrada · Deshacer": el mismo
+      aviso aquí ("Ejercicio saltado · Deshacer"), que deja las series y el
+      ejercicio elegido como estaban.
+      **Por qué:** el ⋯ está pegado a la cabecera del panel y saltar por error
+      a mitad de entreno es fácil; deshacer cuesta un toque.
+      **Archivos:** `features/workout/WorkoutLogScreen.tsx:1260`
+      (`handleFinishExercise`), `:1096` (`showUndo`).
+      **Esfuerzo:** bajo.
+- [x] **La nota del ejercicio, con la chincheta en todas partes** — hecho en código y
+      probado en el móvil (2026-12-23, f43d4924). En el
+      panel y en el ⋯ la nota del ejercicio lleva chincheta (`pin-outline`)
+      para no confundirse con la de la sesión, pero la casilla de la ruleta
+      la marca con `note-text` (el icono de la nota de la sesión) y el
+      Detalle de un entreno la pinta en cursiva sin ningún icono.
+      **Por qué:** dos notas que guardan cosas distintas (la del ejercicio se
+      repite cada semana) tienen que verse distintas en todas las pantallas.
+      **Archivos:** `components/ExerciseTileGrid.tsx:919`,
+      `components/ExerciseResultDisplay.tsx:260`.
+      **Esfuerzo:** bajo.
+- [x] **Registro: los mismos nombres y topes que el resto de la app** — hecho en código
+      (2026-12-23), probado en el móvil (2026-12-23) el rótulo del ⋯ ("Temporizador de descanso"), y el tope de 2.000 de la nota de sesión (2026-12-24, +prueba5: a la nube llega cortada en 2.000). El ⋯
+      de la barra dice "Modificar temporizador" y abre un popup titulado
+      "Temporizador de descanso", que es como se llama también en
+      Configuración: el ⋯ pasa a decir "Temporizador de descanso". Y la nota de
+      la sesión corta a 280 letras sin avisar, mientras la del ejercicio
+      admite 2.000 (la nube no tiene tope para ninguna): el mismo tope en las
+      dos.
+      **Por qué:** una opción que se llama distinto en cada sitio parece otra
+      cosa, y una nota que deja de escribir sin aviso parece un fallo.
+      **Archivos:** `features/workout/WorkoutLogScreen.tsx:2284` (rótulo del
+      ⋯), `:2194` (`maxLength` de la nota), `lib/exerciseNotes.ts`
+      (`EXERCISE_NOTE_MAX_LENGTH`), `components/RestTimerModal.tsx:40`.
+      **Esfuerzo:** bajo.
+- [x] **Puntos de la ruleta más fáciles de tocar** — hecho en código y
+      probado en el móvil (2026-12-23, f43d4924). Tocando 45 px por debajo de cada punto se elige el ejercicio correcto. Cada punto de la fila de
+      ejercicios (4 o más) es un blanco de 24 × 24 dp (`DOT_HIT`), la mitad
+      del mínimo recomendado. Ampliar el área táctil en vertical (`hitSlop`)
+      sin cambiar el ancho, para que sigan cabiendo 12 ejercicios en una
+      fila.
+      **Por qué:** se tocan de pie, entre series y con prisa; fallar el punto
+      abre otro ejercicio.
+      **Archivos:** `components/ExerciseTileGrid.tsx:92`, `:772`.
+      **Esfuerzo:** bajo.
+- [x] **Ficha de la rutina: etiquetas como en el resto de popups** — hecho en código y
+      probado en el móvil (2026-12-23, f43d4924). Los
+      popups "Editar día" y "Editar rutina" rotulan sus campos con dos puntos
+      ("Nombre del día:", "Icono:", "Nombre:", "Descripción:") y el de
+      compartir de la misma pantalla dice "Nombre visible", sin ellos, igual
+      que el resto de la app. Quitar los dos puntos (y sus traducciones).
+      **Por qué:** es la única pantalla que lo hace, y en el mismo archivo
+      conviven las dos formas.
+      **Archivos:** `features/workout/RoutineDetailScreen.tsx:1493`, `:1502`,
+      `:1539`, `:1548` (frente a `:1649`), `lib/i18n.ts:665`, `:695`.
+      **Esfuerzo:** bajo.
 - [ ] **[iOS] Vibración y teclado que funcionen en iPhone** — hecho en código
       (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
       con `expo-haptics`; teclado con `automaticallyAdjustKeyboardInsets` en
@@ -48,6 +138,24 @@ aquí hasta que se prueba lo que dice que falta.
 
 ## Funcionalidades a simplificar
 
+- [x] **Días de la rutina: un solo sitio para plegar** — hecho en código
+      (2026-12-23) y probado en el móvil en la rutina propia (2026-12-23) y en una pública (2026-12-24): chevron en la cabecera, peldaño solo con el día abierto, "Plegar día" / "Desplegar día". Cada día se pliega
+      desde la cabecera (sin ninguna señal de que se pueda) y desde un peldaño
+      con chevron de 26 dp al pie, que también sale con el día plegado: una
+      tarjeta cerrada enseña dos controles para lo mismo, y el que parece
+      botón es el de abajo. Pasar el chevron a la cabecera, a la derecha junto
+      al recuento, y dejar el peldaño solo con el día abierto, para cerrarlo
+      sin volver arriba. Igual en la rutina pública, que copia el patrón.
+      **Por qué:** la justificación del peldaño ("la misma barra que el
+      registro") ya no vale: el registro ya no tiene esa barra, y el resto de
+      plegables (Inicio, Cardio, gráficas) llevan el chevron en la cabecera.
+      Con él arriba se ve que la cabecera abre, y la tarjeta plegada queda en
+      una sola fila. No se pierde nada: abrir y cerrar siguen en los dos
+      sitios donde hacen falta.
+      **Archivos:** `features/workout/RoutineDetailScreen.tsx:821` (cabecera),
+      `:992` (peldaño), `:2063` (estilo),
+      `features/workout/PublicRoutineScreen.tsx:775`, `:832`.
+      **Esfuerzo:** bajo.
 - [ ] **Cardio: dejar de escribir `raw_input`** — las entradas ya mandan
       (`CardioInputField` las edita), pero el texto se sigue escribiendo y, si
       no cuadra con las filas, manda al leer: un móvil con la 0.9.0 o anterior
@@ -158,34 +266,85 @@ primero porque sin ellas no se publica.
       **Archivos:** `app/_layout.tsx`, `app/App.tsx` (arranque),
       `android/app/build.gradle` (source maps de Hermes).
       **Esfuerzo:** bajo.
-- [x] **El nivel no debe bajar el XP de la nube** — hecho en código (no se
-      sube hasta haber leído el perfil de la nube en la sesión, marca
-      `fromCloud` de `useMyProfile`; tampoco con datos de otro espacio ni,
-      en una cuenta recién entrada, antes de su primer sync completo,
-      `awaitingCloud`). Probado en el móvil (2026-12-22, f43d4924) subiendo
-      a mano el XP de la nube como si viniera de otro móvil: en frío con red,
-      y en frío en modo avión hasta 3 min después de volver la red, la nube
-      se queda con el mayor; con la nube por detrás, la app la corrige en
-      menos de 15 s.
-      **Por qué:** quien entrena en dos móviles no debería ver su nivel
-      público bajar (ni que lo vean otros).
-      **Archivos:** `hooks/useAccountLevel.ts:217-251`,
-      `hooks/useMyProfile.ts:57` (`readCachedProfile`).
-      **Esfuerzo:** bajo (probar).
-- [x] **Limpiar el móvil cuando la sesión se cierra sola** — hecho en código
-      (un `SIGNED_OUT` que no pidió el usuario limpia el perfil y las copias
-      sociales y cambia al espacio sin cuenta). Probado en el móvil
-      (2026-12-22, f43d4924): con las sesiones revocadas desde fuera
-      (`/auth/v1/logout?scope=global`) la app sale sola al ir a renovar el
-      token (50 min después; dura 60) y queda vacía, también en frío: Perfil
-      "Sin cuenta" sin nombre ni foto y Comunidad sin nada de la cuenta. Al
-      volver a entrar está todo (rutinas, entrenos, nivel, seguidores).
-      **Por qué:** el nombre, la foto y lo visto en Comunidad de una cuenta
-      cerrada o borrada no deben seguir en un móvil.
-      **Archivos:** `lib/cloud/auth.ts:48` (`onAuthStateChange`),
-      `lib/socialCache.ts` (`clearSocialCache`), `hooks/useMyProfile.ts`
-      (`useForgetSignedOutAccount`).
-      **Esfuerzo:** bajo (probar).
+- [x] **[Bug] Cambiar la fecha en el Detalle y luego "Editar" la deshace** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24, +prueba5): "Editar" abre el registro con la fecha nueva. Al probarlo salió otro fallo, ya arreglado: el entreno movido de día perdía la duración, porque las horas de sus ejercicios no se movían con la fecha (`shiftExerciseTimestamps`). El Detalle guarda la fecha nueva, pero la pantalla sigue con la copia
+      del entreno con la que se abrió: "Editar" abre el registro con la fecha
+      vieja y el primer autoguardado (meter o borrar una serie) la devuelve a
+      la de antes, sin aviso. Lo mismo al volver al Detalle desde "Ver
+      evolución" de un ejercicio. Darle al Detalle, a "Editar" y a esa vuelta
+      el entreno vivo, como ya hace `goBackTo`.
+      **Por qué:** corregir la fecha de un entreno olvidado y luego una serie
+      es justo el caso de uso del Detalle, y se pierde la corrección.
+      **Archivos:** `app/App.tsx:1814-1851` (Detalle, `onEdit`,
+      `onOpenExerciseProgress`), `app/App.tsx:917` (`backFromExerciseProgress`).
+      **Esfuerzo:** bajo.
+- [x] **[Bug] El autoguardado del registro llena la nube de filas borradas** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24, +prueba5): en la nube quedan 6 ejercicios, ninguno borrado, con ids estables y series `ejercicio:n`. Cada autoguardado da un id NUEVO a cada ejercicio del entreno
+      (`generateId()` al montar el log), y de él sale el de cada serie
+      (`exerciseLogId:orden`): en la nube, cada serie metida marca como
+      borradas todas las filas de ejercicios y series del entreno y las vuelve
+      a crear (un día de 8 ejercicios y 24 series deja cientos de filas
+      muertas, que otros móviles bajan en cada pull). Y la nota de la sesión
+      guarda el entreno entero en cada tecla (SQLite y una entrada en la cola
+      por letra, que sube el entreno completo). Arreglo: id fijo por ejercicio
+      durante la sesión (el del log si ya existía), la nota de la sesión con
+      la misma pausa que la del ejercicio (600 ms y al salir) y la cola
+      guardando solo el último cambio de cada entreno, como ya hace con las
+      notas.
+      **Por qué:** el sync tarda y gasta datos en proporción a esas filas, y
+      escribir una nota de 100 letras eran 100 subidas.
+      **Archivos:** `features/workout/WorkoutLogScreen.tsx:1316` (id del
+      ejercicio), `:1448-1465` (guardado de la nota), `lib/db/index.ts:936`
+      (cola de `workout_log`), `lib/db/mappers.ts:284` (id de la serie),
+      `lib/cloud/sync.ts:393` (`reconcileChildren`).
+      **Esfuerzo:** bajo.
+- [ ] **[Bug] El cardio suelto cuenta como entreno de la rutina** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24, +prueba5): la rutina con solo cardio sale "Sin estrenar" (no "Cerrada") al estrenar otra, se puede borrar y su cardio suelto se queda, en el móvil y en la nube. Falta solo mirar el "Sem N" del Calendario. Una sesión
+      de "Solo cardio" se guarda con la rutina activa como `routineId`, y
+      varias pantallas preguntan "¿tiene entrenos esta rutina?" sin
+      descontarla: una rutina en la que solo se ha hecho cardio sale
+      "Cerrada" al estrenar otra (no se puede borrar ni cambiar el nombre) e
+      Inicio la enseña como "Rutina cerrada"; y el Calendario numera las
+      semanas ("Sem N") contando el cardio, así que un bloque de solo cardio
+      corre la numeración frente a la de Inicio. Una sola pregunta, "¿tiene
+      entrenos de fuerza?", en todas; y borrar una rutina no se lleva el
+      cardio suelto que cuelga de ella (en el móvil ni en la nube).
+      **Por qué:** quien hace cardio antes de empezar la rutina se la
+      encuentra bloqueada, y el Calendario y el Inicio dicen semanas
+      distintas para el mismo entreno.
+      **Archivos:** `lib/routines.ts:380` (`lastTrainedByRoutine`) y `:398`
+      (`routineStatus`), `features/workout/CalendarScreen.tsx:148`,
+      `features/workout/HomeScreen.tsx:281`,
+      `features/workout/RoutineDetailScreen.tsx:226`, `:251`,
+      `features/workout/PublicRoutineScreen.tsx:589`,
+      `features/workout/WorkoutContext.tsx:41`, `:102` (borrado),
+      `lib/db/index.ts:851` (`dbDeleteRoutine`), `lib/cloud/sync.ts:290`
+      (`pushRoutineDelete`).
+      **Esfuerzo:** medio.
+- [x] **[Bug] "Serie extra" tras saltar el resto propone −1** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24, +prueba5): tras "Saltar resto", "Serie extra" propone 60×10 y añade "+60×10". Con un
+      ejercicio cerrado con "Saltar resto" (series "—", guardadas como −1),
+      "Serie extra" rellena peso y reps con −1 (la última serie metida) y
+      "Añadir" falla con "no pueden ser negativos". Sugerir desde la última
+      serie hecha de verdad, y si no hay, desde la vez anterior.
+      **Por qué:** la serie extra es justo para quien se lo pensó mejor tras
+      saltar.
+      **Archivos:** `components/ExerciseInputField.tsx:392`
+      (`getWeightPlaceholder`), `:422` (`getRepPlaceholder`).
+      **Esfuerzo:** bajo.
+- [x] **[Bug] La referencia de un entreno olvidado sale de entrenos
+      posteriores** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24): el 25 nov apuntado desde el Calendario toma "Anterior" y el peso del 19 nov (70×10 · 80×9 · 80×7), no de los de diciembre. Falta solo el caso de cambiarle la fecha a un entreno nuevo (guarda datos). Al apuntar un día pasado desde el Calendario (o al
+      cambiarle la fecha a uno nuevo), "Anterior", el peso sugerido y el % de
+      mejora toman la última vez que se hizo el ejercicio aunque sea DESPUÉS
+      de esa fecha (sin log previo, el tope es "infinito"). Los récords del
+      mismo panel ya miden solo contra lo anterior (`sessionTimestamp`): usar
+      el mismo tope.
+      **Por qué:** rellenar el lunes olvidado proponía el peso del jueves y
+      comparaba contra él.
+      **Archivos:** `features/workout/WorkoutLogScreen.tsx:1127`
+      (`getPreviousExerciseRuns`), `:857` (`sessionTimestamp`).
+      **Esfuerzo:** bajo.
 - [ ] **[Bug] Borrar, importar y restaurar con cuenta llegan a la nube** —
       hecho en código (2026-12-23) y probado en el móvil con +prueba3 y
       +prueba4 (2026-12-23), salvo con dos dispositivos. Antes "Borrar datos"
@@ -221,19 +380,42 @@ primero porque sin ellas no se publica.
       (`replaceCloudWithLocal`), `lib/backup.ts` (`runBackupBeforeReplace`),
       `features/workout/DataScreen.tsx`.
       **Esfuerzo:** bajo (probar) / medio (RPC).
-- [x] **[Bug] El sync no se reintenta al volver la red** — hecho en código
-      (2026-12-23) y probado en el móvil con la cuenta de Toni (2026-12-23,
-      f43d4924). Visto antes con +prueba4: al perder la red durante la
-      primera bajada, con la red de vuelta la app siguió vacía hasta mandarla
-      a segundo plano y volver. Ahora `useCloudSync` reintenta un sync
-      fallido o a medias a los 15 s, 30 s, 1 min… hasta 5 min, solo en primer
-      plano. Prueba: sync fallido en modo avión, 90 s sin red y, al devolverla,
-      "Sincronizado" al día en unos 40 s sin tocar nada (leído en
-      Configuración: abrir Datos y nube ya lanza un sync y falsea la prueba).
-      **Por qué:** quien entra en su cuenta con mala cobertura ve la app vacía
-      y puede pensar que ha perdido sus datos.
-      **Archivos:** `hooks/useCloudSync.ts` (`scheduleRetry`).
-      **Esfuerzo:** bajo (probar).
+- [ ] **Subir de peso cuando toca (doble progresión)** — hecho en código
+      (2026-12-23). Probado en el móvil (2026-12-23): "Sube: llegaste al tope de reps" sale solo donde toca. Pendiente de decidir: con series a pesos distintos la vez anterior (45×10 · 50×10) propone 50×8, el peso de la 1.ª serie + el salto, que es el de la 2.ª serie pero con menos reps. Y con saltos de 10 kg (40×10 · 50×10) proponía subir 1 kg: corregido el 2026-12-24 (`weightStepFromHistory` reduce un escalón mayor al salto de material que lo divide: 10 → 5) y probado (propone 45). Si la vez anterior
+      de este día todas las series llegaron al tope del rango de reps
+      ("8-10" y hiciste 10, 10, 10), el panel propone ya el peso siguiente
+      (el salto de siempre de ese ejercicio, `weightStepFromHistory`) con el
+      mínimo del rango, y lo dice en la línea de contexto ("Sube: llegaste al
+      tope de reps"). Sin rango, en descarga, por tiempo o sin peso, como
+      ahora.
+      **Por qué:** decidir cuándo subir es lo que más se piensa entre series;
+      hoy la app propone repetir lo de la última vez aunque ya toque subir.
+      **Archivos:** `components/ExerciseInputField.tsx:392`
+      (`getWeightPlaceholder`), `:680` (línea de contexto),
+      `lib/exerciseProgress.ts` (`weightStepFromHistory`, lógica pura con test).
+      **Esfuerzo:** medio.
+- [ ] **Resumen al completar el día** — hecho en código
+      (2026-12-23) y probado en el móvil (2026-12-24, +prueba5): sale "2 min · 2 series". Al probarlo la duración salía "[object Object]"; ya arreglado. Falta solo ver la línea de récords (la cuenta de prueba no tenía historial). La tarjeta "Entreno completado" solo
+      dice eso (y los retos movidos). Debajo, en una línea: duración, series
+      hechas y récords de hoy ("52 min · 18 series · 2 récords"), datos que el
+      registro ya calcula.
+      **Por qué:** es el momento de más motivación y hoy hay que ir al Detalle
+      o a Inicio para ver qué ha dado de sí el entreno.
+      **Archivos:** `features/workout/WorkoutLogScreen.tsx:2065`
+      (`completedCard`), `:1474` (`sessionMinutes`), `:939` (`recordSetsOf`).
+      **Esfuerzo:** bajo.
+- [x] **Discos por lado en los ejercicios con barra** — hecho en código y
+      probado en el móvil (2026-12-23, f43d4924). Cuadra con − / + (37,5 → 5 + 2,5 + 1,25; 20 → "Solo la barra"; menos de 20, nada). Ojo: un ejercicio llamado "Hip thrust en máquina" pero vinculado a "Puente de glúteo con barra" (equipo `barbell`) también enseña los discos. Bajo las casillas de
+      peso, en los ejercicios del catálogo con barra (`barbell` y `olympic
+      barbell`), una línea con los discos de cada lado para el peso que
+      enseña la casilla ("Por lado: 20 + 2,5 · barra 20"), al día con − / +.
+      Sin popup ni ajuste: barra de 20 kg y los discos de siempre.
+      **Por qué:** cargar la barra es la cuenta que se hace de cabeza en cada
+      serie; tenerla a la vista ahorra errores de carga.
+      **Archivos:** `components/ExerciseInputField.tsx:889` (fila de
+      casillas), `data/exerciseCatalog.ts:19` (`equipment`), nueva lógica pura
+      en `lib/` con test.
+      **Esfuerzo:** bajo.
 - [ ] **Hitos de la semana: QR que invita a instalar** — hecho en código con
       GitHub Pages: el póster lleva un QR a
       `https://tonigallego87.github.io/GymToni/r/<id>` (`r/index.html`, base en
@@ -291,11 +473,12 @@ primero porque sin ellas no se publica.
       **Esfuerzo:** alto.
 - [ ] **[iOS] Publicar en App Store** — la base de la versión iPhone: cuenta
       Apple Developer (99 $/año), build y envío con EAS (sin Mac) y pruebas en
-      iPhone físico por TestFlight; `supportsTablet: false` para no pasar
-      revisión en iPad; textos de permisos (fotos, notificaciones) en
-      `app.json`; aviso de actualización con la URL de App Store y fila `ios`
-      en `app_releases`; compilar y probar el `video-encoder` en Swift (nunca
-      se ha ejecutado); revisar a ojo los ajustes de texto por plataforma.
+      iPhone físico por TestFlight; aviso de actualización con la URL de App
+      Store y fila `ios` en `app_releases`; probar el `video-encoder` en Swift
+      (ya compila en EAS, nunca se ha ejecutado); revisar a ojo los ajustes de
+      texto por plataforma. Hecho: build de simulador (`eas.json`, perfil
+      `simulator`) y `Info.plist` revisado (solo iPhone, cifrado, permisos,
+      región `es`, modo oscuro nativo).
       Apple pide además lo de Android (borrar cuenta, bloquear) y pago con su
       sistema para la suscripción (RevenueCat lo cubre).
       **Por qué:** dobla el público con el mismo código y la misma nube: las

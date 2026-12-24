@@ -126,7 +126,7 @@ interface GlassTopBarProps {
   showLevelPill?: boolean;
   /**
    * Opciones propias de la pantalla que se añaden ARRIBA del cambio de tema en
-   * el mismo menú de tres puntos (p. ej. "Modificar temporizador" en el
+   * el mismo menú de tres puntos (p. ej. "Temporizador de descanso" en el
    * registro). Cada una cierra el menú al pulsarse.
    */
   menuItems?: {

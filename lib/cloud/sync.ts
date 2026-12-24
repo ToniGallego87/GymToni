@@ -28,6 +28,7 @@ import type { ExerciseNoteRow } from '../db/mappers';
 // sin cobertura un rato acabaría descartando cambios válidos).
 import { isNetworkError } from './errors';
 import { getSpaceOwner } from '../dataSpace';
+import { CARDIO_ONLY_DAY_ID } from '../cardio';
 
 // Motor de sincronización incremental (Fase 3). Push + pull artesanales sobre el
 // `sync_outbox` y las tablas espejo de Supabase.
@@ -287,12 +288,25 @@ async function pushRoutineDelete(
     if (exIds.length) await cloudMarkDeleted('exercises', exIds, userId, now);
   }
 
-  const logIds = await fetchChildIds(
-    'workout_logs',
-    'routines_id',
-    [routineId],
-    userId
-  );
+  // Sus entrenos de fuerza; el cardio suelto que la lleva se queda (como en
+  // local, ver dbDeleteRoutine).
+  const { data: logRows, error: logScanError } = await supabase
+    .from('workout_logs')
+    .select('id, cardio_only, workout_days_id')
+    .eq('user_id', userId)
+    .eq('deleted', false)
+    .eq('routines_id', routineId);
+  if (logScanError)
+    throw new Error(`workout_logs scan: ${logScanError.message}`);
+  const logIds = (
+    (logRows ?? []) as {
+      id: string;
+      cardio_only: number | null;
+      workout_days_id: string | null;
+    }[]
+  )
+    .filter((r) => !r.cardio_only && r.workout_days_id !== CARDIO_ONLY_DAY_ID)
+    .map((r) => r.id);
   if (logIds.length) await markLogsDeleted(logIds, userId, now);
 
   // Las notas de sus ejercicios, como en local (dbDeleteRoutine).

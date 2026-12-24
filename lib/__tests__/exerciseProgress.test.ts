@@ -1,11 +1,13 @@
 import {
   buildExerciseSessions,
+  doubleProgressionSuggestion,
   ExerciseSummary,
   exerciseKeysWithEvolution,
   getExerciseRecords,
   getRecordSetIndexes,
   listExercises,
   sortExercises,
+  targetRepRange,
   weightStepFromHistory,
 } from '../exerciseProgress';
 import { exerciseKeyOf } from '../exerciseIdentity';
@@ -431,5 +433,86 @@ describe('weightStepFromHistory', () => {
   });
   it('ignora el peso corporal (-1) y el 0', () => {
     expect(weightStepFromHistory([-1, 0, 40, 45])).toBe(5);
+  });
+  it('un escalón mayor se reduce al salto que lo divide', () => {
+    expect(weightStepFromHistory([40, 50])).toBe(5);
+    expect(weightStepFromHistory([60, 75])).toBe(5);
+    expect(weightStepFromHistory([20, 27.5])).toBe(2.5);
+    expect(weightStepFromHistory([10, 14])).toBe(2);
+  });
+  it('1 kg si ningún salto de material lo divide', () => {
+    expect(weightStepFromHistory([60, 60.25])).toBe(1);
+  });
+});
+
+describe('doble progresión', () => {
+  const sets = (...pairs: [number, number][]) =>
+    pairs.map(([weight, reps]) => ({ weight, reps }));
+
+  it('lee el rango del objetivo', () => {
+    expect(targetRepRange('8-10')).toEqual({ min: 8, max: 10 });
+    expect(targetRepRange('10')).toEqual({ min: 10, max: 10 });
+    expect(targetRepRange('10-12/lado')).toEqual({ min: 10, max: 12 });
+    expect(targetRepRange('30-45s')).toBeNull();
+    expect(targetRepRange(undefined)).toBeNull();
+  });
+
+  it('al tope en todas las series, sube el salto con el mínimo del rango', () => {
+    expect(
+      doubleProgressionSuggestion(
+        sets([60, 10], [60, 10], [60, 10]),
+        '8-10',
+        3,
+        2.5
+      )
+    ).toEqual({ weight: 62.5, reps: 8 });
+  });
+
+  it('si una serie se quedó corta, no toca', () => {
+    expect(
+      doubleProgressionSuggestion(
+        sets([60, 10], [60, 9], [60, 10]),
+        '8-10',
+        3,
+        2.5
+      )
+    ).toBeNull();
+  });
+
+  it('con menos series que el plan, o saltadas, no toca', () => {
+    expect(
+      doubleProgressionSuggestion(sets([60, 10], [60, 10]), '8-10', 3, 2.5)
+    ).toBeNull();
+    expect(
+      doubleProgressionSuggestion(
+        sets([60, 10], [60, 10], [-1, -1]),
+        '8-10',
+        3,
+        2.5
+      )
+    ).toBeNull();
+  });
+
+  it('las extras no cuentan', () => {
+    expect(
+      doubleProgressionSuggestion(
+        [...sets([60, 10], [60, 10]), { weight: 40, reps: 5, extra: true }],
+        '8-10',
+        2,
+        2.5
+      )
+    ).toEqual({ weight: 62.5, reps: 8 });
+  });
+
+  it('sin rango, por tiempo o sin peso, nada', () => {
+    expect(
+      doubleProgressionSuggestion(sets([60, 10]), undefined, 1, 2.5)
+    ).toBeNull();
+    expect(
+      doubleProgressionSuggestion(sets([0, 45]), '30-45s', 1, 2.5)
+    ).toBeNull();
+    expect(
+      doubleProgressionSuggestion(sets([0, 12]), '10-12', 1, 2.5)
+    ).toBeNull();
   });
 });

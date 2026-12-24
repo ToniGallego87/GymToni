@@ -50,6 +50,7 @@ import {
   findSavedRoutine,
   isLinkedRoutine,
   linkPublicRoutine,
+  routineHasWorkouts,
   routineIntensity,
 } from '@lib/routines';
 import { useSession } from '@lib/cloud/auth';
@@ -586,7 +587,7 @@ export function PublicRoutineScreen({
   const canUnsave =
     !!savedRoutine &&
     isLinkedRoutine(savedRoutine) &&
-    !state.logs.some((log) => log.routineId === savedRoutine.id);
+    !routineHasWorkouts(savedRoutine.id, state.logs);
   const handleUnsave = () => {
     if (!savedRoutine) return;
     dispatch({ type: 'DELETE_ROUTINE', payload: savedRoutine.id });
@@ -768,8 +769,6 @@ export function PublicRoutineScreen({
                     <Pressable
                       style={({ pressed }) => [
                         styles.dayHeader,
-                        // Plegado, la cabecera ES la tarjeta: sin hueco por debajo.
-                        !expanded && styles.dayHeaderCollapsed,
                         pressed && styles.pressed,
                       ]}
                       onPress={() => toggleDay(day.id)}
@@ -777,6 +776,7 @@ export function PublicRoutineScreen({
                       accessibilityLabel={
                         expanded ? t('Plegar día') : t('Desplegar día')
                       }
+                      accessibilityState={{ expanded }}
                     >
                       <View style={styles.dayHeaderLeft}>
                         <DayAccentIcon
@@ -805,13 +805,22 @@ export function PublicRoutineScreen({
 
                       {/* Plegado, lo único que se dice del contenido: cuántos
                       ejercicios trae. */}
-                      {!expanded && (
-                        <Text style={styles.dayCount} numberOfLines={1}>
-                          {count === 1
-                            ? t('1 ejercicio')
-                            : t('{n} ejercicios', { n: count })}
-                        </Text>
-                      )}
+                      <View style={styles.dayHeaderRight}>
+                        {!expanded && (
+                          <Text style={styles.dayCount} numberOfLines={1}>
+                            {count === 1
+                              ? t('1 ejercicio')
+                              : t('{n} ejercicios', { n: count })}
+                          </Text>
+                        )}
+                        {/* El chevron dice que la cabecera abre (como en la
+                            ficha de una rutina propia, Inicio y Cardio). */}
+                        <MaterialCommunityIcons
+                          name={expanded ? 'chevron-up' : 'chevron-down'}
+                          size={22}
+                          color={accent}
+                        />
+                      </View>
                     </Pressable>
 
                     {/* Las mismas casillas que el modo lectura de una rutina
@@ -825,33 +834,35 @@ export function PublicRoutineScreen({
                       </Animated.View>
                     )}
 
-                    {/* Peldaño de pliegue al pie de la tarjeta: la MISMA barra con
-                    chevron que cierra los días de una rutina propia. */}
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.collapseBar,
-                        pressed && styles.collapseBarPressed,
-                      ]}
-                      onPress={() => toggleDay(day.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        expanded ? t('Plegar día') : t('Desplegar día')
-                      }
-                    >
-                      <LinearGradient
-                        colors={theme.gradients.heroStep}
-                        locations={STEP_SHADE_STOPS}
-                        start={{ x: 0, y: 1 }}
-                        end={{ x: 0, y: 0 }}
-                        style={StyleSheet.absoluteFill}
-                        pointerEvents="none"
-                      />
-                      <MaterialCommunityIcons
-                        name={expanded ? 'chevron-up' : 'chevron-down'}
-                        size={24}
-                        color={accent}
-                      />
-                    </Pressable>
+                    {/* Peldaño de pliegue al pie, solo con el día abierto: la
+                    MISMA barra que cierra los días de una rutina propia. */}
+                    {expanded && (
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.collapseBar,
+                          pressed && styles.collapseBarPressed,
+                        ]}
+                        onPress={() => toggleDay(day.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          expanded ? t('Plegar día') : t('Desplegar día')
+                        }
+                      >
+                        <LinearGradient
+                          colors={theme.gradients.heroStep}
+                          locations={STEP_SHADE_STOPS}
+                          start={{ x: 0, y: 1 }}
+                          end={{ x: 0, y: 0 }}
+                          style={StyleSheet.absoluteFill}
+                          pointerEvents="none"
+                        />
+                        <MaterialCommunityIcons
+                          name="chevron-up"
+                          size={24}
+                          color={accent}
+                        />
+                      </Pressable>
+                    )}
                   </Animated.View>
                 );
               })}
@@ -1236,10 +1247,11 @@ const makeStyles = () =>
       alignItems: 'center',
       gap: 10,
     },
-    // Con el día plegado la cabecera es toda la tarjeta: el hueco de debajo lo
-    // pone el propio peldaño de pliegue.
-    dayHeaderCollapsed: {
-      marginBottom: -10,
+    // Recuento (plegado) + chevron: el lado derecho de la cabecera.
+    dayHeaderRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
     },
     dayHeaderLeft: {
       flexDirection: 'row',

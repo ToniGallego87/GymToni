@@ -58,6 +58,38 @@ export function parseSeriesString(input: string): ParsedSet[] {
 }
 
 /**
+ * ¿Serie saltada? "Saltar resto" la guarda con peso y reps a -1 ("—" al
+ * pintarla, "-" en el `rawInput`). Fuente única de esa marca.
+ */
+export function isSkippedSet(set: ParsedSet): boolean {
+  return set.weight === -1 || set.reps === -1;
+}
+
+/**
+ * Series del PLAN de un ejercicio: las saltadas cuentan (cierran el objetivo)
+ * y las extra no (van por encima de él).
+ */
+export function planSetCount(sets: ParsedSet[] | undefined): number {
+  return (sets ?? []).filter((set) => !set.extra).length;
+}
+
+/**
+ * Series de un ejercicio ya guardado: las parseadas y, en un registro viejo que
+ * solo traiga el texto, las de su `rawInput` ("-" y lo que no es serie no dan
+ * nada). Lo que leen el registro, su referencia "Anterior" y el Detalle.
+ */
+export function loggedSetsOf(
+  exerciseLog:
+    | { parsedSets?: ParsedSet[]; rawInput?: string }
+    | null
+    | undefined
+): ParsedSet[] {
+  if (!exerciseLog) return [];
+  if (exerciseLog.parsedSets?.length) return exerciseLog.parsedSets;
+  return parseSeriesString(exerciseLog.rawInput ?? '');
+}
+
+/**
  * Texto de las series de un ejercicio (`rawInput`), el inverso de
  * `parseSeriesString`: "60x8, 60x8, -, 55x10*". Las omitidas ("Saltar resto")
  * son "-" y las extra llevan "*".
@@ -65,9 +97,7 @@ export function parseSeriesString(input: string): ParsedSet[] {
 export function formatSeriesString(sets: ParsedSet[]): string {
   return sets
     .map((s) =>
-      s.weight === -1 || s.reps === -1
-        ? '-'
-        : `${s.weight}x${s.reps}${s.extra ? '*' : ''}`
+      isSkippedSet(s) ? '-' : `${s.weight}x${s.reps}${s.extra ? '*' : ''}`
     )
     .join(', ');
 }
@@ -76,7 +106,7 @@ export function formatSeriesString(sets: ParsedSet[]): string {
  * Formatea un set parseado a string legible
  */
 export function formatParsedSet(set: ParsedSet): string {
-  if (set.weight === -1 || set.reps === -1) {
+  if (isSkippedSet(set)) {
     return '—';
   }
   // Pintado: el decimal va en el separador del idioma ("22,5x10" en español).

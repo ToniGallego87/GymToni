@@ -59,6 +59,9 @@ export function FloatingBackButton({
         },
       ]}
       onPress={onPress}
+      accessibilityRole="button"
+      // Sin la flecha, que TalkBack leería como "flecha izquierda".
+      accessibilityLabel={label.replace(/^←\s*/, '')}
     >
       <GlassBlur tint={GLASS_BACK_BUTTON_BG} style={styles.floatingBackBlur} />
       <View style={styles.floatingBackGlassOverlay} />

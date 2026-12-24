@@ -16,6 +16,8 @@ import {
 } from '@lib/normalize';
 import { persistAction } from '@lib/persistence';
 import { upsertExerciseNote } from '@lib/exerciseNotes';
+import { isCardioOnlyLog } from '@lib/cardio';
+import { routineHasWorkouts } from '@lib/routines';
 
 const initialActiveRoutineId = resolveActiveRoutineId(
   WORKOUT_ROUTINES,
@@ -38,7 +40,7 @@ function isPreparedRoutine(
   routineId: string | undefined
 ): boolean {
   if (!routineId || routineId === state.activeRoutineId) return false;
-  return !state.logs.some((log) => log.routineId === routineId);
+  return !routineHasWorkouts(routineId, state.logs);
 }
 
 function workoutReducer(
@@ -99,7 +101,11 @@ function workoutReducer(
         routines: syncActiveRoutine(nextRoutines, nextActiveRoutineId),
         activeRoutineId: nextActiveRoutineId,
         selectedRoutineId: nextSelectedRoutineId,
-        logs: state.logs.filter((log) => log.routineId !== action.payload),
+        // El cardio suelto que colgaba de ella se queda: no es de la rutina
+        // (lleva la activa de ese día) y no se ve en su ficha.
+        logs: state.logs.filter(
+          (log) => log.routineId !== action.payload || isCardioOnlyLog(log)
+        ),
         // Las notas de sus ejercicios se van con ella, como su historial.
         exerciseNotes: (state.exerciseNotes ?? []).filter(
           (note) => note.routineId !== action.payload

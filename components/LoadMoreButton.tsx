@@ -47,26 +47,28 @@ export function LoadMoreButton({
   step,
   label,
 }: LoadMoreButtonProps) {
+  const text = label
+    ? label
+    : step != null
+    ? t('Cargar más (+{n})', { n: step })
+    : remaining != null
+    ? t('Cargar más ({n})', { n: remaining })
+    : t('Cargar más');
   return (
     <TouchableOpacity
       style={[styles.button, style]}
       activeOpacity={0.8}
       onPress={onPress}
+      accessibilityRole="button"
+      // Sin ella se leía también el glifo del icono.
+      accessibilityLabel={text}
     >
       <MaterialCommunityIcons
         name="reload"
         size={16}
         color={theme.colors.text}
       />
-      <Text style={styles.text}>
-        {label
-          ? label
-          : step != null
-          ? t('Cargar más (+{n})', { n: step })
-          : remaining != null
-          ? t('Cargar más ({n})', { n: remaining })
-          : t('Cargar más')}
-      </Text>
+      <Text style={styles.text}>{text}</Text>
     </TouchableOpacity>
   );
 }

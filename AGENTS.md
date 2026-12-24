@@ -79,7 +79,7 @@ Después de modificar cualquiera de estos, verificar que el resto sigue coherent
 - `theme.ts` / `glassTokens.ts` ↔ componentes visuales
 - `storage.ts` ↔ App.tsx (load/save)
 - `workoutDays.ts` / `seedData.ts` ↔ tipos
-- `exerciseForm.ts` ↔ `ExerciseFormRow` ↔ `NewRoutineScreen` / `RoutineDetailScreen`
+- `exerciseForm.ts` ↔ `ExerciseEditorModal` ↔ `NewRoutineScreen` / `RoutineDetailScreen`
   (crear una rutina y editar los ejercicios de un día usan el MISMO modelo)
 - `weeks.ts` ↔ `HomeScreen` (semanas, rachas y progreso; la pantalla no recalcula)
 

@@ -74,6 +74,10 @@ export function Button({
       ]}
       onPress={onPress}
       disabled={disabled}
+      // Para TalkBack: qué es y si se puede tocar (todos los popups lo usan).
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled }}
     >
       <View
         style={[

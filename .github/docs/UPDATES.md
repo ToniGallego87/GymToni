@@ -1,5 +1,108 @@
 # UPDATES
 
+## Sin publicar
+
+### Arquitectura
+
+- **Series leídas en un solo sitio** (`lib/parsers.ts`): `loggedSetsOf` (las
+  series parseadas o, sin ellas, las del texto), `isSkippedSet` y
+  `planSetCount` sustituyen a las copias que tenían `WorkoutLogScreen`,
+  `ExerciseInputField`, `ExerciseResultDisplay` y `normalize.ts`. Con test.
+- **`ExerciseFormRow.tsx` pasa a llamarse `ExerciseEditorModal.tsx`**, que es
+  lo que exporta (AGENTS y SETUP al día; SETUP lista también
+  `ExerciseTileGrid`).
+- **"¿Tiene entrenos esta rutina?" en una sola regla** (`routineHasWorkouts`,
+  `lib/routines.ts`, con test): sin las sesiones de solo cardio. La usan
+  Inicio, la ficha de la rutina, la rutina pública, `routineStatus`,
+  `lastTrainedByRoutine` y el reducer (`isPreparedRoutine`).
+- **Lógica pura nueva con test:** discos por lado (`lib/plates.ts`) y doble
+  progresión (`targetRepRange`, `doubleProgressionSuggestion` en
+  `lib/exerciseProgress.ts`).
+- **iOS listo para revisión de Apple** (`app.json`, revisado sobre el
+  `Info.plist` del build de simulador): solo iPhone (`supportsTablet: false`),
+  `ITSAppUsesNonExemptEncryption: false`, región `es` con localizaciones es/en
+  y texto del permiso de fotos propio en los dos idiomas (plugin
+  `expo-image-picker` + `locales/ios-*.json`); fuera cámara y micrófono, que
+  no se usan. `userInterfaceStyle: automatic` y `App.tsx` fuerza en iOS el
+  modo nativo al tema de la app (`Appearance.setColorScheme`): el teclado y
+  las alertas ya no salen en claro con el tema oscuro.
+
+### Nuevas funcionalidades
+
+- **Subir de peso cuando toca:** si la vez anterior de ese día todas las
+  series llegaron al tope del rango, el panel propone el peso siguiente (el
+  salto del ejercicio) con el mínimo del rango y lo dice ("Sube: llegaste al
+  tope de reps"). No en descarga, por tiempo ni con referencia de otro día.
+- **Discos por lado** bajo las casillas en los ejercicios del catálogo con
+  barra ("Por lado: 20 + 2,5 · barra 20"), al día con − / +.
+- **Resumen al completar el día:** "Entreno completado" dice duración, series
+  hechas y récords de hoy.
+- **Saltar un ejercicio se deshace:** aviso "Ejercicio saltado · Deshacer",
+  como el de borrar una serie.
+
+### Correcciones
+
+- **El autoguardado ya no llena la nube de filas borradas:** cada ejercicio
+  conserva su id durante la sesión (antes uno nuevo en cada serie, y con él
+  todas las series del entreno se marcaban borradas y se recreaban), la cola
+  de sync guarda solo el último cambio de cada entreno y la nota de la sesión
+  se guarda tras 600 ms, al soltar el campo y al salir (antes, en cada tecla).
+- **El Detalle trabaja con el entreno vivo:** cambiar la fecha y luego
+  "Editar" (o volver desde "Ver evolución") ya no devuelve la fecha de antes.
+- **El cardio suelto no cuenta como entreno de la rutina:** una rutina con
+  solo cardio ya no sale "Cerrada" (se puede borrar y renombrar), el
+  Calendario numera las semanas sin él, y borrar una rutina ya no se lleva su
+  cardio suelto (ni en el móvil, `dbDeleteRoutine`, ni en la nube,
+  `pushRoutineDelete`).
+- **"Serie extra" tras "Saltar resto"** propone la última serie hecha (antes
+  −1, y "Añadir" fallaba). **"Anterior" y el peso sugerido de un día pasado**
+  salen solo de entrenos anteriores a él (mismo tope que los récords).
+- **"Anterior" del registro se ve entero:** con 3 series o pesos con decimales
+  se cortaba en "37…."; ahora pasa a dos líneas (siempre entre series) y solo
+  encoge la letra si ni así cabe, y el decimal va con coma como en las
+  casillas (`ExerciseInputField`, `getReferenceSetsSummary`).
+- **"Elige la sesión" con letra grande:** el "3 de 5 días" se metía debajo de
+  "Nueva semana"; ahora baja a la línea de debajo del título
+  (`DaySelectorScreen`, `weekTitleRow` con `flexWrap`).
+- **Subir de peso con saltos de 10 kg:** tras 40×10 · 50×10 la doble
+  progresión proponía 41 kg (y las flechas iban de 1 en 1), porque 10 no era
+  un salto conocido. Ahora un escalón mayor se reduce al salto de material que
+  lo divide (10 → 5, 7,5 → 2,5) y propone 45 (`weightStepFromHistory`, con
+  test).
+- **Rutina nueva de un día:** la descripción por defecto decía "Rutina
+  personalizada (1 días)"; ahora "(1 día)". Las ya creadas guardan su texto.
+- **Lector de pantalla en Inicio:** la cabecera de cada semana y "Cargar más"
+  se leían con los glifos de los iconos dentro ("Semana 8, , 1,8%, ") y sin
+  la fila de días; ahora tienen etiqueta propia ("Semana 8, Sube 1,8 %, 3 de
+  5 días").
+- **Resumen "Entreno completado" sin "[object Object]":** la duración salía
+  así porque `formatWorkoutDuration` da `{ value, unit }`; ahora "2 min · 2
+  series".
+- **Mover un entreno de día ya no le quita la duración:** al cambiar la
+  fecha (en el Detalle o en el registro) se mueve `createdAt` pero no las
+  horas de sus ejercicios, y el Detalle dejaba de dar duración. Ahora se
+  mueven lo mismo (`shiftExerciseTimestamps` en `lib/progress.ts`, con
+  test). Los entrenos ya movidos antes siguen sin duración.
+
+### Cambios
+
+- **Accesibilidad:** `Button`, "Volver", la rejilla de iconos, las tarjetas
+  del historial, "Cargar más" y la cabecera de semana de Inicio dicen qué son
+  y su estado; los avisos se anuncian (región viva); una serie saltada se lee
+  "Serie saltada"; la cifra de peso/reps y el reloj del descanso tienen tope
+  de escala con la letra grande del sistema.
+- **Rojo de peligro más profundo en el tema día** (`gradients.danger`, base
+  `#C93B3B`): el blanco encima llega a ≈ 5:1.
+- **Días de la rutina (propia y pública):** chevron en la cabecera y el
+  peldaño de pliegue solo con el día abierto. Los popups "Editar día" y
+  "Editar rutina" rotulan sin dos puntos.
+- **Registro:** el ⋯ dice "Temporizador de descanso" (como su popup y
+  Configuración); la nota de la sesión admite lo mismo que la del ejercicio
+  (2.000); la nota del ejercicio lleva chincheta en la ruleta y en el Detalle;
+  los puntos de la ruleta tienen 40 dp de alto táctil.
+- **Inicio vacío:** el botón de Primeros pasos dice "Traer una rutina de la
+  comunidad" (antes "Traer una de la comunidad", que no decía qué).
+
 ## Version 0.9.1 - 2026-12-23
 
 ### Arquitectura

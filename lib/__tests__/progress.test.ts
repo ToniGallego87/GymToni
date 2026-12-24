@@ -6,6 +6,7 @@ import {
   BODYWEIGHT_VIRTUAL_LOAD,
   FIRST_TIME_IMPROVEMENT_PERCENT,
   sessionDurationMinutes,
+  shiftExerciseTimestamps,
   workoutDurationMinutes,
 } from '../progress';
 import { formatWorkoutDuration } from '../utils';
@@ -239,6 +240,19 @@ describe('workoutDurationMinutes', () => {
     expect(
       workoutDurationMinutes(logWith([start + 20 * 60000, start + 55 * 60000]))
     ).toBe(55);
+  });
+
+  it('cambiar el entreno de día conserva la duración', () => {
+    const log = logWith([start + 20 * 60000, start + 55 * 60000]);
+    const day = -24 * 3600 * 1000;
+    const moved: WorkoutLog = {
+      ...log,
+      createdAt: start + day,
+      exercises: shiftExerciseTimestamps(log.exercises, day),
+    };
+    expect(workoutDurationMinutes(moved)).toBe(55);
+    // Sin mover las horas de los ejercicios el hueco la dejaría en 0.
+    expect(workoutDurationMinutes({ ...log, createdAt: start + day })).toBe(0);
   });
 
   it('0 si todo se apuntó de golpe al empezar', () => {

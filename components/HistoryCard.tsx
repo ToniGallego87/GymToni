@@ -40,6 +40,7 @@ export function HistoryCard({
         pressed && styles.cardPressed,
       ]}
       onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
     >
       {isToday && (

@@ -145,8 +145,11 @@ export function CalendarScreen({
     const map: Record<string, number> = {};
 
     state.routines.forEach((routine: WorkoutRoutine) => {
+      // Sin el cardio suelto, como Inicio (lib/weeks): no es de ninguna
+      // semana y, contado, corría la numeración.
       const routineLogs = state.logs.filter(
-        (log: WorkoutLog) => log.routineId === routine.id
+        (log: WorkoutLog) =>
+          log.routineId === routine.id && !isCardioOnlyLog(log)
       );
       const grouped = groupLogsIntoWeekBlocks(
         routineLogs,

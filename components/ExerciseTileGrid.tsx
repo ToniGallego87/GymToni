@@ -90,6 +90,9 @@ const WHEEL_DRAG_THRESHOLD = WHEEL_STEP * 0.3;
 const DOT_SIZE = 8;
 const DOT_SELECTED_WIDTH = 18;
 const DOT_HIT = 24;
+// En alto, el hueco crece (no en ancho: que sigan cabiendo 12 en una fila). Se
+// tocan de pie y con prisa; 24 dp era la mitad del mínimo recomendado.
+const DOT_HIT_HEIGHT = 40;
 const DOTS_MIN = 4;
 // Líneas que reserva el nombre (centrado en ese hueco si ocupa menos).
 const NAME_LINES = 3;
@@ -915,8 +918,9 @@ function SelectableTile({
       accessible
       accessibilityLabel={t('Nota del ejercicio')}
     >
+      {/* Chincheta, como en el panel: la hoja es la nota de la sesión. */}
       <MaterialCommunityIcons
-        name="note-text"
+        name="pin"
         size={11}
         color={theme.colors.onGold}
       />
@@ -1172,11 +1176,12 @@ const makeStyles = () =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      marginTop: 2,
+      // Sube lo que crece el hueco por arriba: el punto queda donde estaba.
+      marginTop: 2 - (DOT_HIT_HEIGHT - DOT_HIT) / 2,
     },
     progressDotHit: {
       width: DOT_HIT,
-      height: DOT_HIT,
+      height: DOT_HIT_HEIGHT,
       alignItems: 'center',
       justifyContent: 'center',
     },

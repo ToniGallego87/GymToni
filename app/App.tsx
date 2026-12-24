@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Appearance,
   BackHandler,
   InteractionManager,
   Platform,
@@ -915,7 +916,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
       return;
     }
     if (screen.detailReturn) {
-      setScreen({ type: 'detail', ...screen.detailReturn });
+      // Con el log vivo (`goBackTo`): la fecha pudo cambiarse en el Detalle.
+      goBackTo({ type: 'detail', ...screen.detailReturn });
       return;
     }
     if (screen.back) {
@@ -1641,6 +1643,14 @@ function AppContent({ onReady }: { onReady: () => void }) {
     );
   };
 
+  // El Detalle enseña y edita el log VIVO: si se le cambia la fecha (o se mueve
+  // de semana), la copia guardada en `screen` se queda vieja y "Editar" o el
+  // primer autoguardado devolvían la fecha de antes.
+  const detailLog =
+    screen.type === 'detail'
+      ? state.logs.find((l) => l.id === screen.log.id) ?? screen.log
+      : undefined;
+
   return (
     <View
       style={styles.container}
@@ -1811,9 +1821,9 @@ function AppContent({ onReady }: { onReady: () => void }) {
           />
         )}
 
-        {screen.type === 'detail' && (
+        {screen.type === 'detail' && detailLog && (
           <DetailScreen
-            log={screen.log}
+            log={detailLog}
             day={screen.day}
             onBack={() =>
               screen.back
@@ -1825,12 +1835,12 @@ function AppContent({ onReady }: { onReady: () => void }) {
               setScreen({
                 type: 'workout-log',
                 day: screen.day,
-                log: screen.log,
-                cardioOnly: screen.log.cardioOnly || undefined,
+                log: detailLog,
+                cardioOnly: detailLog.cardioOnly || undefined,
                 origin: screen.origin,
                 // Al terminar de corregir se vuelve a ESTE Detalle (con el log
                 // ya corregido, ver `goBackTo`), no a la pestaña de la que venía.
-                back: screen,
+                back: { ...screen, log: detailLog },
               })
             }
             onDelete={() => {
@@ -1843,7 +1853,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
                 type: 'exercise-progress',
                 initialExerciseKey: exerciseKey,
                 detailReturn: {
-                  log: screen.log,
+                  log: detailLog,
                   day: screen.day,
                   origin: screen.origin,
                   back: screen.back,
@@ -2288,6 +2298,14 @@ export default function App() {
   useEffect(() => {
     syncSplashTheme(themeMode, appReady);
   }, [appReady, themeMode]);
+  // iOS: teclado, alertas y selectores siguen el modo del SISTEMA
+  // (`userInterfaceStyle: automatic`); se fuerzan al tema de la APP para que no
+  // salga un teclado blanco sobre el tema oscuro. Solo iOS: en Android cambiar
+  // el modo noche nativo recrea la Activity.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    Appearance.setColorScheme(themeMode);
+  }, [themeMode]);
 
   // Sin fuentes no se pinta nada: la raíz no existe y se sigue viendo el splash
   // de la ventana (windowBackground). Luego `SplashFade` lo copia encima y no se

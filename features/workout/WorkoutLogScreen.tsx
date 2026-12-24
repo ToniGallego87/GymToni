@@ -27,7 +27,13 @@ import {
 import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
 import { useExerciseNoteOf } from '@hooks/useExerciseNotes';
-import { nextExerciseNote, upsertExerciseNote } from '@lib/exerciseNotes';
+import { getCatalogExercise } from '@data/exerciseCatalog';
+import { isBarbellEquipment } from '@lib/plates';
+import {
+  EXERCISE_NOTE_MAX_LENGTH,
+  nextExerciseNote,
+  upsertExerciseNote,
+} from '@lib/exerciseNotes';
 import { useAfterFirstPaint } from '@hooks/useDeferredReady';
 // expo-notifications does not support web; load it only on native platforms
 const Notifications: typeof import('expo-notifications') | null =
@@ -82,7 +88,9 @@ import {
   MAX_SET_REPS,
   MAX_SET_WEIGHT_KG,
   formatSeriesString,
-  parseSeriesString,
+  isSkippedSet,
+  loggedSetsOf,
+  planSetCount,
 } from '@lib/parsers';
 import {
   combineDateWithTime,
@@ -111,6 +119,7 @@ import {
   buildImprovementFromStrengthScores,
   getTotalSetsStrengthScore,
   sessionDurationMinutes,
+  shiftExerciseTimestamps,
 } from '@lib/progress';
 import { withExerciseCatalogId } from '@lib/routines';
 import {
@@ -293,6 +302,23 @@ export function WorkoutLogScreen({
   // semana siguiente". Con id fijo el autoguardado siempre actualiza el mismo
   // log y no hay nada que borrar.
   const [sessionLogId] = useState(() => existingLog?.id ?? generateId());
+  // Lo mismo por ejercicio: el id de cada apunte (y de él, el de cada serie,
+  // ver lib/db/mappers.ts) se fija la primera vez y no cambia en la sesión. Con
+  // uno nuevo por autoguardado, cada serie dejaba en la nube todas las filas
+  // de ejercicios y series del entreno marcadas como borradas y recreadas.
+  const exerciseLogIdsRef = useRef<Record<string, string> | null>(null);
+  if (!exerciseLogIdsRef.current) {
+    const ids: Record<string, string> = {};
+    existingLog?.exercises.forEach((ex) => {
+      if (!ids[ex.exerciseId]) ids[ex.exerciseId] = ex.id;
+    });
+    exerciseLogIdsRef.current = ids;
+  }
+  const exerciseLogIdFor = (exerciseId: string): string => {
+    const ids = exerciseLogIdsRef.current as Record<string, string>;
+    if (!ids[exerciseId]) ids[exerciseId] = generateId();
+    return ids[exerciseId];
+  };
   // Mismo motivo para el cardio: un id nuevo por guardado dejaba en la nube una
   // fila marcada como borrada por cada autoguardado de la sesión.
   const [sessionCardioId] = useState(
@@ -374,25 +400,12 @@ export function WorkoutLogScreen({
 
   // Cargar datos iniciales del log existente si existe
   const initialExerciseSets = sessionExercises.reduce(
-    (acc, ex) => {
-      if (existingLog) {
-        const exerciseLog = existingLog.exercises.find(
-          (e: ExerciseLog) => e.exerciseId === ex.id
-        );
-        if (
-          exerciseLog &&
-          exerciseLog.parsedSets &&
-          exerciseLog.parsedSets.length > 0
-        ) {
-          return { ...acc, [ex.id]: exerciseLog.parsedSets };
-        } else if (exerciseLog && exerciseLog.rawInput) {
-          // Parsear rawInput si no hay parsedSets
-          const parsed = parseSeriesString(exerciseLog.rawInput);
-          return { ...acc, [ex.id]: parsed };
-        }
-      }
-      return { ...acc, [ex.id]: [] };
-    },
+    (acc, ex) => ({
+      ...acc,
+      [ex.id]: loggedSetsOf(
+        existingLog?.exercises.find((e: ExerciseLog) => e.exerciseId === ex.id)
+      ),
+    }),
     {} as Record<string, ParsedSet[]>
   );
 
@@ -436,6 +449,11 @@ export function WorkoutLogScreen({
   const [sessionNote, setSessionNote] = useState(
     () => existingLog?.notes ?? ''
   );
+  // La nota de la sesión se guarda como la del ejercicio: tras una pausa al
+  // escribir, al soltar el campo y al salir (antes, el entreno entero en cada
+  // tecla). Esto es lo último guardado, para no repetir.
+  const savedSessionNoteRef = useRef((existingLog?.notes ?? '').trim());
+  const flushSessionNoteRef = useRef<() => void>(() => {});
   // La nota solo ocupa sitio si ya hay algo escrito; si no, se pide con el
   // botón del pie, el mismo en fuerza y en cardio (antes, en fuerza, solo
   // estaba en el ⋯ de la barra, junto al temporizador, y no se encontraba).
@@ -520,11 +538,15 @@ export function WorkoutLogScreen({
   // no debe perder la nota.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next !== 'active') flushExerciseNotesRef.current();
+      if (next !== 'active') {
+        flushExerciseNotesRef.current();
+        flushSessionNoteRef.current();
+      }
     });
     return () => {
       subscription.remove();
       flushExerciseNotesRef.current();
+      flushSessionNoteRef.current();
     };
   }, []);
   const handleExerciseNoteChange = (
@@ -812,11 +834,6 @@ export function WorkoutLogScreen({
     }
   };
 
-  // Series del PLAN de un ejercicio (las saltadas "—" cuentan, que cierran el
-  // objetivo; las extra no, que van por encima de él).
-  const planSetCount = (sets: ParsedSet[] | undefined): number =>
-    (sets ?? []).filter((s) => !s.extra).length;
-
   // Objetivo de series efectivo. En descarga se recorta una serie (3→2, 2→1),
   // nunca por debajo de una; sin descarga es el objetivo tal cual.
   const effectiveTargetSets = (targetSets?: number): number => {
@@ -873,10 +890,7 @@ export function WorkoutLogScreen({
         if (isExtraExerciseLog(ex)) return;
         const id = keys.get(exerciseLogKey(ex, resolveExerciseKey));
         if (!id) return;
-        const sets = ex.parsedSets?.length
-          ? ex.parsedSets
-          : parseSeriesString(ex.rawInput || '');
-        (byId[id] ??= []).push(...sets);
+        (byId[id] ??= []).push(...loggedSetsOf(ex));
       });
     });
     return byId;
@@ -986,7 +1000,7 @@ export function WorkoutLogScreen({
       completesExercise &&
       !isDeloadSession &&
       !isExtraExerciseId(exerciseId) &&
-      !updated[exerciseId].some((s) => s.weight === -1 || s.reps === -1)
+      !updated[exerciseId].some(isSkippedSet)
         ? buildExerciseImprovement(
             updated[exerciseId],
             getComparableExerciseLog(exerciseId)
@@ -1121,10 +1135,11 @@ export function WorkoutLogScreen({
     // esté el log creado o no).
     const currentLogId = sessionLogId;
 
-    // Tope temporal: si estamos editando un log existente, "anterior" debe ser
-    // el inmediatamente previo a ESE log, no el más reciente de todos (que podría
-    // ser uno posterior al que editamos).
-    const currentLogDate = existingLog?.createdAt ?? Infinity;
+    // Tope temporal: "anterior" es lo previo a ESTA sesión, no lo más reciente
+    // de todo. Al editar un log, o al apuntar un día pasado (Calendario, o
+    // cambiando la fecha), lo hecho después no es referencia. El mismo tope que
+    // los récords (`sessionTimestamp`).
+    const currentLogDate = sessionTimestamp;
 
     // Ejecuciones de los logs dados que pasen el filtro de ejercicio, sin el
     // log actual, sin los posteriores al editado y sin descargas; de más
@@ -1137,7 +1152,7 @@ export function WorkoutLogScreen({
         .filter(
           (log) =>
             log.id !== currentLogId &&
-            log.createdAt < currentLogDate &&
+            getLogTimestamp(log) < currentLogDate &&
             !log.isDeload
         )
         .flatMap((log) =>
@@ -1177,13 +1192,8 @@ export function WorkoutLogScreen({
   // (una fila por serie), pero con todas a (-1, -1) —"-" en el rawInput—: existir
   // existe y no aporta nada, así que como "anterior" dejaba la comparación y los
   // placeholders en blanco.
-  const hasLoggedSets = (log: ExerciseLog | null): boolean => {
-    if (!log) return false;
-    if (log.parsedSets?.length) {
-      return log.parsedSets.some((s) => s.weight !== -1 && s.reps !== -1);
-    }
-    return parseSeriesString(log.rawInput || '').length > 0;
-  };
+  const hasLoggedSets = (log: ExerciseLog | null): boolean =>
+    loggedSetsOf(log).some((s) => !isSkippedSet(s));
 
   // "Anterior" es la última vez que este ejercicio se hizo DE VERDAD, no la
   // última sesión del día: si la semana pasada se saltó (o se saltó varias
@@ -1219,14 +1229,8 @@ export function WorkoutLogScreen({
 
   // ¿Tiene el log algún peso real (>0)? Las series a peso corporal (weight -1)
   // o vacías no sirven para calcular el peso de descarga.
-  const hasUsableWeight = (log: ExerciseLog | null): boolean => {
-    if (!log) return false;
-    if (log.parsedSets?.length) return log.parsedSets.some((s) => s.weight > 0);
-    if (log.rawInput && log.rawInput.trim() && log.rawInput !== '-') {
-      return parseSeriesString(log.rawInput).some((s) => s.weight > 0);
-    }
-    return false;
-  };
+  const hasUsableWeight = (log: ExerciseLog | null): boolean =>
+    loggedSetsOf(log).some((s) => s.weight > 0);
 
   // Base para el peso sugerido en descarga: la última semana en que este
   // ejercicio se hizo con peso real, no necesariamente la inmediatamente
@@ -1275,9 +1279,18 @@ export function WorkoutLogScreen({
         finalSets = { ...exerciseSets, [exerciseId]: filledSets };
         setExerciseSets(finalSets);
         autoSaveWorkout(finalSets);
-        if (exerciseId === selectedExerciseId) {
-          advanceFrom(exerciseId, finalSets);
-        }
+        const wasSelected = exerciseId === selectedExerciseId;
+        if (wasSelected) advanceFrom(exerciseId, finalSets);
+        // El ⋯ está pegado a la cabecera del panel: saltar por error se deshace
+        // de un toque, como borrar una serie (si el ejercicio no ha cambiado).
+        showUndo(t('Ejercicio saltado'), () => {
+          const current = exerciseSetsRef.current;
+          if (current[exerciseId] !== filledSets) return;
+          const restored = { ...current, [exerciseId]: currentSets };
+          setExerciseSets(restored);
+          autoSaveRef.current(restored);
+          if (wasSelected) selectExercise(exerciseId);
+        });
       }
 
       // Saltar NO es descansar: el ejercicio se cierra porque no se va a hacer
@@ -1313,7 +1326,7 @@ export function WorkoutLogScreen({
       const rawInput = formatSeriesString(exSets);
 
       return {
-        id: generateId(),
+        id: exerciseLogIdFor(ex.id),
         exerciseId: ex.id,
         exerciseName: ex.name,
         // El ejercicio del catálogo identifica el apunte en el historial; el
@@ -1355,7 +1368,12 @@ export function WorkoutLogScreen({
       routineId: getRoutineIdForDay(),
       dayId: selectedDay.id,
       date: selectedDate,
-      exercises: exerciseLogs,
+      // Con la fecha cambiada, las horas de los ejercicios se mueven lo mismo
+      // que createdAt (si no, el Detalle no daría duración).
+      exercises: shiftExerciseTimestamps(
+        exerciseLogs,
+        createdAt - sessionStartRef.current
+      ),
       cardio: cardioLog,
       createdAt,
       updatedAt: Date.now(),
@@ -1395,6 +1413,7 @@ export function WorkoutLogScreen({
   ) => {
     try {
       persistWorkoutLog(buildWorkoutLog(sets, isDeloadValue));
+      savedSessionNoteRef.current = sessionNote.trim();
     } catch (error) {
       console.error('Error auto-saving workout:', error);
     }
@@ -1444,25 +1463,42 @@ export function WorkoutLogScreen({
   // escribir un cardio o una nota los perdería. Se vuelca el estado en cuanto
   // cambian (si ya hay algo que guardar), de modo que salir por cualquier vía es
   // seguro. Las notas de los ejercicios van aparte, a la rutina.
+  const hasSessionToSave = () =>
+    !!(
+      log ||
+      existingLog ||
+      hasInsertedData ||
+      cardioEntries.length ||
+      sessionNote.trim()
+    );
   const cardioNotesMountedRef = useRef(false);
   useEffect(() => {
     if (!cardioNotesMountedRef.current) {
       cardioNotesMountedRef.current = true;
       return;
     }
-    if (
-      log ||
-      existingLog ||
-      hasInsertedData ||
-      cardioEntries.length ||
-      sessionNote.trim()
-    ) {
-      autoSaveWorkout(exerciseSets);
-    }
-    // Solo depende de cardio y notas a propósito: las series ya persisten por su
+    if (hasSessionToSave()) autoSaveWorkout(exerciseSets);
+    // Solo depende del cardio a propósito: las series ya persisten por su
     // cuenta y añadir exerciseSets aquí duplicaría el guardado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardioEntries, sessionNote]);
+  }, [cardioEntries]);
+  // La nota de la sesión, con pausa (ver `savedSessionNoteRef`).
+  flushSessionNoteRef.current = () => {
+    if (sessionNote.trim() === savedSessionNoteRef.current) return;
+    if (hasSessionToSave()) autoSaveWorkout(exerciseSets);
+  };
+  const sessionNoteMountedRef = useRef(false);
+  useEffect(() => {
+    if (!sessionNoteMountedRef.current) {
+      sessionNoteMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(
+      () => flushSessionNoteRef.current(),
+      NOTE_SAVE_DELAY_MS
+    );
+    return () => clearTimeout(timer);
+  }, [sessionNote]);
 
   // Fecha del subtítulo: la misma forma que el historial y el Detalle.
   const getSubtitleDate = (): string => weekdayDayMonth(selectedDate);
@@ -1479,6 +1515,30 @@ export function WorkoutLogScreen({
       );
   const sessionDuration =
     sessionMinutes > 0 ? formatWorkoutDuration(sessionMinutes) : null;
+
+  // Resumen del remate "Entreno completado": duración, series hechas (sin las
+  // saltadas) y récords de hoy ("52 min · 18 series · 2 récords").
+  const completedSummary = (): string => {
+    let sets = 0;
+    let records = 0;
+    sessionExercises.forEach((ex) => {
+      const exSets = exerciseSets[ex.id] || [];
+      sets += exSets.filter((set) => !isSkippedSet(set)).length;
+      records += recordSetsOf(ex.id, exSets).size;
+    });
+    return [
+      // formatWorkoutDuration da { value, unit }, no texto.
+      sessionDuration && `${sessionDuration.value} ${sessionDuration.unit}`,
+      sets === 1 ? t('1 serie') : t('{n} series', { n: sets }),
+      records > 0
+        ? records === 1
+          ? t('1 récord')
+          : t('{n} récords', { n: records })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
 
   // Clave de día (dayNumber) para agrupar semanas, igual que Inicio.
   const dayNumberForLog = (l: WorkoutLog): number | undefined =>
@@ -1825,7 +1885,9 @@ export function WorkoutLogScreen({
         />
       </Pressable>
       <View style={styles.timerRow}>
-        <Text style={styles.timerText}>{formatRestTime(timerSeconds)}</Text>
+        <Text style={styles.timerText} maxFontSizeMultiplier={1.2}>
+          {formatRestTime(timerSeconds)}
+        </Text>
         {/* Acción VISIBLE (nada escondido tras un gesto): alargar el descanso.
             En oro, el color de lo que se pulsa: es el único control del bloque
             con el que se hace algo (la × solo cierra). */}
@@ -1918,9 +1980,8 @@ export function WorkoutLogScreen({
                       return {
                         // Las saltadas (—) no cuentan como hechas, ni las
                         // extra (van por encima del objetivo).
-                        done: sets.filter(
-                          (s) => s.weight !== -1 && s.reps !== -1 && !s.extra
-                        ).length,
+                        done: sets.filter((s) => !isSkippedSet(s) && !s.extra)
+                          .length,
                         hasNote:
                           !!exercise && !!getExerciseNote(exercise).trim(),
                         target: effectiveTargetSets(exercise?.targetSets),
@@ -1998,6 +2059,9 @@ export function WorkoutLogScreen({
                           reps: exercise.targetReps,
                         }}
                         deload={isDeloadSession}
+                        barbell={isBarbellEquipment(
+                          getCatalogExercise(exercise.catalogId)?.equipment
+                        )}
                         addedSets={currentSets}
                         recordSetIndexes={recordSetsOf(
                           exercise.id,
@@ -2078,6 +2142,11 @@ export function WorkoutLogScreen({
                     {t('Entreno completado')}
                   </Text>
                 </View>
+                {/* Lo que ha dado de sí, en una línea: es el momento de más
+                motivación y antes había que ir al Detalle o a Inicio. */}
+                <Text style={styles.completedSummary}>
+                  {completedSummary()}
+                </Text>
                 {/* Lo que ha movido esta sesión en los retos de la semana: el
                 momento de más motivación, y el progreso parcial no se veía en
                 ningún sitio hasta volver a Inicio. */}
@@ -2186,12 +2255,15 @@ export function WorkoutLogScreen({
                   value={sessionNote}
                   onChangeText={setSessionNote}
                   onFocus={() => setSessionNoteFocused(true)}
-                  onBlur={() => setSessionNoteFocused(false)}
+                  onBlur={() => {
+                    setSessionNoteFocused(false);
+                    flushSessionNoteRef.current();
+                  }}
                   placeholder={t('Ej: gym lleno, cambié banca por mancuernas')}
                   placeholderTextColor={theme.colors.textSecondary}
                   multiline
                   textAlignVertical="top"
-                  maxLength={280}
+                  maxLength={EXERCISE_NOTE_MAX_LENGTH}
                 />
               </View>
             ) : (
@@ -2281,7 +2353,7 @@ export function WorkoutLogScreen({
                   : []),
                 {
                   icon: 'timer-cog-outline' as const,
-                  label: t('Modificar temporizador'),
+                  label: t('Temporizador de descanso'),
                   onPress: openTimerModal,
                 },
                 // Marcar como descarga solo tiene sentido al iniciar una semana
@@ -2481,6 +2553,12 @@ const makeStyles = () =>
       fontSize: 16,
       fontWeight: '800',
       color: theme.colors.text,
+    },
+    completedSummary: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+      fontVariant: ['tabular-nums'],
     },
     // Retos que ha movido la sesión: una fila por reto, pulsable en bloque.
     completedChallenges: {

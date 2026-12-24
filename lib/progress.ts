@@ -228,6 +228,23 @@ export const MAX_WORKOUT_GAP_MINUTES = 60;
  * Antes la estiraba hasta pasar el tope y no se enseñaba nada. Fuera de
  * 1..MAX_WORKOUT_MINUTES devuelve 0 (no se enseña).
  */
+/**
+ * Las horas de cada ejercicio movidas `delta` ms: al cambiar el entreno de día
+ * se mueve su `createdAt` y, si ellas se quedaran en el día viejo, el hueco
+ * de días entre el inicio y la última serie dejaría la duración en 0.
+ */
+export function shiftExerciseTimestamps(
+  exercises: ExerciseLog[],
+  delta: number
+): ExerciseLog[] {
+  if (!delta) return exercises;
+  return exercises.map((e) =>
+    typeof e.timestamp === 'number' && e.timestamp > 0
+      ? { ...e, timestamp: e.timestamp + delta }
+      : e
+  );
+}
+
 export function workoutDurationMinutes(log: WorkoutLog): number {
   return sessionDurationMinutes(
     log.createdAt,

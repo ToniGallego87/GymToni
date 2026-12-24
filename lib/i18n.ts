@@ -318,6 +318,10 @@ register({
   'Añadir {ord} serie': 'Add {ord} set',
   'Añadir última serie': 'Add last set',
   'Serie extra': 'Extra set',
+  'Serie saltada': 'Skipped set',
+  'Sube: llegaste al tope de reps': 'Go up: you hit the top of the rep range',
+  'Solo la barra ({kg} kg)': 'Just the bar ({kg} kg)',
+  'Por lado: {plates} · barra {kg}': 'Per side: {plates} · bar {kg}',
   'Sin datos previos: hoy marcas la referencia':
     'No previous data: today sets the mark',
   '{a} de {b} series hechas': '{a} of {b} sets done',
@@ -350,6 +354,7 @@ register({
   'Sin velocidad no se calculan kcal': 'No speed, no kcal estimate',
   Deshacer: 'Undo',
   'Serie borrada': 'Set deleted',
+  'Ejercicio saltado': 'Exercise skipped',
   'Cardio borrado': 'Cardio deleted',
   Minutos: 'Minutes',
   'Pendiente %': 'Incline %',
@@ -402,6 +407,9 @@ register({
     '«{name}» has workouts: it leaves the plan and the days are renumbered, but what you did is still shown in your history. You can bring it back from «Archived days», at the bottom of the routine while editing.',
   '¿Quitar el día del plan?': 'Remove the day from the plan?',
   'Semana completa: {n} días': 'Full week: {n} days',
+  'Sube {n} %': 'Up {n}%',
+  'Baja {n} %': 'Down {n}%',
+  'Igual que la anterior': 'Same as last time',
   'Semana incompleta: {n} de {total} días':
     'Incomplete week: {n} of {total} days',
   '% frente a la vez anterior': '% vs the previous time',
@@ -662,8 +670,8 @@ register({
   'Editar {name}': 'Edit {name}',
   // Editar un día de la rutina: nombre e icono en el mismo modal
   'Editar día': 'Edit day',
-  'Nombre del día:': 'Day name:',
-  'Icono:': 'Icon:',
+  'Nombre del día': 'Day name',
+  Icono: 'Icon',
   // La rutina es de otra persona: sus ajustes no se tocan
   '¿Eliminar el día?': 'Delete the day?',
   'Se elimina «{name}» de la rutina y los días se renumeran.':
@@ -688,14 +696,13 @@ register({
   'Nueva rutina creada': 'New routine created',
   'No se pudo crear la rutina': 'Could not create the routine',
   'Rutina personalizada ({n} días)': 'Custom routine ({n} days)',
+  'Rutina personalizada (1 día)': 'Custom routine (1 day)',
   'Selecciona un icono para este día': 'Pick an icon for this day',
 
   // Detalle de rutina
   'Editar rutina': 'Edit routine',
-  'Nombre:': 'Name:',
-  'Descripción:': 'Description:',
+  Descripción: 'Description',
   'Nombre de la rutina': 'Routine name',
-  'Modificar temporizador': 'Change timer',
   'Compartir por QR': 'Share via QR',
   'Enviar a alguien': 'Send to someone',
   'Sin cardio esta semana': 'No cardio this week',
@@ -1177,7 +1184,7 @@ register({
   'Sin hitos': 'No milestones',
   'Crea la primera': 'Create your first',
   'Sin anotar': 'Not logged',
-  'Traer una de la comunidad': 'Get one from the community',
+  'Traer una rutina de la comunidad': 'Get a routine from the community',
   '{n} de {total}': '{n} of {total}',
   'Nueva semana': 'New week',
   'Ver lo que hiciste o repetirlo': 'See what you did or repeat it',

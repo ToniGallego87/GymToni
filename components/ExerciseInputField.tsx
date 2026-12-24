@@ -20,11 +20,15 @@ import { language, localizeDecimals, parseTypedNumber, t } from '@lib/i18n';
 import {
   MAX_SET_REPS,
   MAX_SET_WEIGHT_KG,
-  parseSeriesString,
+  isSkippedSet,
+  loggedSetsOf,
+  planSetCount as countPlanSets,
 } from '@lib/parsers';
 import { getImprovementColor } from '@lib/utils';
 import { haptics } from '@lib/haptics';
 import { EXERCISE_NOTE_MAX_LENGTH } from '@lib/exerciseNotes';
+import { doubleProgressionSuggestion } from '@lib/exerciseProgress';
+import { BAR_KG, groupPlates, platesPerSide } from '@lib/plates';
 import { GradientFill } from './GradientFill';
 import { TrendDelta } from './TrendDelta';
 import { AnchorMenu, AnchorMenuItem } from './AnchorMenu';
@@ -127,6 +131,9 @@ interface ExerciseInputFieldProps {
   // al volver, para no perder el peso ajustado para la siguiente serie.
   draft?: ExerciseInputDraft;
   onDraftChange?: (draft: ExerciseInputDraft) => void;
+  // Ejercicio del catálogo con barra: bajo las casillas, los discos por lado
+  // del peso que enseñan (lib/plates.ts).
+  barbell?: boolean;
 }
 
 /** Casillas del panel sin añadir; null = sin tocar (enseña lo sugerido). */
@@ -163,6 +170,7 @@ export function ExerciseInputField({
   weightStep = 1,
   draft,
   onDraftChange,
+  barbell = false,
 }: ExerciseInputFieldProps) {
   // Lo TECLEADO en cada casilla; null = sin tocar, y entonces la casilla enseña
   // el valor sugerido como texto de verdad (no como pista gris): lo que se ve es
@@ -348,7 +356,7 @@ export function ExerciseInputField({
 
   // Series del PLAN (las extra no cuentan para completar): si se borra una del
   // plan con una extra ya metida, el ejercicio vuelve a estar en curso.
-  const planSetCount = addedSets.filter((s) => !s.extra).length;
+  const planSetCount = countPlanSets(addedSets);
   const isMaxSetsReached = target?.sets ? planSetCount >= target.sets : false;
   const hasAddedSets = addedSets.length > 0;
   // Serie de MÁS con el objetivo ya cumplido (una de descarga, una porque iba
@@ -378,20 +386,43 @@ export function ExerciseInputField({
   // de la que sale la sugerencia. En descarga esa línea no se ve y es la última
   // con carga real (ya elegida así por el registro). Sin series parseadas, las
   // del texto; "-" es vacío.
-  const previousSets: ParsedSet[] = previousLog?.parsedSets?.length
-    ? previousLog.parsedSets
-    : previousLog?.rawInput?.trim() && previousLog.rawInput !== '-'
-    ? parseSeriesString(previousLog.rawInput)
-    : [];
+  const previousSets: ParsedSet[] = loggedSetsOf(previousLog);
 
   // Primera serie hecha de esa sesión (las saltadas, "—", no cuentan); null
   // sin historial.
   const suggestionFirstSet = (): ParsedSet | null =>
-    previousSets.find((s) => s.weight !== -1 && s.reps !== -1) ?? null;
+    previousSets.find((s) => !isSkippedSet(s)) ?? null;
+
+  // Última serie de HOY hecha de verdad: tras "Saltar resto" las últimas son
+  // "—" (guardadas como −1) y "Serie extra" las proponía y "Añadir" fallaba.
+  // Sin ninguna, se sugiere como si no hubiera series (desde la vez anterior).
+  const lastDoneSet = (): ParsedSet | undefined => {
+    for (let i = addedSets.length - 1; i >= 0; i--) {
+      if (!isSkippedSet(addedSets[i])) return addedSets[i];
+    }
+    return undefined;
+  };
+
+  // Doble progresión: la vez anterior de ESTE día todas las series llegaron
+  // al tope del rango, así que se propone ya el peso siguiente con el mínimo
+  // del rango (lib/exerciseProgress). No en descarga, ni por tiempo, ni con
+  // una referencia de otro día u otra rutina (otro plan).
+  const progression =
+    !deload && !isTimeBased && !suggestTargetReps
+      ? doubleProgressionSuggestion(
+          previousSets,
+          target?.reps,
+          target?.sets,
+          weightStep
+        )
+      : null;
+  // Solo mientras no hay series de hoy: luego manda la última metida.
+  const progressionShown = !!progression && !lastDoneSet();
 
   const getWeightPlaceholder = () => {
-    if (addedSets.length > 0)
-      return String(addedSets[addedSets.length - 1].weight);
+    const last = lastDoneSet();
+    if (last) return String(last.weight);
+    if (progression) return String(progression.weight);
     const prev = suggestionFirstSet()?.weight ?? null;
     // En descarga se sugiere ~75% del peso previo, redondeado a cuarto de kilo.
     if (deload && prev != null && prev > 0) {
@@ -420,8 +451,9 @@ export function ExerciseInputField({
   const targetReps = target?.reps?.trim() || null;
 
   const getRepPlaceholder = () => {
-    if (addedSets.length > 0)
-      return String(addedSets[addedSets.length - 1].reps);
+    const last = lastDoneSet();
+    if (last) return String(last.reps);
+    if (progression) return String(progression.reps);
     const targetMaxRep = getTargetMaxRep();
     const first = suggestionFirstSet();
     // De otra rutina u otro día, sus reps solo si encajan en el plan de ahora
@@ -438,6 +470,25 @@ export function ExerciseInputField({
   const shownWeight = () =>
     weightValue ?? localizeDecimals(getWeightPlaceholder());
   const shownReps = () => repsValue ?? getRepPlaceholder();
+
+  // Discos por lado del peso que enseña la casilla (al día con − / +). Solo
+  // con barra y si los discos de siempre llegan exacto.
+  const platesLine = (() => {
+    if (!barbell) return null;
+    const plates = platesPerSide(parseTypedNumber(shownWeight()));
+    if (!plates) return null;
+    if (!plates.length) return t('Solo la barra ({kg} kg)', { kg: BAR_KG });
+    const perSide = groupPlates(plates)
+      .map(({ kg, count }) => {
+        const shown = localizeDecimals(String(kg));
+        return count > 1 ? `${count}×${shown}` : shown;
+      })
+      .join(' + ');
+    return t('Por lado: {plates} · barra {kg}', {
+      plates: perSide,
+      kg: BAR_KG,
+    });
+  })();
 
   // La serie que entraría ahora: exactamente lo que enseñan las casillas.
   const readPendingSet = (): PendingSet => {
@@ -483,13 +534,17 @@ export function ExerciseInputField({
   // se deja leer como series, el texto tal cual.
   const getReferenceSetsSummary = () => {
     if (previousSets.length) {
+      // Coma decimal como en las casillas. El espacio duro antes del "·"
+      // hace que, si no cabe en una línea, se corte siempre entre series.
       return previousSets
         .map((s) =>
-          s.weight === -1 || s.reps === -1
+          isSkippedSet(s)
             ? '—'
-            : `${s.extra ? '+' : ''}${s.weight}×${s.reps}`
+            : `${s.extra ? '+' : ''}${localizeDecimals(String(s.weight))}×${
+                s.reps
+              }`
         )
-        .join(' · ');
+        .join('\u00A0· ');
     }
     if (previousLog?.rawInput?.trim() && previousLog.rawInput !== '-') {
       return previousLog.rawInput;
@@ -558,7 +613,9 @@ export function ExerciseInputField({
                 ]}
                 accessible
                 accessibilityLabel={
-                  isRecord
+                  isSkippedSet(set)
+                    ? t('Serie saltada')
+                    : isRecord
                     ? `${localizeDecimals(`${set.weight}×${set.reps}`)}. ${t(
                         'Récord personal'
                       )}`
@@ -582,7 +639,7 @@ export function ExerciseInputField({
                     { color: isRecord ? theme.colors.background : cardAccent },
                   ]}
                 >
-                  {set.weight === -1 || set.reps === -1
+                  {isSkippedSet(set)
                     ? '—'
                     : `${isExtraSet ? '+' : ''}${localizeDecimals(
                         `${set.weight}×${set.reps}`
@@ -709,7 +766,14 @@ export function ExerciseInputField({
             color={theme.colors.textSecondary}
           />
           <Text style={styles.contextLabel}>{t('Anterior')}</Text>
-          <Text style={styles.contextValue} numberOfLines={1}>
+          {/* Con 3+ series o pesos con decimales no cabe en una línea: pasa
+              a dos y, solo si ni así, encoge la letra. */}
+          <Text
+            style={styles.contextValue}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
             {referenceSummary}
           </Text>
         </View>
@@ -727,6 +791,22 @@ export function ExerciseInputField({
           </Text>
         </View>
       )}
+      {/* Por qué las casillas proponen más peso que la vez anterior. */}
+      {progressionShown ? (
+        <View style={styles.referenceSource}>
+          <MaterialCommunityIcons
+            name="arrow-up-bold"
+            size={13}
+            color={theme.colors.success}
+          />
+          <Text
+            style={[styles.referenceSourceText, styles.progressionText]}
+            numberOfLines={1}
+          >
+            {t('Sube: llegaste al tope de reps')}
+          </Text>
+        </View>
+      ) : null}
       {/* Referencia de otra rutina u otro día: se dice de cuál, para que no
           se lea como la vez anterior de este día. */}
       {!deload && referenceSummary && referenceSource ? (
@@ -892,6 +972,9 @@ export function ExerciseInputField({
                   <View style={styles.fieldBox}>
                     <TextInput
                       style={styles.bigInput}
+                      // La cifra ya es grande y vive en una caja fija: con la
+                      // letra del sistema al máximo se cortaba.
+                      maxFontSizeMultiplier={1.2}
                       value={shownWeight()}
                       placeholder="0"
                       placeholderTextColor={theme.colors.textMuted}
@@ -929,6 +1012,9 @@ export function ExerciseInputField({
                     <TextInput
                       ref={repsInputRef}
                       style={styles.bigInput}
+                      // La cifra ya es grande y vive en una caja fija: con la
+                      // letra del sistema al máximo se cortaba.
+                      maxFontSizeMultiplier={1.2}
                       value={shownReps()}
                       placeholder="0"
                       placeholderTextColor={theme.colors.textMuted}
@@ -955,6 +1041,12 @@ export function ExerciseInputField({
                   </View>
                 </View>
               </View>
+
+              {platesLine ? (
+                <Text style={styles.platesText} numberOfLines={1}>
+                  {platesLine}
+                </Text>
+              ) : null}
 
               {/* Botón principal: añadir serie. Ancho, fijo bajo las casillas y
                   el MISMO en todas las series: es la acción más repetida de la
@@ -1432,6 +1524,19 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: 12,
+    },
+    // Discos por lado: dato de apoyo bajo las casillas, centrado.
+    platesText: {
+      marginTop: 8,
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      fontVariant: ['tabular-nums'],
+    },
+    progressionText: {
+      color: theme.colors.success,
+      fontWeight: '700',
     },
     inputField: {
       flex: 1,

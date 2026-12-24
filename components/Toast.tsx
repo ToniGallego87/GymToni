@@ -169,7 +169,11 @@ export function Toast({
           accessibilityLabel={title}
         />
         {celebrate && <ConfettiBurst />}
-        <View style={[styles.centerCard, { borderColor: toneColor }]}>
+        {/* Región viva: TalkBack lee el aviso al salir ("Récord"…). */}
+        <View
+          style={[styles.centerCard, { borderColor: toneColor }]}
+          accessibilityLiveRegion="assertive"
+        >
           <View style={[styles.centerIcon, { backgroundColor: toneTint }]}>
             <MaterialCommunityIcons
               name={icon ?? statusIcon}
@@ -194,7 +198,12 @@ export function Toast({
       <GlassBlur tint={GLASS_REST_TIMER_BG} style={styles.blur} />
       <View style={styles.glassOverlay} pointerEvents="none" />
       <MaterialCommunityIcons name={statusIcon} size={22} color={accentColor} />
-      <Text style={styles.message} numberOfLines={2}>
+      {/* Región viva: TalkBack lee el aviso ("Serie borrada") al salir. */}
+      <Text
+        style={styles.message}
+        numberOfLines={2}
+        accessibilityLiveRegion="polite"
+      >
         {message}
       </Text>
       {actionable && (

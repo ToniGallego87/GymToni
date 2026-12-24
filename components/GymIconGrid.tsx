@@ -37,6 +37,9 @@ export function GymIconGrid({ activeIcon, onSelect, style }: GymIconGridProps) {
               pressed && styles.buttonPressed,
             ]}
             onPress={() => onSelect(iconName)}
+            accessibilityRole="button"
+            accessibilityLabel={t(GYM_ICON_LABELS[iconName])}
+            accessibilityState={{ selected: active }}
           >
             <GymIcon
               name={iconName}

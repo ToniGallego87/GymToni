@@ -382,7 +382,9 @@ export function NewRoutineScreen({
           routineName.trim() || `${t('Rutina')} ${existingRoutineCount + 1}`,
         description:
           routineDescription.trim() ||
-          t('Rutina personalizada ({n} días)', { n: builtDays.length }),
+          (builtDays.length === 1
+            ? t('Rutina personalizada (1 día)')
+            : t('Rutina personalizada ({n} días)', { n: builtDays.length })),
         // La rutina nueva queda "preparada", no activa: el reducer (ADD_ROUTINE
         // + syncActiveRoutine) mantiene la activa actual hasta que se registre
         // el primer entrenamiento en esta.

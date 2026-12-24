@@ -517,12 +517,16 @@ const makeStyles = () =>
       alignItems: 'center',
       gap: 12,
     },
+    // Si el recuento no cabe junto al título (semanas de dos cifras, letra
+    // grande, "Nueva semana" al lado), baja a su línea en vez de meterse
+    // debajo del botón.
     weekTitleRow: {
       flex: 1,
       minWidth: 0,
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'baseline',
-      gap: 8,
+      columnGap: 8,
     },
     weekTitle: {
       ...dayNameText(),

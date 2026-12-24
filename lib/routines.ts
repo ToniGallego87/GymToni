@@ -1,6 +1,21 @@
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../types';
 import { generateId, getLogTimestamp } from './utils';
 import { t } from './i18n';
+import { isCardioOnlyLog } from './cardio';
+
+/**
+ * ¿Tiene la rutina algún entreno de fuerza? Una sesión de solo cardio lleva
+ * como `routineId` la rutina activa de ese momento, pero no la estrena ni la
+ * cierra: ni bloquea borrarla o renombrarla, ni la saca como "Rutina cerrada".
+ */
+export function routineHasWorkouts(
+  routineId: string,
+  logs: WorkoutLog[]
+): boolean {
+  return logs.some(
+    (log) => log.routineId === routineId && !isCardioOnlyLog(log)
+  );
+}
 
 /**
  * Recuento de ejercicios de un día, con su caso singular ("1 ejercicio", no
@@ -380,6 +395,7 @@ export type RoutineStatus = 'active' | 'prepared' | 'closed';
 export function lastTrainedByRoutine(logs: WorkoutLog[]): Map<string, number> {
   const last = new Map<string, number>();
   for (const log of logs) {
+    if (isCardioOnlyLog(log)) continue;
     const at = getLogTimestamp(log);
     const previous = last.get(log.routineId);
     if (previous === undefined || at > previous) last.set(log.routineId, at);
@@ -401,9 +417,7 @@ export function routineStatus(
   activeRoutineId?: string
 ): RoutineStatus {
   if (routine.id === activeRoutineId) return 'active';
-  return logs.some((log) => log.routineId === routine.id)
-    ? 'closed'
-    : 'prepared';
+  return routineHasWorkouts(routine.id, logs) ? 'closed' : 'prepared';
 }
 
 /**

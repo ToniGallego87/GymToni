@@ -80,6 +80,7 @@ import {
   WeekDaysRow,
 } from '../../components';
 import { dayLogProgress } from '@lib/openWorkout';
+import { routineHasWorkouts } from '@lib/routines';
 
 interface HomeScreenProps {
   onSelectDay: (day: WorkoutDay) => void;
@@ -90,7 +91,7 @@ interface HomeScreenProps {
   // Ficha de la rutina que se ENSEÑA (la del subtítulo). Sin rutina no se pasa.
   onOpenDisplayedRoutine?: () => void;
   onCreateRoutine?: () => void;
-  // "Traer una de la comunidad" de Primeros pasos: salta a la pestaña Comunidad.
+  // "Traer una rutina de la comunidad" de Primeros pasos: salta a la pestaña Comunidad.
   onOpenCommunity?: () => void;
   onShowWeekAchievement?: (
     achievements: WeekAchievements,
@@ -108,6 +109,14 @@ interface WeekEntry {
   day: WorkoutDay;
   log?: WorkoutLog;
   upNext?: boolean;
+}
+
+// Lo que dice el lector de pantalla del % de una semana, con la misma lógica
+// que `TrendDelta` (0 = igual; si no, la dirección que diga `isImproved`).
+function weekTrendA11yLabel(percent: number, isImproved: boolean): string {
+  if (percent === 0) return t('Igual que la anterior');
+  const n = localizeDecimals(Math.abs(percent).toFixed(1));
+  return isImproved ? t('Sube {n} %', { n }) : t('Baja {n} %', { n });
 }
 
 // Traduce las semanas a barras: color y etiquetas del progreso semanal. El
@@ -279,8 +288,7 @@ export function HomeScreen({
 
   // Detectar si la rutina visualizada es una vieja (tiene logs)
   const isRoutineOld =
-    displayedRoutineId &&
-    state.logs.some((log) => log.routineId === displayedRoutineId);
+    displayedRoutineId && routineHasWorkouts(displayedRoutineId, state.logs);
 
   // Usar la rutina visualizada para mostrar datos
   const activeDays = displayedRoutine?.days || [];
@@ -965,7 +973,7 @@ export function HomeScreen({
               {!!onOpenCommunity && (
                 <View style={styles.firstStepsActions}>
                   <Button
-                    title={t('Traer una de la comunidad')}
+                    title={t('Traer una rutina de la comunidad')}
                     onPress={onOpenCommunity}
                     variant="secondary"
                     size="medium"
@@ -1178,6 +1186,37 @@ export function HomeScreen({
                           })
                         );
                       }}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isExpanded }}
+                      // Explícita: sin ella Android la compone con lo de
+                      // dentro, glifos de los iconos incluidos ("Semana 8, ,
+                      // 1,8%, ") y sin la fila de días.
+                      accessibilityLabel={[
+                        `${t('Semana')} ${block}`,
+                        isDeloadWeek
+                          ? t('Descarga')
+                          : weekImprovement
+                          ? weekTrendA11yLabel(
+                              weekImprovement.percent,
+                              weekImprovement.isImproved
+                            )
+                          : null,
+                        isCurrentWeek && activeDays.length > 0
+                          ? t('{n} de {total} días', {
+                              n: weekLogs.length,
+                              total: activeDays.length,
+                            })
+                          : weekCompleted
+                          ? t('Semana completa: {n} días', {
+                              n: weekLogs.length,
+                            })
+                          : t('Semana incompleta: {n} de {total} días', {
+                              n: weekLogs.length,
+                              total: activeDays.length,
+                            }),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                     >
                       <GradientFill accent={weekAccent} />
 
