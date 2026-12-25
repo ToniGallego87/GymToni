@@ -73,13 +73,23 @@ primero porque sin ellas no se publica.
       `privacy-policy.html` / `terms.html` vía `scripts/build-legal-html.js`),
       pantalla desde Configuración, consentimiento y edad mínima al crear
       cuenta, aviso para aceptar cada versión (`LegalConsentPrompt`) y
-      constancia en `legal_acceptances`. Falta (todo de Toni): - **Revisar el texto**: la edad mínima es 14 años;
-      la región de Supabase no se dice (mirarla en el panel); "revisamos
-      los reportes lo antes posible" hay que cumplirlo. Cambiar el texto pide subir
-      `LEGAL_VERSION` y regenerar los `.html`. - **Poner las URLs en las tiendas** (ya en GitHub Pages:
-      `privacy-policy.html`, `terms.html`, `delete-account.html`). - **Rellenar Data Safety** (con Sentry: registros de fallos,
-      diagnóstico e id de dispositivo, con o sin cuenta) y la declaración
-      de apps de salud en Play.
+      constancia en `legal_acceptances`. Texto cerrado
+      (16 años, responsable y Supabase en Londres). Falta (todo de Toni):
+      - **Tipo de cuenta de Play:** Google pide cuenta de organización a las
+        "apps de salud" y no aclara si incluye las de fitness; si la cuenta es
+        personal, preguntarlo a soporte antes de publicar.
+      - **Contenido de la aplicación, en Play:** URL de la política, sin
+        anuncios, cuenta de prueba para los revisores, audiencia 16-17 y 18 o
+        más, y en Aplicaciones de salud solo "Actividad y forma física".
+      - **Seguridad de los datos:** cifrado en tránsito y borrado, sí. Todo
+        recogido, nada compartido. Opcionales: correo e ID de usuario
+        (funcionalidad y gestión de cuentas); nombre, fotos, información de
+        salud (peso), actividad física, otro contenido de usuarios y otras
+        acciones (funcionalidad). Obligatorios, por Sentry: registros de
+        fallos, diagnósticos e ID de dispositivo (análisis).
+      - **Descripción de la ficha:** el aviso de que no es un dispositivo
+        médico y de consultar a un profesional (lo exige Google).
+      - **Revisar los reportes** con regularidad: los Términos lo prometen.
       **Por qué:** una política que contradice lo que hace la app es motivo
       de retirada y de sanción.
       **Archivos:** `data/legal.json`, `scripts/build-legal-html.js`,

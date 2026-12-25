@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25.2",
+  "version": "2026-12-25.3",
   "contact": "tonigallego87@gmail.com",
   "docs": {
     "privacy": {
@@ -42,7 +42,7 @@
           {
             "h": "5. Dónde se guardan",
             "p": [
-              "En Supabase, el proveedor de base de datos y autenticación de la app, que actúa como encargado del tratamiento sobre servidores de Amazon Web Services. Si los datos salen del Espacio Económico Europeo, la transferencia se ampara en las cláusulas contractuales tipo de la Comisión Europea incluidas en su acuerdo de tratamiento de datos.",
+              "En Supabase, el proveedor de base de datos y autenticación de la app, que actúa como encargado del tratamiento sobre servidores de Amazon Web Services en Londres (Reino Unido), país al que la Comisión Europea reconoce un nivel de protección de datos adecuado. Si se accede a ellos desde otro país de fuera del Espacio Económico Europeo sin ese reconocimiento, la transferencia se ampara en las cláusulas contractuales tipo de la Comisión Europea incluidas en su acuerdo de tratamiento de datos.",
               "Las imágenes de los ejercicios se descargan de una red de distribución de contenidos (jsDelivr), que, como cualquier servidor web, recibe la dirección IP del dispositivo que las pide.",
               "Los avisos de errores los recibe Sentry (Functional Software, Inc.), que actúa como encargado del tratamiento y los guarda en la Unión Europea. Cada aviso lleva el error y el punto del código donde ocurrió, la versión de la app, el modelo y el estado del dispositivo (versión del sistema, idioma, zona horaria, memoria, batería, tipo de conexión y permisos de la app) y un identificador aleatorio de la instalación, que no dice quién eres. No enviamos tu email, tu cuenta, tus entrenos ni lo que hacías en la app, y no se guarda tu dirección IP. Si Sentry accede a ellos desde fuera del Espacio Económico Europeo, se aplican las garantías de su acuerdo de tratamiento de datos."
             ]
@@ -76,7 +76,7 @@
           {
             "h": "9. Menores",
             "p": [
-              "Para crear una cuenta hay que tener al menos 14 años. Sin cuenta, la app solo envía avisos de errores, que no dicen quién eres."
+              "Para crear una cuenta hay que tener al menos 16 años. Sin cuenta, la app solo envía avisos de errores, que no dicen quién eres."
             ]
           },
           {
@@ -144,7 +144,7 @@
           {
             "h": "5. Where it is stored",
             "p": [
-              "In Supabase, the app's database and authentication provider, acting as data processor on Amazon Web Services servers. If data leaves the European Economic Area, the transfer is covered by the European Commission's standard contractual clauses included in its data processing agreement.",
+              "In Supabase, the app's database and authentication provider, acting as data processor on Amazon Web Services servers in London (United Kingdom), a country the European Commission recognises as providing an adequate level of data protection. If it is accessed from another country outside the European Economic Area without that recognition, the transfer is covered by the European Commission's standard contractual clauses included in its data processing agreement.",
               "Exercise images are downloaded from a content delivery network (jsDelivr), which, like any web server, receives the IP address of the device requesting them.",
               "Error reports are received by Sentry (Functional Software, Inc.), acting as data processor, which stores them in the European Union. Each report contains the error and the point in the code where it happened, the app version, the device model and state (system version, language, time zone, memory, battery, connection type and app permissions) and a random installation identifier that does not say who you are. We do not send your email, your account, your workouts or what you were doing in the app, and your IP address is not stored. If Sentry accesses them from outside the European Economic Area, the safeguards in its data processing agreement apply."
             ]
@@ -178,7 +178,7 @@
           {
             "h": "9. Minors",
             "p": [
-              "You must be at least 14 to create an account. Without an account, the app only sends error reports, which do not say who you are."
+              "You must be at least 16 to create an account. Without an account, the app only sends error reports, which do not say who you are."
             ]
           },
           {
@@ -211,7 +211,7 @@
     "terms": {
       "es": {
         "title": "Términos de uso",
-        "updated": "Última actualización: 16 de noviembre de 2026",
+        "updated": "Última actualización: 25 de diciembre de 2026",
         "summary": "Usa GymBro con respeto: lo que publicas es tuyo y responsabilidad tuya, en Comunidad no cabe el contenido ofensivo, y puedes reportar y bloquear a quien no lo cumpla. GymBro no sustituye el consejo de un profesional de la salud.",
         "sections": [
           {
@@ -229,7 +229,7 @@
           {
             "h": "3. Tu cuenta",
             "p": [
-              "Hay que tener al menos 14 años. Eres responsable de lo que se haga con tu cuenta y de guardar tu contraseña. Una cuenta es de una sola persona."
+              "Hay que tener al menos 16 años. Eres responsable de lo que se haga con tu cuenta y de guardar tu contraseña. Una cuenta es de una sola persona."
             ]
           },
           {
@@ -298,7 +298,7 @@
       },
       "en": {
         "title": "Terms of use",
-        "updated": "Last updated: November 16, 2026",
+        "updated": "Last updated: December 25, 2026",
         "summary": "Use GymBro respectfully: what you publish is yours and your responsibility, offensive content has no place in Community, and you can report and block anyone who breaks the rules. GymBro is no substitute for advice from a health professional.",
         "sections": [
           {
@@ -316,7 +316,7 @@
           {
             "h": "3. Your account",
             "p": [
-              "You must be at least 14. You are responsible for what is done with your account and for keeping your password safe. An account belongs to a single person."
+              "You must be at least 16. You are responsible for what is done with your account and for keeping your password safe. An account belongs to a single person."
             ]
           },
           {

@@ -7,8 +7,11 @@
  * legales"), el servidor guarda además cada aceptación con su hora.
  */
 
-/** Edad mínima para tener cuenta (Términos §3; la del consentimiento digital en España). */
-export const MIN_ACCOUNT_AGE = 14;
+/**
+ * Edad mínima para tener cuenta (Términos §3 y Política §9). En España bastan 14,
+ * pero 16 es la más alta que pide un país de la UE para el consentimiento digital.
+ */
+export const MIN_ACCOUNT_AGE = 16;
 
 export interface LegalAcceptance {
   /** Versión aceptada de los textos (`LEGAL_VERSION`, la fecha de `data/legal.json`). */

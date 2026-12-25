@@ -62,9 +62,11 @@
   dos emuladores en la misma cuenta.
 - **Imágenes de ejercicios con commit fijado** (`data/exerciseCatalog.ts`):
   `@main` dejaba que un cambio en el repo de otro saliera en la app.
-- **Política de privacidad (versión 2026-12-25.2):** dice lo que pasa de verdad
-  con los datos del móvil al eliminar la cuenta, quién es el responsable y qué
-  se envía a Sentry (también sin cuenta). Se vuelve a pedir aceptarla.
+- **Política de privacidad y Términos (versión 2026-12-25.3):** la política dice
+  lo que pasa de verdad con los datos del móvil al eliminar la cuenta, quién es
+  el responsable, dónde está la nube (Londres) y qué se envía a Sentry (también
+  sin cuenta). La edad mínima para tener cuenta sube de 14 a 16 años
+  (`MIN_ACCOUNT_AGE`). Se vuelve a pedir aceptarlos.
 - **iPhone: "Añadir serie" encima del teclado** (`InputAccessoryView` en
   `ExerciseInputField`): el teclado numérico tapaba el botón.
 - **iPhone: los botones con icono y texto tienen etiqueta propia** (VoiceOver
