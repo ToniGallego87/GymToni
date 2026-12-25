@@ -158,6 +158,8 @@ export function ExercisePickerModal({
             ]}
             onPress={onRequestClose}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('Cerrar')}
           >
             <MaterialCommunityIcons
               name="close"
@@ -182,7 +184,12 @@ export function ExercisePickerModal({
             autoCorrect={false}
           />
           {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('Borrar búsqueda')}
+            >
               <MaterialCommunityIcons
                 name="close-circle"
                 size={18}

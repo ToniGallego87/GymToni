@@ -27,6 +27,9 @@
   modo nativo al tema de la app (`Appearance.setColorScheme`): el teclado y
   las alertas ya no salen en claro con el tema oscuro.
 
+- **EAS ya no recibe la keystore ni sus contraseñas** (`.easignore`): este
+  archivo sustituye a `.gitignore` y no las excluía.
+
 ### Nuevas funcionalidades
 
 - **Subir de peso cuando toca:** si la vez anterior de ese día todas las
@@ -42,6 +45,29 @@
 
 ### Correcciones
 
+- **Importar sin cuenta una copia ajena y luego entrar en una cuenta** ya no
+  pierde esos datos en la nube: al pasarlos a la cuenta reciben ids propios, y
+  los retos ganados les siguen (`carriedFor` en `lib/spaces.ts`,
+  `winsWithOwnIds`, con test). Probado en emulador con cuenta de prueba
+  (2026-12-25).
+- **"Borrar datos" llega también a las rutinas enlazadas de los demás móviles**
+  (no están en la nube, así que se quedaban): `user_settings.wiped_at`
+  (`markCloudCleared`, con test). SQL ya ejecutado (2026-12-25). Probado con
+  dos emuladores en la misma cuenta.
+- **Imágenes de ejercicios con commit fijado** (`data/exerciseCatalog.ts`):
+  `@main` dejaba que un cambio en el repo de otro saliera en la app.
+- **Política de privacidad (versión 2026-12-25):** dice lo que pasa de verdad
+  con los datos del móvil al eliminar la cuenta. Se vuelve a pedir aceptarla.
+- **iPhone: "Añadir serie" encima del teclado** (`InputAccessoryView` en
+  `ExerciseInputField`): el teclado numérico tapaba el botón.
+- **iPhone: los botones con icono y texto tienen etiqueta propia** (VoiceOver
+  leía también el glifo), y el aviso de versión nueva mira la fila de su
+  plataforma en `app_releases`. En el catálogo de ejercicios, "Cerrar" y
+  "Borrar búsqueda" no decían nada en ningún lector.
+- **"Atrás" del sistema en Android 13, 14 y 15 cerraba la app** desde
+  cualquier pantalla (desde el paso a RN 0.81, que solo lo escucha en Android
+  16). Fuera `enableOnBackInvokedCallback` del manifiesto: en 16 ya viene
+  activado y en 13-15 vuelve a llegar a `BackHandler`.
 - **El autoguardado ya no llena la nube de filas borradas:** cada ejercicio
   conserva su id durante la sesión (antes uno nuevo en cada serie, y con él
   todas las series del entreno se marcaban borradas y se recreaban), la cola
@@ -74,7 +100,38 @@
 - **Lector de pantalla en Inicio:** la cabecera de cada semana y "Cargar más"
   se leían con los glifos de los iconos dentro ("Semana 8, , 1,8%, ") y sin
   la fila de días; ahora tienen etiqueta propia ("Semana 8, Sube 1,8 %, 3 de
-  5 días").
+  5 días"). Lo mismo en
+  las tarjetas "Progreso / semana" y "kcal / mes" (`ChartCard`,
+  `detailLabel`): título, % desde la semana 1 y racha.
+- **Lector de pantalla, resto de glifos:** la flecha de `TrendDelta` se dice
+  "Sube 14,3%" / "Baja…"; fuera los iconos del aviso central ("Récord"), de los
+  popups (`AppModal`), de la medalla y de las filas de Configuración. Con una
+  pantalla abierta encima, TalkBack ya no lee la pestaña de debajo (`App.tsx`).
+- **Los iconos ya no son paradas del lector de pantalla:** el del título de
+  cada pantalla recibía el foco sin nada que decir. Se ocultan todos de una
+  vez (`App.tsx`, `defaultProps` de `MaterialCommunityIcons`). "Compartir
+  vídeo" se anuncia ahora como botón (`WeekAchievementScreen`).
+- **Popups con icono y lector de pantalla:** Android anunciaba el glifo del
+  icono como nombre de la ventana; ahora dice el título (`AppModal`,
+  `windowTitle`).
+- **El mismo nivel en todos los móviles de la cuenta:** los retos ganados
+  suben a `user_settings.challenge_wins` y cada móvil los junta con los suyos
+  (`syncChallengeWins`, `mergeChallengeWins`, con test). SQL ya
+  ejecutado (2026-12-24); probado con dos emuladores y la misma cuenta.
+- **Borrar la nube en una sola transacción** (`wipe_my_data`, SQL ya
+  ejecutado el 2026-12-24 y probado):
+  otro móvil ya no puede bajar un estado a medias. Sin la función, tabla a
+  tabla como antes. Con test.
+- **Importar una copia de otra cuenta ya se guarda en la nube:** traía ids que
+  allí son de la otra cuenta, y el sync los descartaba. Lo que no es de la
+  cuenta entra con ids propios, siempre los mismos para el mismo fichero
+  (`lib/importIds.ts`, con test); una copia tuya conserva los suyos.
+- **El nivel público se iguala al de la app tras "Borrar datos" o importar:**
+  el perfil seguía enseñando el de antes. Baja solo en ese caso
+  (`setPublicLevelDrop`), y ningún móvil sube su nivel hasta haber
+  sincronizado (`cloudSeen`): uno que no supiera del borrado reponía el viejo.
+- **"Sem N" del Calendario perdía el número** ("Sem") en pantallas estrechas y
+  en el día de hoy: ahora encoge la letra lo justo (`FitText`).
 - **Resumen "Entreno completado" sin "[object Object]":** la duración salía
   así porque `formatWorkoutDuration` da `{ value, unit }`; ahora "2 min · 2
   series".

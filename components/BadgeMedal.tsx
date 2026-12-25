@@ -56,6 +56,9 @@ export function BadgeMedal({
             name={icon as IconName}
             size={iconSize}
             color={theme.colors.onGold}
+            // Es un glifo: el lector lo diría antes que el texto.
+            importantForAccessibility="no"
+            accessibilityElementsHidden
           />
         </LinearGradient>
       </View>

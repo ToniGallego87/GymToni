@@ -10,6 +10,7 @@ import {
   cloudRoutineRow,
   own,
 } from './cloudRows';
+import type { OwnedIds } from '../importIds';
 import { clearOutbox } from '../db';
 import {
   appDataToRows,
@@ -62,16 +63,20 @@ async function upsertAll(
   }
 }
 
-// Ids vivos del usuario en una tabla. Ordenado por id: sin ORDER BY la paginación
+// Ids del usuario en una tabla (vivos, o todos). Ordenado por id: sin ORDER BY la paginación
 // por rangos puede repetir y saltarse filas (el orden no está garantizado).
-async function fetchLiveIds(table: string, userId: string): Promise<string[]> {
+async function fetchIds(
+  table: string,
+  userId: string,
+  includeDeleted = false
+): Promise<string[]> {
   const ids: string[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from(table)
-      .select('id')
-      .eq('user_id', userId)
-      .eq('deleted', false)
+    const mine = supabase.from(table).select('id').eq('user_id', userId);
+    const { data, error } = await (includeDeleted
+      ? mine
+      : mine.eq('deleted', false)
+    )
       .order('id', { ascending: true })
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`${table}: ${error.message}`);
@@ -80,6 +85,25 @@ async function fetchLiveIds(table: string, userId: string): Promise<string[]> {
     if (page.length < PAGE) break;
   }
   return ids;
+}
+
+/**
+ * Lo que ya es de la cuenta en la nube, también lo borrado: al importar un
+ * fichero separa lo suyo de lo de otra cuenta (ver lib/importIds.ts). Con lo
+ * borrado porque restaurar una copia propia tras "Borrar datos" debe conservar
+ * los ids. Sin red lanza.
+ */
+export async function fetchOwnedIds(userId: string): Promise<OwnedIds> {
+  const [routines, logs, notes] = await Promise.all(
+    ['routines', 'workout_logs', 'exercise_notes'].map((table) =>
+      fetchIds(table, userId, true)
+    )
+  );
+  return {
+    routines: new Set(routines),
+    logs: new Set(logs),
+    notes: new Set(notes),
+  };
 }
 
 // Marca borrado en la nube todo lo que este backup NO sube. Sin esto la copia
@@ -95,9 +119,7 @@ async function tombstoneMissing(
   now: number
 ): Promise<void> {
   const keep = new Set(rows.map((row) => String(row.id)));
-  const stale = (await fetchLiveIds(table, userId)).filter(
-    (id) => !keep.has(id)
-  );
+  const stale = (await fetchIds(table, userId)).filter((id) => !keep.has(id));
   for (let i = 0; i < stale.length; i += DELETE_CHUNK) {
     const { error } = await supabase
       .from(table)

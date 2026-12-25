@@ -37,6 +37,14 @@ create table if not exists public.user_settings (
   selected_routine_id text,
   updated_at          bigint not null default 0
 );
+-- Retos semanales ganados (`reto@periodo`, lib/level.ts): de ellos sale el
+-- nivel, que así es el mismo en todos los móviles de la cuenta.
+alter table public.user_settings
+  add column if not exists challenge_wins text[] not null default '{}';
+-- Último "Borrar datos" de la cuenta (lib/cloud/sync.ts → markCloudCleared): los
+-- demás móviles quitan también sus rutinas enlazadas, que no están en la nube.
+alter table public.user_settings
+  add column if not exists wiped_at bigint not null default 0;
 
 -- ─────────────────────── tablas de dominio (espejo) ───────────────────────
 create table if not exists public.routines (
@@ -223,6 +231,27 @@ returns bigint language sql stable security invoker set search_path = public as 
   );
 $$;
 grant execute on function public.sync_max_updated() to authenticated;
+
+-- "Borrar datos" / reemplazar la nube al importar (lib/cloud/sync.ts →
+-- pushCloudWipe): todo el plan y el historial marcados borrados en UNA
+-- transacción, para que otro móvil no baje un estado a medias. Security
+-- invoker: la RLS sigue mandando. No toca ajustes ni lo social.
+create or replace function public.wipe_my_data(stamp bigint)
+returns void language plpgsql security invoker set search_path = public as $$
+begin
+  update log_sets       set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update exercise_logs  set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update cardio_entries set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update cardio_logs    set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update workout_logs   set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update exercise_notes set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update exercises      set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update workout_days   set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+  update routines       set deleted = true, updated_at = stamp where user_id = auth.uid() and not deleted;
+end;
+$$;
+revoke execute on function public.wipe_my_data(bigint) from public, anon;
+grant execute on function public.wipe_my_data(bigint) to authenticated;
 
 -- ─────────────────────────── RLS ───────────────────────────
 -- Cada usuario solo accede a sus filas. En las tablas de dominio la clave es

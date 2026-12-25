@@ -28,8 +28,8 @@ import expo.modules.splashtheme.SplashThemeHost
 // con expo-navigation-bar. Hasta que JS los pone, los del splash (onCreate).
 //
 // Atrás del sistema: ReactActivity (RN 0.81) ya escucha el atrás predictivo de
-// targetSdk 36 por el dispatcher de AndroidX y se lo pasa a BackHandler; el
-// puente casero que hacía falta con RN 0.74 sobra.
+// targetSdk 36 (solo en Android 16+; antes, onBackPressed de siempre, ver el
+// manifiesto) y se lo pasa a BackHandler; el puente casero de RN 0.74 sobra.
 class MainActivity : ReactActivity(), SplashThemeHost {
   override fun onCreate(savedInstanceState: Bundle?) {
     // @generated begin expo-splashscreen - expo prebuild (DO NOT MODIFY) sync-f3ff59a738c56c9a6119210cb55f0b613eb8b6af

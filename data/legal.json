@@ -1,11 +1,11 @@
 {
-  "version": "2026-11-16",
+  "version": "2026-12-25",
   "contact": "tonigallego87@gmail.com",
   "docs": {
     "privacy": {
       "es": {
         "title": "Política de privacidad",
-        "updated": "Última actualización: 16 de noviembre de 2026",
+        "updated": "Última actualización: 25 de diciembre de 2026",
         "summary": "Sin cuenta, todo se queda en tu móvil. Con cuenta, guardamos en la nube tu email, tus rutinas y entrenos (también el peso corporal, si lo apuntas) para hacer copia y sincronizar, y lo que tú decides publicar en Comunidad. No hay publicidad ni analítica, y no vendemos ni cedemos tus datos.",
         "sections": [
           {
@@ -62,7 +62,7 @@
               "Las rutinas que otras personas ya se habían guardado siguen en sus dispositivos.",
               "Los reportes que otras personas hicieron sobre tu contenido se conservan para la moderación.",
               "Las copias de seguridad del proveedor guardan los datos unos días más hasta que se renuevan.",
-              "Los datos de tu dispositivo no se tocan: son tuyos, y se borran desinstalando la app o desde sus opciones."
+              "Lo que hay en tu móvil se queda guardado con la cuenta en ese móvil: vuelve si la recuperas y no se ve sin ella. Si lo quieres conservar, expórtalo antes; se borra desinstalando la app."
             ]
           },
           {
@@ -105,7 +105,7 @@
       },
       "en": {
         "title": "Privacy policy",
-        "updated": "Last updated: November 16, 2026",
+        "updated": "Last updated: December 25, 2026",
         "summary": "Without an account, everything stays on your phone. With an account, we store your email, your routines and workouts (including body weight, if you log it) in the cloud to back them up and sync them, plus whatever you choose to publish in Community. There are no ads or analytics, and we never sell or share your data.",
         "sections": [
           {
@@ -162,7 +162,7 @@
               "Routines that other people had already saved stay on their devices.",
               "Reports other people made about your content are kept for moderation.",
               "The provider's backups keep the data for a few more days until they roll over.",
-              "Data on your device is not touched: it is yours, and it is removed by uninstalling the app or from its settings."
+              "What is on your phone stays stored with the account on that phone: it comes back if you recover it and is not shown without it. Export it first if you want to keep it; uninstalling the app removes it."
             ]
           },
           {

@@ -101,6 +101,18 @@ export function AppModal({
             style={styles.card}
             {...(onOverlayPress ? { onPress: () => {} } : {})}
           >
+            {/* Android nombra la ventana con el texto de más arriba, que era
+                el glifo del icono. Copia invisible del título, solo para eso:
+                el lector no se para en ella. */}
+            {!header && !!icon && Platform.OS === 'android' && (
+              <Text
+                style={styles.windowTitle}
+                importantForAccessibility="no"
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+            )}
             {header ?? (
               <View
                 style={[styles.titleRow, centered && styles.titleRowCentered]}
@@ -110,6 +122,9 @@ export function AppModal({
                     name={icon}
                     size={18}
                     color={theme.colors.text}
+                    // Es un glifo: el lector lo leería dentro del texto.
+                    importantForAccessibility="no"
+                    accessibilityElementsHidden
                   />
                 )}
                 <Text style={[styles.title, centered && styles.titleCentered]}>
@@ -157,6 +172,14 @@ const makeStyles = () =>
       borderWidth: 1,
       borderColor: theme.colors.border,
       ...theme.shadow.card,
+    },
+    windowTitle: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 1,
+      opacity: 0,
     },
     titleRow: {
       flexDirection: 'row',

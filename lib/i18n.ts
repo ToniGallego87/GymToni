@@ -408,6 +408,8 @@ register({
   '¿Quitar el día del plan?': 'Remove the day from the plan?',
   'Semana completa: {n} días': 'Full week: {n} days',
   'Sube {n} %': 'Up {n}%',
+  'Sube {n}': 'Up {n}',
+  'Baja {n}': 'Down {n}',
   'Baja {n} %': 'Down {n}%',
   'Igual que la anterior': 'Same as last time',
   'Semana incompleta: {n} de {total} días':

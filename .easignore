@@ -5,3 +5,14 @@ buildlog.txt
 __tests__
 coverage
 .expo
+
+# Firma de Android: nunca sale del PC (.easignore sustituye a .gitignore)
+android/keystore.properties
+android/app/*-release.keystore
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.env
+.env.*

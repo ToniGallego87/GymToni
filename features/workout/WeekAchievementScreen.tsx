@@ -166,6 +166,9 @@ function ShareButton({
       style={[styles.shareWrapper, animatedStyle]}
       onPress={onPress}
       disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: busy, busy }}
       onPressIn={() => {
         scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
       }}

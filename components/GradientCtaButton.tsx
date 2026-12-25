@@ -43,6 +43,8 @@ export function GradientCtaButton({
     <AnimatedPressable
       style={[styles.wrapper, animatedStyle, style]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
       onPressIn={() => {
         scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
       }}

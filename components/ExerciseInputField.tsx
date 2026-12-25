@@ -1,5 +1,5 @@
 import { subscribeTheme } from '@lib/themeStore';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   View,
@@ -8,6 +8,8 @@ import {
   StyleSheet,
   Pressable,
   Keyboard,
+  InputAccessoryView,
+  Platform,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -375,6 +377,11 @@ export function ExerciseInputField({
       ? t('Añadir última serie')
       : t('Añadir {ord} serie', { ord: ordinal(nextSet) });
 
+  // iOS: el teclado numérico tapa el botón de añadir y no trae tecla de cerrar,
+  // así que el mismo botón va también pegado encima del teclado.
+  const accessoryId = useId();
+  const keyboardAccessory = Platform.OS === 'ios' ? accessoryId : undefined;
+
   // Puntos de progreso (●●○): solo en curso y con objetivo de varias series.
   const showSetDots = !isMaxSetsReached && !!target?.sets && target.sets > 1;
 
@@ -529,6 +536,26 @@ export function ExerciseInputField({
     if (isMaxSetsReached) setExtraSetOpen(false);
     Keyboard.dismiss();
   };
+
+  const addButton = (
+    <Pressable
+      style={({ pressed }) => [
+        styles.addButton,
+        { backgroundColor: theme.colors.primaryFill },
+        pressed && styles.addButtonPressed,
+      ]}
+      onPress={handleAddSet}
+      accessibilityRole="button"
+      accessibilityLabel={addSetLabel}
+    >
+      <MaterialCommunityIcons
+        name="plus-circle"
+        size={22}
+        color={theme.colors.onGold}
+      />
+      <Text style={styles.addButtonText}>{addSetLabel}</Text>
+    </Pressable>
+  );
 
   // La línea de contexto: las series de la sesión anterior o, si su texto no
   // se deja leer como series, el texto tal cual.
@@ -987,6 +1014,7 @@ export function ExerciseInputField({
                       blurOnSubmit={false}
                       onSubmitEditing={() => repsInputRef.current?.focus()}
                       maxLength={6}
+                      inputAccessoryViewID={keyboardAccessory}
                       accessibilityLabel={t('Peso · kg')}
                     />
                     {stepper(stepWeight, t('Bajar peso'), t('Subir peso'))}
@@ -1025,6 +1053,7 @@ export function ExerciseInputField({
                       keyboardType="number-pad"
                       returnKeyType="done"
                       maxLength={4}
+                      inputAccessoryViewID={keyboardAccessory}
                       accessibilityLabel={
                         isTimeBased ? t('Segundos') : t('Repeticiones')
                       }
@@ -1052,23 +1081,12 @@ export function ExerciseInputField({
                   el MISMO en todas las series: es la acción más repetida de la
                   app y se pulsa sin mirar, con una mano. Dice la serie que entra
                   ("Añadir 3.ª serie"); el dato ya está en las casillas. */}
-              <Pressable
-                style={({ pressed }) => [
-                  styles.addButton,
-                  { backgroundColor: theme.colors.primaryFill },
-                  pressed && styles.addButtonPressed,
-                ]}
-                onPress={handleAddSet}
-                accessibilityRole="button"
-                accessibilityLabel={addSetLabel}
-              >
-                <MaterialCommunityIcons
-                  name="plus-circle"
-                  size={22}
-                  color={theme.colors.onGold}
-                />
-                <Text style={styles.addButtonText}>{addSetLabel}</Text>
-              </Pressable>
+              {addButton}
+              {!!keyboardAccessory && (
+                <InputAccessoryView nativeID={keyboardAccessory}>
+                  <View style={styles.keyboardBar}>{addButton}</View>
+                </InputAccessoryView>
+              )}
             </Animated.View>
           )}
 
@@ -1160,6 +1178,7 @@ export function ExerciseInputField({
                     ]}
                     onPress={useTimerAsReps}
                     accessibilityRole="button"
+                    accessibilityLabel={t('Usar {n}s', { n: timerSeconds })}
                   >
                     <MaterialCommunityIcons
                       name="check"
@@ -1622,6 +1641,11 @@ const makeStyles = () =>
       justifyContent: 'center',
       gap: 8,
       ...theme.shadow.soft,
+    },
+    keyboardBar: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      backgroundColor: theme.colors.surface,
     },
     addButtonPressed: {
       opacity: 0.9,

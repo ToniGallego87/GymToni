@@ -396,6 +396,9 @@ export function DaySelectorScreen({
                 if (day) onOpenLog(doneDayLog, day);
               }}
               accessibilityRole="button"
+              accessibilityLabel={`${t('Ver lo que hiciste')}. ${t(
+                'Series, pesos y notas de ese día'
+              )}`}
             >
               <MaterialCommunityIcons
                 name="eye-outline"
@@ -423,6 +426,9 @@ export function DaySelectorScreen({
               if (day) onSelectDay(day, { startsNewWeek: true });
             }}
             accessibilityRole="button"
+            accessibilityLabel={`${t(
+              'Empezar una nueva semana con este día'
+            )}. ${weekClosesMessage}`}
           >
             <MaterialCommunityIcons
               name="restart"

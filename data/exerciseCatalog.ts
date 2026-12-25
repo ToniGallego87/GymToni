@@ -60,7 +60,9 @@ export const getCatalogExercise = (
 };
 
 // --- GIF / imagen bajo demanda (no empaquetados) ---
-const CDN = 'https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main';
+// Commit fijado, nunca `@main`: lo que suba el dueño del repo saldría en la app.
+const CDN =
+  'https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@7455efae41b330c265e7cd4b78dfa848e7ce5ebd';
 export const ATTRIBUTION = '© Gym Visual — https://gymvisual.com/';
 export const gifUrl = (e: CatalogExercise) =>
   `${CDN}/videos/${e.id}-${e.mediaId}.gif`;

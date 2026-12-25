@@ -3,6 +3,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, TextStyle, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
+import { localizeDecimals, t } from '@lib/i18n';
 import { AnimatedCounter } from './AnimatedCounter';
 
 interface TrendDeltaProps {
@@ -61,12 +62,23 @@ export function TrendDelta({
       : isUp
       ? theme.colors.success
       : theme.colors.error);
+  // La flecha es un glifo: el sentido se dice con palabras.
+  const amount = `${localizeDecimals(
+    Math.abs(value).toFixed(decimals)
+  )}${suffix}`;
+  const spoken = isFlat
+    ? amount
+    : isUp
+    ? t('Sube {n}', { n: amount })
+    : t('Baja {n}', { n: amount });
   return (
     <View style={[styles.row, shrinkToFit && styles.rowFit]}>
       <MaterialCommunityIcons
         name={isFlat ? 'equal' : isUp ? 'arrow-up-bold' : 'arrow-down-bold'}
         size={iconSize}
         color={color}
+        importantForAccessibility="no"
+        accessibilityElementsHidden
       />
       <AnimatedCounter
         value={Math.abs(value)}
@@ -79,6 +91,7 @@ export function TrendDelta({
           shrinkToFit && styles.textFit,
         ]}
         shrinkToFit={shrinkToFit}
+        accessibilityLabel={spoken}
       />
     </View>
   );

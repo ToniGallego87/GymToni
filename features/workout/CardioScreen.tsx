@@ -556,6 +556,13 @@ export function CardioScreen({
                 />
               ) : null
             }
+            detailLabel={
+              latestMonthValue != null
+                ? `${metric.fmt(latestMonthValue)} ${metric.unit} ${t(
+                    'este mes'
+                  )}`
+                : undefined
+            }
           >
             {!!metricChart && (
               <BarChart
@@ -615,6 +622,23 @@ export function CardioScreen({
                       [week.weekKey]: !isExpanded,
                     }));
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel={[
+                    `${shortDayMonth(week.weekStart)} – ${shortDayMonth(
+                      week.weekEnd
+                    )}`,
+                    ...(week.kcalDelta != null && !week.isCurrent
+                      ? [
+                          t(week.kcalDelta < 0 ? 'Baja {n}' : 'Sube {n}', {
+                            n: `${Math.abs(Math.round(week.kcalDelta))} kcal`,
+                          }),
+                        ]
+                      : []),
+                    ...weekDisciplineCounts(week).map((d) =>
+                      d.days > 1 ? `${d.type} ×${d.days}` : d.type
+                    ),
+                  ].join('. ')}
+                  accessibilityState={{ expanded: isExpanded }}
                 >
                   <GradientFill accent={accent} />
                   <View style={styles.weekTitleRow}>

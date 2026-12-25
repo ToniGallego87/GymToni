@@ -84,6 +84,11 @@ export function SettingsScreen({
     ? `${t('Sincronizado')} · ${formatAgo(lastSync)}`
     : t('Sesión iniciada');
 
+  const blockedHint =
+    blockedUsers.size === 1
+      ? t('1 cuenta')
+      : t('{n} cuentas', { n: blockedUsers.size });
+
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { bottom: floatingBackBottom, scrollBottomPadding } =
     getFloatingBackButtonMetrics(insets.bottom);
@@ -225,6 +230,9 @@ export function SettingsScreen({
           style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
           onPress={onOpenData}
           accessibilityRole="button"
+          // Explícita en estas filas: sin ella Android lee también los glifos
+          // de los iconos.
+          accessibilityLabel={`${t('Datos y nube')}. ${cloudHint}`}
         >
           <View style={styles.linkIconWrap}>
             <MaterialCommunityIcons
@@ -251,6 +259,9 @@ export function SettingsScreen({
             style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
             onPress={() => setShowWhatsNew(true)}
             accessibilityRole="button"
+            accessibilityLabel={`${t('Novedades')}. ${t(
+              'Qué ha cambiado en la última versión'
+            )}`}
           >
             <View style={styles.linkIconWrap}>
               <MaterialCommunityIcons
@@ -278,6 +289,7 @@ export function SettingsScreen({
             style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
             onPress={onOpenBlockedUsers}
             accessibilityRole="button"
+            accessibilityLabel={`${t('Cuentas bloqueadas')}. ${blockedHint}`}
           >
             <View style={styles.linkIconWrap}>
               <MaterialCommunityIcons
@@ -325,6 +337,7 @@ export function SettingsScreen({
             style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
             onPress={() => setLegalDoc(row.doc)}
             accessibilityRole="button"
+            accessibilityLabel={`${row.label}. ${row.hint}`}
           >
             <View style={styles.linkIconWrap}>
               <MaterialCommunityIcons

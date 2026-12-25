@@ -104,6 +104,7 @@ import {
 import { useRecordAccountLevel } from '@hooks/useAccountLevel';
 import { TabFocusContext } from '@hooks/useTabFocus';
 import { shiftAward, useAwards } from '@lib/awards';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { requestLevelPulse } from '@lib/levelPulse';
 import { setAchievementsOpener } from '@lib/achievementsLink';
 import {
@@ -170,8 +171,12 @@ import { startSession } from '@lib/cloud/auth';
 import { DELETED_ACCOUNT_ID, getPublicRoutineCard } from '@lib/cloud/social';
 import {
   getStoredCardioSplitDone,
+  setForeignIds,
+  setPublicLevelDrop,
   setStoredCardioSplitDone,
 } from '@lib/appSettings';
+import { fetchOwnedIds } from '@lib/cloud/backup';
+import { withOwnIds } from '@lib/importIds';
 import {
   noteTouchCancel,
   noteTouchEnd,
@@ -184,6 +189,15 @@ import {
   WorkoutLog,
   WorkoutRoutine,
 } from '../types';
+
+// Los iconos son adorno: el texto o la etiqueta de al lado ya dice lo que son. Sin
+// esto cada icono suelto era una parada del lector de pantalla con un glifo sin
+// nada que leer (el del título, en todas las pantallas). El componente es el de
+// la librería, así que se pone una vez aquí para todos.
+Object.assign(
+  (MaterialCommunityIcons as unknown as { defaultProps: object }).defaultProps,
+  { importantForAccessibility: 'no', accessibilityElementsHidden: true }
+);
 
 type Screen =
   | { type: 'home' }
@@ -632,8 +646,11 @@ function AppContent({ onReady }: { onReady: () => void }) {
       if (!currentVersion) return;
 
       try {
-        const release = await fetchLatestRelease();
+        const release = await fetchLatestRelease(Platform.OS);
         if (!isMounted || !release) return;
+        // En iOS no hay enlace que construir: sin el de la App Store en su
+        // fila, el aviso no llevaría a ningún sitio.
+        if (Platform.OS === 'ios' && !release.storeUrl) return;
         if (!isNewerVersion(currentVersion, release.version)) return;
 
         // Ya se avisó de ESTA versión: no repetir en cada arranque (volverá a
@@ -673,6 +690,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
     try {
       await Linking.openURL(release.storeUrl ?? app);
     } catch {
+      if (Platform.OS === 'ios') return;
       try {
         await Linking.openURL(web);
       } catch (error) {
@@ -1315,6 +1333,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
   const handleClearData = async () => {
     await prepareCloudReplace();
     await clearAppData();
+    if (typeof getSpaceOwner() === 'string') setPublicLevelDrop(true);
     dispatch({ type: 'CLEAR_DATA' });
     setScreen({ type: 'home' });
   };
@@ -1387,6 +1406,16 @@ function AppContent({ onReady }: { onReady: () => void }) {
 
     // Con cuenta: todo lo de la nube aquí y copia de lo de ahora (ver arriba).
     await prepareCloudReplace();
+    const owner = getSpaceOwner();
+    const owned =
+      typeof owner === 'string'
+        ? await fetchOwnedIds(owner).catch((error) => {
+            console.warn('Ids de la cuenta antes de importar:', error);
+            throw new Error(
+              t('Hace falta conexión: el cambio también se hace en la nube.')
+            );
+          })
+        : null;
 
     const activeRoutineId =
       payload.activeRoutineId ||
@@ -1398,7 +1427,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
     // (cardio viejo sin entradas, cardios del mismo día sin juntar) y la BD lo
     // normalizado. Las notas de ejercicio que no traiga (copias de antes) se
     // quedan en vacío: valen las de cada semana (ver lib/exerciseNotes.ts).
-    const importedData: WorkoutAppData = normalizeAppData(
+    const normalized: WorkoutAppData = normalizeAppData(
       {
         routines: payload.routines,
         activeRoutineId,
@@ -1408,6 +1437,16 @@ function AppContent({ onReady }: { onReady: () => void }) {
       { routines: [], logs: [] }
     );
 
+    // Lo que no es de esta cuenta (copia exportada desde otra) entra con ids
+    // propios: los suyos están ocupados en la nube (ver lib/importIds.ts).
+    const importedData =
+      owned && typeof owner === 'string'
+        ? withOwnIds(normalized, owner, owned)
+        : normalized;
+
+    if (owned) setPublicLevelDrop(true);
+    // Sin cuenta entra tal cual; si un día pasa a una, allí se le cambian.
+    else setForeignIds(true);
     dispatch({ type: 'SET_APP_DATA', payload: importedData });
     // SET_APP_DATA no se persiste en el wrapper (es también la acción de
     // hidratación): la importación guarda explícitamente el conjunto completo.
@@ -1716,6 +1755,10 @@ function AppContent({ onReady }: { onReady: () => void }) {
           initialPage={0}
           scrollEnabled={isTab}
           offscreenPageLimit={4}
+          // Tapado por una subpantalla, tampoco existe para el lector de
+          // pantalla: si no, TalkBack seguía leyendo Inicio por debajo.
+          importantForAccessibility={isTab ? 'auto' : 'no-hide-descendants'}
+          accessibilityElementsHidden={!isTab}
           onPageSelected={(e) => {
             const p = e.nativeEvent.position;
             pagerPageRef.current = p;

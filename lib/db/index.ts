@@ -704,7 +704,7 @@ export async function clearAppDataInDb(
       '1',
     ]);
     if (options.wipeCloud) {
-      await enqueueCloudWipe(txn);
+      await enqueueCloudWipe(txn, WIPE_CLEAR);
       await enqueueSettings(txn, null, null);
     }
   });
@@ -712,14 +712,31 @@ export async function clearAppDataInDb(
 
 // Borrado de TODO lo de la cuenta en la nube (ver pushCloudWipe en
 // lib/cloud/sync.ts). Va por la cola como cualquier cambio: sin red espera, y
-// lo que se encole detrás sube después. No lleva payload: se borra lo que haya en la
-// nube, también lo que este móvil aún no había bajado. Lo que hubiera en la cola
+// lo que se encole detrás sube después. Se borra lo que haya en la nube, también
+// lo que este móvil aún no había bajado; el payload solo dice por qué: con
+// "Borrar datos" (`WIPE_CLEAR`) los demás móviles sueltan además sus rutinas
+// enlazadas, que no están en la nube. Lo que hubiera en la cola
 // se tira: ya no vale (todo se borra, o se vuelve a encolar detrás), y una
 // entrada de antes que fallara una vez se reintentaría DESPUÉS del borrado y
 // devolvería a la nube algo borrado.
-async function enqueueCloudWipe(runner: SQLiteRunner): Promise<void> {
+export const WIPE_CLEAR = 'clear';
+const WIPE_REPLACE = 'replace';
+
+async function enqueueCloudWipe(
+  runner: SQLiteRunner,
+  reason: string
+): Promise<void> {
   await runner.runAsync('DELETE FROM sync_outbox', []);
-  await enqueueOutbox(runner, 'wipe', 'all', 'delete', null);
+  await enqueueOutbox(runner, 'wipe', 'all', 'delete', reason);
+}
+
+/** Ids de las rutinas enlazadas de Comunidad que hay en este móvil. */
+export async function dbLinkedRoutineIds(): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM routines WHERE linked_owner_id IS NOT NULL'
+  );
+  return rows.map((row) => row.id);
 }
 
 // --- Escrituras granulares (fase 2) ---
@@ -1176,16 +1193,21 @@ export async function dbEnqueueLogUpserts(logs: WorkoutLog[]): Promise<void> {
  * importar un fichero o restaurar una copia con cuenta: el móvil se acaba de
  * reemplazar entero y la nube tiene que quedar igual). Va en la misma
  * transacción que las subidas, así nunca queda el borrado sin lo que lo repone.
+ *
+ * `discardPending`: tira antes la cola, que habla de ids que ya no existen (lo
+ * de sin cuenta ha entrado en la cuenta con ids nuevos, lib/spaces.ts).
  */
 export async function dbEnqueueAll(
-  options: { replaceCloud?: boolean } = {}
+  options: { replaceCloud?: boolean; discardPending?: boolean } = {}
 ): Promise<void> {
   const data = await loadAppDataFromDb();
   if (!data) return;
   const db = await getDb();
   await db.withExclusiveTransactionAsync(async (txn) => {
     // Antes que las subidas: en la cola manda el orden.
-    if (options.replaceCloud) await enqueueCloudWipe(txn);
+    if (options.replaceCloud) await enqueueCloudWipe(txn, WIPE_REPLACE);
+    else if (options.discardPending)
+      await txn.runAsync('DELETE FROM sync_outbox', []);
     for (const routine of data.routines) {
       // Las enlazadas son de su autor (ver dbUpsertRoutine).
       if (routine.linkedOwnerId) continue;

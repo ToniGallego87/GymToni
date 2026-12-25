@@ -11,6 +11,8 @@ interface AnimatedCounterProps {
   style?: StyleProp<TextStyle>;
   /** Una sola línea que encoge la letra si no cabe en el ancho disponible. */
   shrinkToFit?: boolean;
+  /** Lo que dice el lector de pantalla en vez del número a medio contar. */
+  accessibilityLabel?: string;
 }
 
 // Cuenta desde 0 hasta `value` con easing, re-renderizando el número cada frame.
@@ -23,6 +25,7 @@ export function AnimatedCounter({
   suffix = '',
   style,
   shrinkToFit = false,
+  accessibilityLabel,
 }: AnimatedCounterProps) {
   const [display, setDisplay] = useState(0);
   const rafRef = useRef<number | undefined>(undefined);
@@ -48,6 +51,7 @@ export function AnimatedCounter({
   return (
     <Text
       style={style}
+      accessibilityLabel={accessibilityLabel}
       numberOfLines={shrinkToFit ? 1 : undefined}
       adjustsFontSizeToFit={shrinkToFit}
     >

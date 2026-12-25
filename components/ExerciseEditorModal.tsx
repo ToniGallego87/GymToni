@@ -251,6 +251,8 @@ export function ExerciseEditorModal({
                           catalogId: suggestion.id,
                         })
                       }
+                      accessibilityRole="button"
+                      accessibilityLabel={exerciseName(suggestion)}
                     >
                       <Image
                         source={{ uri: thumbUrl(suggestion) }}
@@ -282,6 +284,7 @@ export function ExerciseEditorModal({
                 ]}
                 onPress={() => setShowPicker(true)}
                 accessibilityRole="button"
+                accessibilityLabel={t('Buscar en el catálogo')}
               >
                 <MaterialCommunityIcons
                   name="magnify"

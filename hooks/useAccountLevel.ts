@@ -18,9 +18,15 @@ import { Award, pushAwards } from '@lib/awards';
 import { buildLocalActivity } from '@lib/activity';
 import { useExerciseKeyResolver } from './useExerciseKeyResolver';
 import { publishActivity } from '@lib/cloud/activity';
-import { getStoredSeenBadges, setStoredSeenBadges } from '@lib/appSettings';
+import { schedulePush } from '@lib/cloud/sync';
+import {
+  getPublicLevelDrop,
+  getStoredSeenBadges,
+  setPublicLevelDrop,
+  setStoredSeenBadges,
+} from '@lib/appSettings';
 import { useSession } from '@lib/cloud/auth';
-import { useSpaceOwner } from '@lib/dataSpace';
+import { useOpenSpace, useSpaceOwner } from '@lib/dataSpace';
 import { updateProfile } from '@lib/cloud/social';
 import { loadMyProfile, useMyProfile } from './useMyProfile';
 import { logsForAwards, useOpenWorkoutLog } from '@lib/openWorkout';
@@ -154,6 +160,8 @@ export function useRecordAccountLevel(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
     const fresh = recordChallengeWins(challenges);
+    // Un reto ganado va también a la nube (el nivel es de la cuenta).
+    if (fresh.length > 0) schedulePush();
     pushAwards(
       fresh.map<Award>((c) => ({
         kind: 'challenge',
@@ -214,12 +222,17 @@ export function useRecordAccountLevel(enabled: boolean): void {
   // Solo comparando con el perfil que ha dado la nube en esta sesión: la copia
   // local (arranque, o sesión que esperaba a la red) puede ir por detrás de otro
   // móvil, y subir contra ella bajaba el nivel público.
+  // Única bajada: tras borrar o reemplazar los datos de la cuenta, el público se
+  // iguala al de la app (si no, los demás seguían viendo el de antes). Y nadie
+  // sube nada sin haber sincronizado: otro móvil que aún no supiera del borrado
+  // volvería a poner el nivel viejo.
   // Solo con los datos de ESA cuenta abiertos (lib/dataSpace.ts): con los de
   // otro espacio en pantalla (cambiando de cuenta) se subirían a su perfil.
   const { user: sessionUser } = useSession();
   const spaceOwner = useSpaceOwner();
   const user =
     sessionUser && spaceOwner === sessionUser.id ? sessionUser : null;
+  const { cloudSeen } = useOpenSpace();
   const { profile, fromCloud } = useMyProfile();
   const pushedXp = useRef<string | null>(null);
   const profileRetryKey = useRef<string | null>(null);
@@ -235,19 +248,26 @@ export function useRecordAccountLevel(enabled: boolean): void {
       }
       return;
     }
+    if (!cloudSeen) return;
     const remoteXp = profile?.xp ?? 0;
+    const canDrop = getPublicLevelDrop();
+    if (canDrop && level.xp >= remoteXp) setPublicLevelDrop(false);
     const stale =
       level.xp > remoteXp ||
+      (canDrop && level.xp < remoteXp) ||
       (level.xp === remoteXp && profile?.level !== level.level);
     if (!stale || pushedXp.current === pushKey) return;
     pushedXp.current = pushKey;
     updateProfile(user.id, { level: level.level, xp: level.xp })
-      .then(() => loadMyProfile(user.id, true))
+      .then(() => {
+        setPublicLevelDrop(false);
+        return loadMyProfile(user.id, true);
+      })
       .catch(() => {
         // Sin red: se reintenta en el próximo cambio de nivel.
         pushedXp.current = null;
       });
-  }, [enabled, user, fromCloud, profile?.xp, level]);
+  }, [enabled, user, fromCloud, cloudSeen, profile?.xp, level]);
 
   // Publicar la Actividad (insignias, retos y días entrenados) para que la vean
   // en tu perfil. Se hace aquí por lo mismo que el nivel: este es el único sitio

@@ -24,7 +24,7 @@ export interface AppRelease {
  * simplemente no se avisa.
  */
 export async function fetchLatestRelease(
-  platform = 'android'
+  platform: string
 ): Promise<AppRelease | null> {
   try {
     const { data, error } = await supabase

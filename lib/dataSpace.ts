@@ -30,6 +30,11 @@ export interface OpenSpace {
    * logros o subir el nivel con eso sería avisar de más o subir de menos.
    */
   awaitingCloud: boolean;
+  /**
+   * Ya ha sincronizado entero desde que se abrió: lo que hay aquí está al día
+   * con los demás dispositivos (lo que hayan borrado, también borrado aquí).
+   */
+  cloudSeen: boolean;
 }
 
 let current: OpenSpace = {
@@ -37,6 +42,7 @@ let current: OpenSpace = {
   owner: null,
   ready: false,
   awaitingCloud: false,
+  cloudSeen: false,
 };
 const listeners = new Set<() => void>();
 
@@ -72,7 +78,7 @@ export function beginSpace(
   owner: SpaceOwner,
   awaitingCloud = false
 ): void {
-  publish({ file, owner, ready: false, awaitingCloud });
+  publish({ file, owner, ready: false, awaitingCloud, cloudSeen: false });
 }
 
 /** El espacio ya está abierto y cargado en la app. */
@@ -80,9 +86,10 @@ export function markSpaceReady(): void {
   if (!current.ready) publish({ ...current, ready: true });
 }
 
-/** El espacio ya ha bajado su nube entera (primer sync completo). */
+/** El espacio ya ha bajado su nube entera (un sync completo). */
 export function markSpaceSynced(): void {
-  if (current.awaitingCloud) publish({ ...current, awaitingCloud: false });
+  if (current.awaitingCloud || !current.cloudSeen)
+    publish({ ...current, awaitingCloud: false, cloudSeen: true });
 }
 
 /**

@@ -100,6 +100,20 @@ export function useChallengeWins(): string[] {
   return useSyncExternalStore(subscribe, getChallengeWins, getChallengeWins);
 }
 
+/**
+ * Junta los retos ganados que trae la nube (otro móvil de la cuenta) con los
+ * de aquí. Unión: el nivel nunca baja. Devuelve la lista resultante.
+ */
+export function mergeChallengeWins(remote: string[]): string[] {
+  const merged = [...new Set([...wins, ...remote])];
+  if (merged.length !== wins.length) {
+    wins = merged;
+    setStoredChallengeWins(wins);
+    for (const listener of Array.from(listeners)) listener();
+  }
+  return wins;
+}
+
 export function challengeWinKey(c: Challenge): string {
   return `${c.id}@${c.periodKey}`;
 }

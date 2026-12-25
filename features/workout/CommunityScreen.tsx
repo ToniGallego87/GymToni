@@ -701,6 +701,8 @@ export function CommunityScreen({
       key={p.id}
       style={({ pressed }) => [styles.userRow, pressed && styles.pressed]}
       onPress={() => onOpenProfile?.(p.id, p.display_name || t('Anónimo'))}
+      accessibilityRole="button"
+      accessibilityLabel={p.display_name || t('Anónimo')}
     >
       <Avatar uri={p.avatar_url} />
       <Text style={styles.userName} numberOfLines={1}>

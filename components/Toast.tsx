@@ -174,7 +174,12 @@ export function Toast({
           style={[styles.centerCard, { borderColor: toneColor }]}
           accessibilityLiveRegion="assertive"
         >
-          <View style={[styles.centerIcon, { backgroundColor: toneTint }]}>
+          {/* Sin el icono, que es un glifo: se leía antes que el texto. */}
+          <View
+            style={[styles.centerIcon, { backgroundColor: toneTint }]}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+          >
             <MaterialCommunityIcons
               name={icon ?? statusIcon}
               size={28}

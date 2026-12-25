@@ -206,6 +206,14 @@ export function FollowingScreen({
                 onPress={() =>
                   onOpenProfile?.(p.id, p.display_name || t('Anónimo'))
                 }
+                accessibilityRole="button"
+                accessibilityLabel={
+                  p.private
+                    ? `${p.display_name || t('Anónimo')}. ${t(
+                        'Perfil privado'
+                      )}`
+                    : p.display_name || t('Anónimo')
+                }
               >
                 <Avatar uri={p.avatar_url} size={44} />
                 <Text style={styles.name} numberOfLines={1}>

@@ -1733,6 +1733,9 @@ export function WorkoutLogScreen({
         ]}
         onPress={() => setShowChallenges(true)}
         accessibilityRole="button"
+        accessibilityLabel={sessionChallenges.advanced
+          .map((c) => `${c.name}. ${challengeProgressLabel(c, true)}`)
+          .join('. ')}
         accessibilityHint={t('Ver los retos de la semana')}
       >
         {sessionChallenges.advanced.map((c) => (

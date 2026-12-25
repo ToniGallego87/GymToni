@@ -1025,6 +1025,30 @@ export function HomeScreen({
             // estructural. El verde/rojo solo aparece en el dato de
             // subida/bajada de dentro.
             const progressAccent = theme.colors.accentLine;
+            const totalImprovement = latestPoint
+              ? latestIsDeload
+                ? lastLoadImprovement
+                : latestPoint.improvement
+              : null;
+            const showStreak = isDisplayedRoutineActive && streak.weeks >= 2;
+            const detailLabel = [
+              isFirstWeek
+                ? t('La próxima semana verás tu progreso')
+                : totalImprovement != null
+                ? `${
+                    totalImprovement === 0
+                      ? '0 %'
+                      : weekTrendA11yLabel(
+                          totalImprovement,
+                          totalImprovement > 0
+                        )
+                  } ${t('desde la semana 1')}`
+                : null,
+              showStreak ? `${streak.weeks} ${t('semanas seguidas')}` : null,
+              showStreak ? t('{n} días entrenados', { n: streak.days }) : null,
+            ]
+              .filter(Boolean)
+              .join(', ');
             return (
               /* Qué MIDE la gráfica, no el nombre de la rutina: ese ya lo dice
                  el subtítulo de la barra superior dos dedos más arriba. Se
@@ -1044,21 +1068,20 @@ export function HomeScreen({
                   animateLayout();
                   setShowWeeklyProgressChart((prev: boolean) => !prev);
                 }}
+                detailLabel={detailLabel}
                 right={
                   isFirstWeek ? (
                     <Text style={styles.progressFirstWeek} numberOfLines={2}>
                       {t('La próxima semana verás tu progreso')}
                     </Text>
-                  ) : latestPoint ? (
+                  ) : totalImprovement != null ? (
                     // Este % es ACUMULADO: lo subido desde la primera semana de
                     // la rutina (cada día contra su primera sesión), no contra la
                     // semana anterior como el de las cabeceras del historial. Se
                     // dice debajo para que las dos cifras no parezcan la misma.
                     <ChartCardStat
                       trend={{
-                        value: latestIsDeload
-                          ? lastLoadImprovement
-                          : latestPoint.improvement,
+                        value: totalImprovement,
                         color: latestIsDeload
                           ? theme.colors.emoji_blue
                           : undefined,
@@ -1077,7 +1100,7 @@ export function HomeScreen({
                      con la rutina activa (una cerrada ya no suma racha) y con
                      al menos 2 semanas seguidas: con 0 o 1 no hay racha que
                      contar todavía. */
-                  isDisplayedRoutineActive && streak.weeks >= 2 ? (
+                  showStreak ? (
                     <StatsStrip
                       icon="fire"
                       iconColor={theme.colors.emoji_orange}

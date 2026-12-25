@@ -592,6 +592,7 @@ export function NewRoutineScreen({
             ]}
             onPress={() => setShowLinkImport(true)}
             accessibilityRole="button"
+            accessibilityLabel={t('Pegar el enlace de una rutina')}
           >
             <MaterialCommunityIcons
               name="link-variant"
@@ -609,6 +610,7 @@ export function NewRoutineScreen({
             ]}
             onPress={() => setShowImport(true)}
             accessibilityRole="button"
+            accessibilityLabel={t('Crear a partir de texto plano')}
           >
             <MaterialCommunityIcons
               name="text-box-plus-outline"
@@ -627,6 +629,7 @@ export function NewRoutineScreen({
               ]}
               onPress={onOpenCommunity}
               accessibilityRole="button"
+              accessibilityLabel={t('Elegir una de la comunidad')}
             >
               <MaterialCommunityIcons
                 name="account-group-outline"
@@ -700,6 +703,7 @@ export function NewRoutineScreen({
             onPress={handleAddDay}
             disabled={!canAddMoreDays}
             accessibilityRole="button"
+            accessibilityLabel={t('Añadir día')}
             accessibilityState={{ disabled: !canAddMoreDays }}
           >
             <MaterialCommunityIcons

@@ -1300,6 +1300,7 @@ export function RoutineDetailScreen({
                 ]}
                 onPress={collapseAllDays}
                 accessibilityRole="button"
+                accessibilityLabel={t('Plegar para ordenar')}
               >
                 <MaterialCommunityIcons
                   name="arrow-collapse-vertical"
@@ -1320,6 +1321,9 @@ export function RoutineDetailScreen({
               onPress={handleAddDay}
               disabled={!canAddDay}
               accessibilityRole="button"
+              accessibilityLabel={
+                atMaxDays ? t('Máximo 7 días') : t('Añadir día')
+              }
               accessibilityState={{ disabled: !canAddDay }}
             >
               <MaterialCommunityIcons

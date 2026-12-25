@@ -173,6 +173,33 @@ export function setStoredChallengeWins(wins: string[]): void {
   writeSetting(spaceKey(CHALLENGE_WINS_KEY), JSON.stringify(wins));
 }
 
+// Se han borrado o reemplazado los datos de la cuenta: el nivel PÚBLICO puede
+// bajar una vez hasta el de la app (ver `useRecordAccountLevel`). Guardado y no
+// en memoria: si la app se cierra antes de subirlo, se sube al volver.
+const LEVEL_DROP_KEY = 'publicLevelDrop';
+
+export function getPublicLevelDrop(): boolean {
+  return readSetting(spaceKey(LEVEL_DROP_KEY)) === '1';
+}
+
+export function setPublicLevelDrop(pending: boolean): void {
+  if (pending) writeSetting(spaceKey(LEVEL_DROP_KEY), '1');
+  else removeSetting(spaceKey(LEVEL_DROP_KEY));
+}
+
+// Lo de sin cuenta incluye un fichero importado: sus ids pueden ser de otra
+// cuenta en la nube, y al pasarlo a una hay que cambiarlos (lib/spaces.ts).
+const FOREIGN_IDS_KEY = 'foreignIds';
+
+export function getForeignIds(): boolean {
+  return readSetting(spaceKey(FOREIGN_IDS_KEY)) === '1';
+}
+
+export function setForeignIds(present: boolean): void {
+  if (present) writeSetting(spaceKey(FOREIGN_IDS_KEY), '1');
+  else removeSetting(spaceKey(FOREIGN_IDS_KEY));
+}
+
 // Logros (insignias) de los que ya se ha avisado, por id. Sirve solo para no
 // repetir el popup de "¡Nuevo logro!": las insignias en sí se rederivan del
 // historial (lib/badges.ts). `null` = nunca guardado (primer arranque con

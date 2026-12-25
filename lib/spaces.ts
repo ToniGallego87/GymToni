@@ -9,9 +9,11 @@ import {
 } from './dataSpace';
 import {
   clearStoredSeenBadges,
+  getForeignIds,
   getStoredChallengeWins,
   getStoredSpaceFile,
   getStoredSpacesReady,
+  setForeignIds,
   setStoredChallengeWins,
   setStoredSpaceFile,
   setStoredSpacesReady,
@@ -35,7 +37,8 @@ import { flushPersistence } from './persistence';
 import { reloadBodyWeight } from './bodyWeight';
 import { reloadChallengeWins } from './level';
 import { resetSyncState, waitForSyncIdle } from './cloud/sync';
-import { accountHasCloudData } from './cloud/backup';
+import { accountHasCloudData, fetchOwnedIds } from './cloud/backup';
+import { winsWithOwnIds, withOwnIds } from './importIds';
 import { generateId } from './utils';
 
 // Cambio de espacio de datos (ver lib/dataSpace.ts): qué fichero abre la app
@@ -98,11 +101,28 @@ export interface AdoptQuestion {
   logs: number;
 }
 
-/** Datos sin cuenta que se pasan a una cuenta que YA tiene espacio aquí. */
-interface Carried {
+/** Lo de sin cuenta que pasa a una cuenta. */
+interface CarriedData {
   data: WorkoutAppData;
-  weights: Awaited<ReturnType<typeof getCardioWeightHistory>>;
   wins: string[];
+}
+
+/** Lo mismo, a una cuenta que YA tiene espacio aquí. */
+interface Carried extends CarriedData {
+  weights: Awaited<ReturnType<typeof getCardioWeightHistory>>;
+}
+
+/**
+ * Lo de sin cuenta, listo para `target`. Si incluye un fichero importado, sus
+ * ids pueden ser de otra cuenta en la nube, que los rechazaría: lo que no es ya
+ * de `target` entra con ids nuevos (ver lib/importIds.ts). Sin red lanza.
+ */
+async function carriedFor(target: string): Promise<CarriedData> {
+  const data = (await loadAppData()) ?? { routines: [], logs: [] };
+  const wins = getStoredChallengeWins();
+  if (!getForeignIds()) return { data, wins };
+  const own = withOwnIds(data, target, await fetchOwnedIds(target));
+  return { data: own, wins: winsWithOwnIds(wins, data, own) };
 }
 
 async function openSpace(
@@ -190,9 +210,29 @@ export async function switchDataSpace(
     }
   }
 
-  if (target !== null && adopt && !targetFile) {
+  let carriedData: CarriedData | null = null;
+  if (target !== null && adopt) {
+    try {
+      carriedData = await carriedFor(target);
+    } catch (error) {
+      // Sin saber qué es ya de la cuenta no se puede pasar sin duplicar ni
+      // perder: se queda sin cuenta, y el próximo inicio de sesión lo pregunta.
+      console.warn('Lo de sin cuenta no se ha podido pasar:', error);
+      adopt = false;
+    }
+  }
+
+  if (target !== null && carriedData && !targetFile) {
     // Primera vez de la cuenta en el móvil: el fichero sin cuenta pasa a ser
     // suyo tal cual (con su peso, retos y copias) y sube entero a su nube.
+    const renamed = getForeignIds();
+    if (renamed) {
+      // Antes de cambiar de dueño: si la app se cierra a medias, sigue siendo
+      // lo de sin cuenta y se vuelve a empezar.
+      await saveAppData(carriedData.data);
+      setStoredChallengeWins(carriedData.wins);
+      setForeignIds(false);
+    }
     setStoredSpaceFile(target, from.file);
     setStoredSpaceFile(null, null);
     await resetSyncState(target);
@@ -201,14 +241,13 @@ export async function switchDataSpace(
     // nube saldría un "¡Nuevo logro!" por cada uno de antes. Sin la lista, la
     // primera vez se apuntan todos en silencio (como en un móvil nuevo).
     clearStoredSeenBadges();
-    await dbEnqueueAll();
-  } else if (target !== null && adopt && targetFile) {
+    await dbEnqueueAll({ discardPending: renamed });
+  } else if (target !== null && carriedData && targetFile) {
     // La cuenta ya tenía espacio: lo de sin cuenta se le añade y el fichero
     // sin cuenta se borra (el siguiente "sin cuenta" empieza vacío).
     const carried: Carried = {
-      data: (await loadAppData()) ?? { routines: [], logs: [] },
+      ...carriedData,
       weights: await getCardioWeightHistory(),
-      wins: getStoredChallengeWins(),
     };
     await openSpace(targetFile, target);
     await mergeCarried(carried);

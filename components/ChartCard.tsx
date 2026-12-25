@@ -24,6 +24,8 @@ interface ChartCardProps {
   title: string;
   /** Dato de cabecera a la derecha del título (mejora, total del mes…). */
   right?: React.ReactNode;
+  /** `right` y `summary` en palabras, para el lector de pantalla. */
+  detailLabel?: string;
   /** Cifras bajo la cabecera, dentro de la zona pulsable (`StatsStrip`). */
   summary?: React.ReactNode;
   /** Hay gráfica que desplegar. Sin esto la cabecera no se pulsa ni hay galón. */
@@ -58,6 +60,7 @@ export function ChartCard({
   icon,
   title,
   right,
+  detailLabel,
   summary,
   expandable = false,
   expanded = false,
@@ -75,6 +78,9 @@ export function ChartCard({
         activeOpacity={0.85}
         accessibilityRole={expandable ? 'button' : undefined}
         accessibilityState={expandable ? { expanded } : undefined}
+        // Explícita: sin ella Android la compone con lo de dentro, glifos de
+        // los iconos incluidos.
+        accessibilityLabel={[title, detailLabel].filter(Boolean).join(', ')}
       >
         <View style={styles.headerRow}>
           <View style={styles.titleRow}>

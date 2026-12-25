@@ -152,6 +152,10 @@ export function HeroWeightCard({
     <AnimatedPressable
       style={[styles.wrapper, pressStyle]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${t('Tu peso')}. ${
+        weight != null ? `${fmtNum(weight)} kg. ` : ''
+      }${subline}`}
       onPressIn={() => {
         scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
       }}

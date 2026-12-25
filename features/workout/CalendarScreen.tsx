@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   DayAccentIcon,
+  FitText,
   getFloatingPrimaryNavMetrics,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
@@ -736,19 +737,22 @@ export function CalendarScreen({
                     {/* Pie: semana (bloque) dentro de la rutina. Rotulada
                         ("Sem 3", no "S3"): el hueco lo comparte con los minutos
                         del modo cardio, así que cada uno dice su unidad y
-                        ninguno necesita chuleta. */}
+                        ninguno necesita chuleta. FitText y no
+                        adjustsFontSizeToFit: en Android pasaba el número a
+                        una segunda línea oculta ("Sem"). */}
                     {typeof weekNumber === 'number' ? (
-                      <Text
+                      <FitText
+                        key={weekNumber}
                         style={[
                           styles.dayWeekLabel,
+                          styles.dayWeekNumber,
                           { color: theme.colors.textSecondary },
                         ]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.6}
+                        maxLines={1}
+                        minFontSize={9}
                       >
                         {t('Sem {n}', { n: weekNumber })}
-                      </Text>
+                      </FitText>
                     ) : (
                       <View style={styles.dayWeekSpacer} />
                     )}
@@ -1009,6 +1013,12 @@ const makeStyles = () =>
       lineHeight: 21,
       textAlign: 'center',
       textAlignVertical: 'center',
+    },
+    // Holgura a los lados: "Sem 5" cabía justo al píxel y Android, al pintar,
+    // pasaba el número a otra línea aunque la medida dijera una (hoy, con el
+    // borde más grueso, era el que lo perdía).
+    dayWeekNumber: {
+      marginHorizontal: -3,
     },
     // Mismo alto que la etiqueta "Sem N" del modo fuerza (lineHeight 21).
     dayMinutesRow: {

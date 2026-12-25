@@ -9,6 +9,7 @@ const OPTIONAL_COLUMNS: Record<string, string[]> = {
   exercise_logs: ['catalog_id'],
   log_sets: ['is_extra'],
   workout_days: ['archived'],
+  user_settings: ['wiped_at'],
 };
 
 // Columnas que ya sabemos que faltan en esta sesión: no se vuelve a probar con

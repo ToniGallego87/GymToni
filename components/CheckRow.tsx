@@ -21,6 +21,17 @@ interface CheckRowProps {
   textStyle?: StyleProp<TextStyle>;
 }
 
+/** El texto del rótulo sin sus enlaces: sin él iOS lee también la marca. */
+function plainText(node: React.ReactNode): string {
+  return React.Children.toArray(node)
+    .map((child) =>
+      React.isValidElement<{ children?: React.ReactNode }>(child)
+        ? plainText(child.props.children)
+        : String(child)
+    )
+    .join('');
+}
+
 /**
  * Casilla con su rótulo; toda la fila la marca o desmarca. La única de la app:
  * la usan `ConfirmModal` (matizar la acción) y el alta de la cuenta (aceptar
@@ -38,6 +49,7 @@ export function CheckRow({
       style={[styles.row, style]}
       onPress={onToggle}
       accessibilityRole="checkbox"
+      accessibilityLabel={plainText(children)}
       accessibilityState={{ checked }}
     >
       <View style={[styles.box, checked && styles.boxChecked]}>

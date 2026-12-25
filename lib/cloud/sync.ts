@@ -4,7 +4,9 @@ import type { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 import { supabase } from '../supabase';
 import { upsertTolerant } from './optionalColumns';
 import {
+  WIPE_CLEAR,
   applyRemoteChanges,
+  dbLinkedRoutineIds,
   deleteOutboxEntries,
   getOutboxBatch,
   getPendingOutboxIds,
@@ -29,6 +31,7 @@ import type { ExerciseNoteRow } from '../db/mappers';
 import { isNetworkError } from './errors';
 import { getSpaceOwner } from '../dataSpace';
 import { CARDIO_ONLY_DAY_ID } from '../cardio';
+import { getChallengeWins, mergeChallengeWins } from '../level';
 
 // Motor de sincronización incremental (Fase 3). Push + pull artesanales sobre el
 // `sync_outbox` y las tablas espejo de Supabase.
@@ -346,6 +349,18 @@ const WIPE_TABLES = [
  * verse en Comunidad (las lecturas públicas piden `deleted = false`).
  */
 async function pushCloudWipe(userId: string, now: number): Promise<void> {
+  // De una vez y en una sola transacción: a medias, otro móvil bajaría un
+  // estado parcial. Sin la función en la nube (SQL sin aplicar), por tablas.
+  const { error: rpcError } = await supabase.rpc('wipe_my_data', {
+    stamp: now,
+  });
+  if (!rpcError) return;
+  if (
+    !/PGRST202|could not find the function/i.test(
+      `${rpcError.code ?? ''} ${rpcError.message}`
+    )
+  )
+    throw new Error(`wipe_my_data: ${rpcError.message}`);
   const wipe = async (table: string) => {
     const { error } = await supabase
       .from(table)
@@ -364,6 +379,20 @@ async function pushCloudWipe(userId: string, now: number): Promise<void> {
       if (!isMissingTableError(e)) throw e;
     }
   }
+}
+
+/**
+ * Deja dicho en la nube que la cuenta borró sus datos (`wiped_at`): los demás
+ * móviles quitan entonces también sus rutinas enlazadas, que no se suben y no
+ * les llegan como borradas. Este móvil ya no las tiene, y lo que enlace desde
+ * ahora no es de ese borrado (`ownClear`).
+ */
+let ownClear = 0;
+async function markCloudCleared(userId: string, now: number): Promise<void> {
+  await cloudUpsert('user_settings', [
+    { user_id: userId, wiped_at: now, updated_at: now },
+  ]);
+  ownClear = now;
 }
 
 async function pushDayUpsert(
@@ -613,7 +642,9 @@ async function applyOutboxEntry(
     case 'settings':
       return pushSettings(entry.payload, userId, now);
     case 'wipe':
-      return pushCloudWipe(userId, now);
+      await pushCloudWipe(userId, now);
+      if (entry.payload === WIPE_CLEAR) await markCloudCleared(userId, now);
+      return;
     case 'exercise_note':
       // Upsert suelto (sin hijos). Se sube el snapshot: el outbox guarda solo
       // el último cambio de cada nota (ver dbUpsertExerciseNote).
@@ -997,6 +1028,15 @@ async function pullDelta(
     settingsUpdated = Number(us.updated_at);
   }
 
+  // Otro móvil borró todos los datos después de nuestro último sync: fuera las
+  // enlazadas de aquí. Con el cursor a cero (móvil o espacio recién estrenado)
+  // no: ese borrado es de antes de que lo de aquí fuera de la cuenta.
+  const wipedAt = Number(us?.wiped_at ?? 0);
+  if (cursor > 0 && wipedAt > cursor && wipedAt !== ownClear) {
+    const linked = await dbLinkedRoutineIds();
+    routines.change.deletes.push(...linked.map((id) => ({ id })));
+  }
+
   const tables = [
     routines,
     workoutDays,
@@ -1036,6 +1076,7 @@ async function pullDelta(
   const newCursor = Math.max(
     cursor,
     settingsUpdated,
+    wipedAt,
     ...tables.map((t) => t.maxUpdated)
   );
   return { pulled, newCursor };
@@ -1078,11 +1119,48 @@ export async function syncNow(userId: string): Promise<SyncResult> {
     const { pulled, newCursor } = await pullDelta(userId, cursor);
     await setCursor(userId, newCursor);
     await backfillCloudCardioEntries(userId);
+    await syncChallengeWins(userId);
     await setLastSync(userId, Date.now());
     return { pushed, pulled, complete: true };
   } finally {
     running = false;
   }
+}
+
+// Cuenta y número de retos ya cuadrados con la nube: el push tras escribir solo
+// los mira si hay uno nuevo.
+let winsSynced = '';
+const winsMark = (userId: string) => `${userId}:${getChallengeWins().length}`;
+
+/**
+ * Retos ganados (lib/level.ts), en `user_settings.challenge_wins`: sin ellos,
+ * un móvil nuevo enseñaba menos nivel que el de siempre. Unión en los dos
+ * sentidos y sin cursor: si dos móviles suben a la vez y uno pisa al otro, el
+ * pisado repone lo suyo en su siguiente sync. Nunca tumba el sync (sin la
+ * columna en la nube, cada móvil sigue con los suyos).
+ */
+async function syncChallengeWins(userId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('user_settings')
+    .select('challenge_wins')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.warn('challenge_wins:', error.message);
+    return;
+  }
+  const remote = (data?.challenge_wins as string[] | null | undefined) ?? [];
+  const merged = mergeChallengeWins(remote);
+  if (merged.length === new Set(remote).size) {
+    winsSynced = winsMark(userId);
+    return;
+  }
+  // `updated_at` no se toca: es la marca de la rutina activa.
+  const { error: pushError } = await supabase
+    .from('user_settings')
+    .upsert({ user_id: userId, challenge_wins: merged });
+  if (pushError) console.warn('challenge_wins:', pushError.message);
+  else winsSynced = winsMark(userId);
 }
 
 /**
@@ -1139,6 +1217,7 @@ async function pushOnly(userId: string): Promise<void> {
   running = true;
   try {
     await pushOutbox(userId);
+    if (winsSynced !== winsMark(userId)) await syncChallengeWins(userId);
     await setLastSync(userId, Date.now());
   } finally {
     running = false;
