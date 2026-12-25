@@ -72,6 +72,12 @@ react {
     autolinkLibrariesWithApp()
 }
 
+// Sube a Sentry el source map de cada release. Solo con android/sentry.properties
+// (fuera de git, ver SETUP.md): sin él la APK se compila igual y no sube nada.
+if (rootProject.file("sentry.properties").exists()) {
+    apply from: new File(["node", "--print", "require.resolve('@sentry/react-native/package.json')"].execute(null, rootDir).text.trim(), "../sentry.gradle")
+}
+
 /**
  * Set this to true in release builds to optimize the app using [R8](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization).
  */

@@ -1,23 +1,23 @@
 {
-  "version": "2026-12-25",
+  "version": "2026-12-25.2",
   "contact": "tonigallego87@gmail.com",
   "docs": {
     "privacy": {
       "es": {
         "title": "Política de privacidad",
         "updated": "Última actualización: 25 de diciembre de 2026",
-        "summary": "Sin cuenta, todo se queda en tu móvil. Con cuenta, guardamos en la nube tu email, tus rutinas y entrenos (también el peso corporal, si lo apuntas) para hacer copia y sincronizar, y lo que tú decides publicar en Comunidad. No hay publicidad ni analítica, y no vendemos ni cedemos tus datos.",
+        "summary": "Sin cuenta, tus datos se quedan en tu móvil. Con cuenta, guardamos en la nube tu email, tus rutinas y entrenos (también el peso corporal, si lo apuntas) para hacer copia y sincronizar, y lo que tú decides publicar en Comunidad. Si la app falla, nos llega un aviso técnico del error, sin tu nombre, tu email ni tus entrenos. No hay publicidad ni analítica, y no vendemos ni cedemos tus datos.",
         "sections": [
           {
             "h": "1. Quién es el responsable",
             "p": [
-              "GymBro es una aplicación desarrollada de forma independiente. El responsable del tratamiento es su desarrollador, al que puedes escribir a {contact}."
+              "GymBro es una aplicación desarrollada de forma independiente. El responsable del tratamiento es su desarrollador, Antonio Gallego Rodríguez, al que puedes escribir a {contact}."
             ]
           },
           {
             "h": "2. Sin cuenta",
             "p": [
-              "La app funciona entera sin cuenta. Tus rutinas, entrenos, cardio, peso corporal y ajustes se guardan solo en tu dispositivo, y no se envían a ningún servidor.",
+              "La app funciona entera sin cuenta. Tus rutinas, entrenos, cardio, peso corporal y ajustes se guardan solo en tu dispositivo, y no se envían a ningún servidor. Lo único que sale de él son los avisos de errores (punto 5) y la descarga de las imágenes de los ejercicios.",
               "Las copias que exportas a un archivo y los avisos de descanso (notificaciones locales) también se quedan en tu dispositivo o donde tú decidas guardarlos."
             ]
           },
@@ -35,14 +35,16 @@
             "li": [
               "Para darte el servicio que pides al crear la cuenta: copia en la nube, usar tus datos en varios dispositivos y la Comunidad.",
               "Tus entrenos y tu peso corporal pueden considerarse datos de salud. Los tratamos solo con tu consentimiento explícito, que das al crear la cuenta y puedes retirar en cualquier momento eliminándola.",
-              "Para moderar la Comunidad (revisar reportes y hacer cumplir los Términos de uso), por interés legítimo en mantenerla segura."
+              "Para moderar la Comunidad (revisar reportes y hacer cumplir los Términos de uso), por interés legítimo en mantenerla segura.",
+              "Para enterarnos de los fallos de la app y arreglarlos (avisos de errores, con o sin cuenta), por interés legítimo en que funcione bien."
             ]
           },
           {
             "h": "5. Dónde se guardan",
             "p": [
               "En Supabase, el proveedor de base de datos y autenticación de la app, que actúa como encargado del tratamiento sobre servidores de Amazon Web Services. Si los datos salen del Espacio Económico Europeo, la transferencia se ampara en las cláusulas contractuales tipo de la Comisión Europea incluidas en su acuerdo de tratamiento de datos.",
-              "Las imágenes de los ejercicios se descargan de una red de distribución de contenidos (jsDelivr), que, como cualquier servidor web, recibe la dirección IP del dispositivo que las pide."
+              "Las imágenes de los ejercicios se descargan de una red de distribución de contenidos (jsDelivr), que, como cualquier servidor web, recibe la dirección IP del dispositivo que las pide.",
+              "Los avisos de errores los recibe Sentry (Functional Software, Inc.), que actúa como encargado del tratamiento y los guarda en la Unión Europea. Cada aviso lleva el error y el punto del código donde ocurrió, la versión de la app, el modelo y el estado del dispositivo (versión del sistema, idioma, zona horaria, memoria, batería, tipo de conexión y permisos de la app) y un identificador aleatorio de la instalación, que no dice quién eres. No enviamos tu email, tu cuenta, tus entrenos ni lo que hacías en la app, y no se guarda tu dirección IP. Si Sentry accede a ellos desde fuera del Espacio Económico Europeo, se aplican las garantías de su acuerdo de tratamiento de datos."
             ]
           },
           {
@@ -55,7 +57,7 @@
           {
             "h": "7. Cuánto tiempo y cómo se borran",
             "p": [
-              "Mientras tengas la cuenta. Puedes eliminarla en Datos y nube → Eliminar la cuenta. Durante 30 días puedes recuperarla iniciando sesión; pasado ese plazo se borra todo lo privado de la nube."
+              "Mientras tengas la cuenta. Puedes eliminarla en Datos y nube → Eliminar la cuenta. Durante 30 días puedes recuperarla iniciando sesión; pasado ese plazo se borra todo lo privado de la nube. Los avisos de errores se borran solos, como mucho a los 90 días."
             ],
             "li": [
               "Las rutinas que habías publicado y tus comentarios no desaparecen: se quedan anónimos, como \"Cuenta eliminada\".",
@@ -74,7 +76,7 @@
           {
             "h": "9. Menores",
             "p": [
-              "Para crear una cuenta hay que tener al menos 14 años. Sin cuenta, la app no recoge ningún dato."
+              "Para crear una cuenta hay que tener al menos 14 años. Sin cuenta, la app solo envía avisos de errores, que no dicen quién eres."
             ]
           },
           {
@@ -88,7 +90,7 @@
             "li": [
               "Notificaciones, alarmas exactas, vibración y mantener la pantalla encendida: para los avisos del descanso entre series.",
               "Fotos (solo la que eliges): para la foto de perfil.",
-              "Internet: para la cuenta, la Comunidad y las imágenes de los ejercicios."
+              "Internet: para la cuenta, la Comunidad, las imágenes de los ejercicios y los avisos de errores."
             ]
           },
           {
@@ -106,18 +108,18 @@
       "en": {
         "title": "Privacy policy",
         "updated": "Last updated: December 25, 2026",
-        "summary": "Without an account, everything stays on your phone. With an account, we store your email, your routines and workouts (including body weight, if you log it) in the cloud to back them up and sync them, plus whatever you choose to publish in Community. There are no ads or analytics, and we never sell or share your data.",
+        "summary": "Without an account, your data stays on your phone. With an account, we store your email, your routines and workouts (including body weight, if you log it) in the cloud to back them up and sync them, plus whatever you choose to publish in Community. If the app fails, we receive a technical error report without your name, email or workouts. There are no ads or analytics, and we never sell or share your data.",
         "sections": [
           {
             "h": "1. Who is responsible",
             "p": [
-              "GymBro is an independently developed app. The data controller is its developer, whom you can reach at {contact}."
+              "GymBro is an independently developed app. The data controller is its developer, Antonio Gallego Rodríguez, whom you can reach at {contact}."
             ]
           },
           {
             "h": "2. Without an account",
             "p": [
-              "The whole app works without an account. Your routines, workouts, cardio, body weight and settings are stored only on your device and are not sent to any server.",
+              "The whole app works without an account. Your routines, workouts, cardio, body weight and settings are stored only on your device and are not sent to any server. The only things that leave it are error reports (section 5) and the requests to download exercise images.",
               "Backups you export to a file and rest reminders (local notifications) also stay on your device or wherever you choose to save them."
             ]
           },
@@ -135,14 +137,16 @@
             "li": [
               "To provide the service you ask for when you create the account: cloud backup, using your data on several devices, and Community.",
               "Your workouts and body weight may count as health data. We only process them with your explicit consent, which you give when you create the account and can withdraw at any time by deleting it.",
-              "To moderate Community (reviewing reports and enforcing the Terms of use), based on our legitimate interest in keeping it safe."
+              "To moderate Community (reviewing reports and enforcing the Terms of use), based on our legitimate interest in keeping it safe.",
+              "To find out about app failures and fix them (error reports, with or without an account), based on our legitimate interest in keeping it working."
             ]
           },
           {
             "h": "5. Where it is stored",
             "p": [
               "In Supabase, the app's database and authentication provider, acting as data processor on Amazon Web Services servers. If data leaves the European Economic Area, the transfer is covered by the European Commission's standard contractual clauses included in its data processing agreement.",
-              "Exercise images are downloaded from a content delivery network (jsDelivr), which, like any web server, receives the IP address of the device requesting them."
+              "Exercise images are downloaded from a content delivery network (jsDelivr), which, like any web server, receives the IP address of the device requesting them.",
+              "Error reports are received by Sentry (Functional Software, Inc.), acting as data processor, which stores them in the European Union. Each report contains the error and the point in the code where it happened, the app version, the device model and state (system version, language, time zone, memory, battery, connection type and app permissions) and a random installation identifier that does not say who you are. We do not send your email, your account, your workouts or what you were doing in the app, and your IP address is not stored. If Sentry accesses them from outside the European Economic Area, the safeguards in its data processing agreement apply."
             ]
           },
           {
@@ -155,7 +159,7 @@
           {
             "h": "7. How long and how it is deleted",
             "p": [
-              "For as long as you have the account. You can delete it in Data & cloud → Delete account. For 30 days you can recover it by signing in; after that, everything private is erased from the cloud."
+              "For as long as you have the account. You can delete it in Data & cloud → Delete account. For 30 days you can recover it by signing in; after that, everything private is erased from the cloud. Error reports are deleted automatically after 90 days at most."
             ],
             "li": [
               "Routines you had published and your comments are not removed: they stay anonymous, as \"Deleted account\".",
@@ -174,7 +178,7 @@
           {
             "h": "9. Minors",
             "p": [
-              "You must be at least 14 to create an account. Without an account, the app collects no data."
+              "You must be at least 14 to create an account. Without an account, the app only sends error reports, which do not say who you are."
             ]
           },
           {
@@ -188,7 +192,7 @@
             "li": [
               "Notifications, exact alarms, vibration and keeping the screen on: for rest reminders between sets.",
               "Photos (only the one you pick): for your profile photo.",
-              "Internet: for the account, Community and exercise images."
+              "Internet: for the account, Community, exercise images and error reports."
             ]
           },
           {

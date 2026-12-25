@@ -30,6 +30,12 @@
 - **EAS ya no recibe la keystore ni sus contraseñas** (`.easignore`): este
   archivo sustituye a `.gitignore` y no las excluía.
 
+- **Avisos de cuelgues con Sentry**
+  (`lib/crashReports.ts`, con test; `metro.config.js` y `sentry.gradle` para
+  los source maps). Dependencia nueva, `@sentry/react-native`: hoy un cuelgue
+  en el móvil de otro no se sabe. Va recortado: sin sesiones, sin rastro de uso
+  y sin emails, ids ni datos de la cuenta en los mensajes.
+
 ### Nuevas funcionalidades
 
 - **Subir de peso cuando toca:** si la vez anterior de ese día todas las
@@ -56,8 +62,9 @@
   dos emuladores en la misma cuenta.
 - **Imágenes de ejercicios con commit fijado** (`data/exerciseCatalog.ts`):
   `@main` dejaba que un cambio en el repo de otro saliera en la app.
-- **Política de privacidad (versión 2026-12-25):** dice lo que pasa de verdad
-  con los datos del móvil al eliminar la cuenta. Se vuelve a pedir aceptarla.
+- **Política de privacidad (versión 2026-12-25.2):** dice lo que pasa de verdad
+  con los datos del móvil al eliminar la cuenta, quién es el responsable y qué
+  se envía a Sentry (también sin cuenta). Se vuelve a pedir aceptarla.
 - **iPhone: "Añadir serie" encima del teclado** (`InputAccessoryView` en
   `ExerciseInputField`): el teclado numérico tapaba el botón.
 - **iPhone: los botones con icono y texto tienen etiqueta propia** (VoiceOver

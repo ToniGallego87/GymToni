@@ -73,12 +73,13 @@ primero porque sin ellas no se publica.
       `privacy-policy.html` / `terms.html` vía `scripts/build-legal-html.js`),
       pantalla desde Configuración, consentimiento y edad mínima al crear
       cuenta, aviso para aceptar cada versión (`LegalConsentPrompt`) y
-      constancia en `legal_acceptances`. Falta (todo de Toni): - **Revisar el texto**: el responsable figura como "su desarrollador",
-      sin nombre (el RGPD pide identificarlo); la edad mínima es 14 años;
+      constancia en `legal_acceptances`. Falta (todo de Toni): - **Revisar el texto**: la edad mínima es 14 años;
       la región de Supabase no se dice (mirarla en el panel); "revisamos
       los reportes lo antes posible" hay que cumplirlo. Cambiar el texto pide subir
       `LEGAL_VERSION` y regenerar los `.html`. - **Poner las URLs en las tiendas** (ya en GitHub Pages:
-      `privacy-policy.html`, `terms.html`, `delete-account.html`). - **Rellenar Data Safety** y la declaración de apps de salud en Play.
+      `privacy-policy.html`, `terms.html`, `delete-account.html`). - **Rellenar Data Safety** (con Sentry: registros de fallos,
+      diagnóstico e id de dispositivo, con o sin cuenta) y la declaración
+      de apps de salud en Play.
       **Por qué:** una política que contradice lo que hace la app es motivo
       de retirada y de sanción.
       **Archivos:** `data/legal.json`, `scripts/build-legal-html.js`,
@@ -126,14 +127,16 @@ primero porque sin ellas no se publica.
       (`handleAuth`, `handleForgotPassword`), `.github/docs/SETUP.md` ("Panel
       de Supabase"); el resto es configuración del panel y del registrador.
       **Esfuerzo:** medio.
-- [ ] **[Lanzamiento] Avisos de cuelgues (Sentry o Crashlytics)** — hoy no
-      hay reporte de errores: si la app se cae en móviles que no son los
-      tuyos, no se sabe. Integrar el SDK con el source map de Hermes y sin
-      datos personales.
+- [ ] **[Lanzamiento] Avisos de cuelgues (Sentry)** — hecho y encendido
+      (cuenta con datos en la UE; pasos en [SETUP.md](SETUP.md)). Falta
+      declararlo en Data Safety antes de publicar ("Política de privacidad
+      real"). Los cuelgues de Java llegan con nombres ofuscados por R8 (falta
+      subir su `mapping.txt`), y en iOS faltan los source maps (plugin de
+      Sentry en `app.json`).
       **Por qué:** es la única forma de enterarse de un cuelgue antes de que
       llegue como reseña de una estrella.
-      **Archivos:** `app/_layout.tsx`, `app/App.tsx` (arranque),
-      `android/app/build.gradle` (source maps de Hermes).
+      **Archivos:** `lib/sentryConfig.ts`, `lib/crashReports.ts`,
+      `app/_layout.tsx`, `metro.config.js`, `android/app/build.gradle`.
       **Esfuerzo:** bajo.
 - [ ] **Hitos de la semana: QR que invita a instalar** — hecho y probado:
       el QR del póster (GitHub Pages, `r/index.html`, base en

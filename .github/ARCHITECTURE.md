@@ -143,6 +143,8 @@ lib/                    → Lógica compartida
   │                       columnas que la nube aún no tiene)
   ├── supabase.ts       → Cliente único de Supabase, creado perezoso al primer uso
   ├── supabaseConfig.ts → URL y anon key (pública; la protege la RLS)
+  ├── crashReports.ts   → Avisos de cuelgues (Sentry): qué se envía y qué se quita
+  ├── sentryConfig.ts   → DSN de Sentry (público); vacío = avisos apagados
   ├── socialCache.ts    → Copia en disco de lo último de cada pantalla social (se
   │                       pinta sin esperar a la red)
   ├── haptics.ts        → Toques del vibrador por plataforma (Vibration en

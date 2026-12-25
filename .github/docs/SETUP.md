@@ -102,6 +102,29 @@ where id = '<id de la cuenta de prueba>';`) y lanzar la función a mano. La
   `signUp` y también `resetPasswordForEmail`: los dos tendrían que mandar
   `captchaToken` (`lib/cloud/auth.ts`).
 
+## Avisos de cuelgues (Sentry)
+
+Panel: https://gymbro-3n.sentry.io (proyecto `react-native`). Se apagan
+vaciando `SENTRY_DSN` (`lib/sentryConfig.ts`). Para montarlos de cero (o en otro
+PC, el paso 4):
+
+1. sentry.io: cuenta con los datos en la **Unión Europea** (no se puede cambiar
+   después) y un proyecto React Native.
+2. Security & Privacy → activar "Prevent Storing of IP Addresses"; Legal &
+   Compliance → aceptar el acuerdo de tratamiento de datos.
+3. Pegar el DSN en `lib/sentryConfig.ts`.
+4. Crear `android/sentry.properties` (fuera de git: lleva un secreto) con
+   `defaults.url=https://sentry.io/`, `defaults.org`, `defaults.project` y
+   `auth.token`. Con él, cada `assembleRelease` / `bundleRelease` sube el
+   source map y los errores salen con archivo y línea; sin él, la APK se compila
+   igual. Para no subirlo en una compilación suelta:
+   `SENTRY_DISABLE_AUTO_UPLOAD=true`.
+5. Política de privacidad y Data Safety al día **antes** de publicar.
+
+Solo se envía el error, el móvil (modelo, versión) y un id aleatorio de la
+instalación: ni sesiones, ni rastro de uso, ni datos de la cuenta
+(`lib/crashReports.ts`).
+
 ## Estructura de archivos
 
 ```
@@ -180,6 +203,7 @@ GymToni/
 │   ├── storage.ts / persistence.ts / db/ ← Persistencia SQLite (nativo) / JSON (web)
 │   ├── cloud/               ← Nube: auth.ts, backup.ts, sync.ts (motor push/pull), social.ts (perfiles/seguir/tablón)
 │   ├── supabase.ts / supabaseConfig.ts ← Cliente Supabase (clave anon pública)
+│   ├── crashReports.ts / sentryConfig.ts ← Avisos de cuelgues con Sentry (DSN público; vacío = apagados)
 │   ├── userQuiet.ts          ← ¿Está el usuario tocando? El arranque pone su trabajo de fondo en los huecos sin toques
 │   └── parsers.ts, progress.ts, weeks.ts, exerciseProgress.ts, routines.ts,
 │       cardio.ts, achievements.ts (póster semanal), badges.ts (logros de Perfil),

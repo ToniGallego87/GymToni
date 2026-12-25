@@ -8,6 +8,7 @@ coverage
 
 # Firma de Android: nunca sale del PC (.easignore sustituye a .gitignore)
 android/keystore.properties
+android/sentry.properties
 android/app/*-release.keystore
 *.jks
 *.p8

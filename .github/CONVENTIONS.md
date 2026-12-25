@@ -186,6 +186,9 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
   - Web: `react-native-web` y `react-dom` (la versión de navegador, `npm run web`).
   - Nube: `@supabase/supabase-js` y `react-native-url-polyfill` (lo exige
     supabase-js).
+  - Avisos de cuelgues: `@sentry/react-native`, solo desde
+    `lib/crashReports.ts` (recorta lo que se envía) y con `require`: sin DSN,
+    en web y en desarrollo no se carga.
 
   - Solo iOS: `expo-haptics` (iOS ignora las duraciones de `Vibration`;
     `lib/haptics.ts`) y `expo-blur` (cristal de las barras con el desenfoque

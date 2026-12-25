@@ -10,6 +10,7 @@ npm-debug.*
 *.mobileprovision
 android/app/*-release.keystore
 android/keystore.properties
+android/sentry.properties
 *.orig.*
 web-build/
 .env
