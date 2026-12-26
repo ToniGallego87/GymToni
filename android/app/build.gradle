@@ -72,10 +72,24 @@ react {
     autolinkLibrariesWithApp()
 }
 
-// Sube a Sentry el source map de cada release. Solo con android/sentry.properties
+// Sube a Sentry el source map y el mapping.txt de R8 de cada release. Solo con android/sentry.properties
 // (fuera de git, ver SETUP.md): sin él la APK se compila igual y no sube nada.
 if (rootProject.file("sentry.properties").exists()) {
     apply from: new File(["node", "--print", "require.resolve('@sentry/react-native/package.json')"].execute(null, rootDir).text.trim(), "../sentry.gradle")
+
+    // El mapping.txt: sin él, los cuelgues de Java llegan con nombres ofuscados.
+    // Solo eso; el resto del plugin (instrumentar, instalar SDK, telemetría), fuera.
+    apply plugin: "io.sentry.android.gradle"
+    sentry {
+        includeProguardMapping = true
+        autoUploadProguardMapping = shouldSentryAutoUpload()
+        uploadNativeSymbols = false
+        includeSourceContext = false
+        includeDependenciesReport = false
+        telemetry = false
+        tracingInstrumentation { enabled = false }
+        autoInstallation { enabled = false }
+    }
 }
 
 /**

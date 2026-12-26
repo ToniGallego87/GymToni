@@ -70,6 +70,7 @@ import {
   getFloatingBackButtonMetrics,
   FullSizeLayoutLock,
   PipRestTimer,
+  RestAlertOffer,
   RestTimerBar,
   SplashFade,
   getFloatingPrimaryNavMetrics,
@@ -2162,6 +2163,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
             onPress={() => openRestTimerDay(restTimer.dayId)}
           />
         )}
+        <RestAlertOffer />
       </View>
 
       {/* Encima de todo (incluidas las barras flotantes): el círculo del cambio

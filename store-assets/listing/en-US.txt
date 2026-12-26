@@ -1,0 +1,46 @@
+[NOMBRE]
+GymBro: Gym Workout Log
+
+[DESCRIPCIÓN BREVE]
+Log your sets in seconds, follow your routine and see your progress.
+
+[DESCRIPCIÓN COMPLETA]
+GymBro is a gym log made to be used between sets: open the app, it takes you to today's workout, and you log weight and reps in a couple of taps.
+
+Logging is fast
+• Fields come pre-filled with what you did last time.
+• Your workout saves itself, set by set.
+• When you complete all your reps, it suggests adding weight.
+• For barbell exercises, it tells you which plates go on each side.
+• Made a mistake? Tap the set and correct it.
+
+Your rest, always in sight
+• The countdown starts when you add a set and alerts you when it ends.
+• It stays in a floating window while you use other apps.
+
+Your routine, your way
+• Build your own days and exercises, or paste a routine you already have written down.
+• Catalog with more than 1,300 exercises.
+• Share your routine with a link or a QR code.
+• Mark deload weeks, add one-off exercises and keep notes.
+
+See your progress
+• Charts by week and by exercise, with your records.
+• A calendar with everything you have trained.
+• Cardio and body weight in the same place.
+• Weekly challenges, achievements and levels.
+• An image or video of your completed week to share.
+
+Community, if you want it
+• Publish your routines, follow other people and train with theirs.
+• You can report and block anyone.
+
+Your data is yours
+• Works offline and without creating an account.
+• With an account (16 and over), your workouts are saved to the cloud and available on your other phones.
+• Export a copy whenever you like, and delete your account from the app or the web.
+
+In English and Spanish, with light and dark themes.
+
+Health notice
+GymBro is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. It is for logging workouts and does not give medical advice. Consult a healthcare professional for medical advice, diagnosis, or treatment, and before starting or changing an exercise program.

@@ -33,8 +33,6 @@ aquí hasta que se prueba lo que dice que falta.
   - **Con cuenta:** borrar una rutina con mucho historial y mirar que
     desaparece en el otro móvil; la lista de seguidores sin red.
   - **Teclado (MIUI):** comentar una rutina.
-  - **TalkBack:** una fila de serie en Detalle y los días de una rutina
-    pública.
 
   **Por qué:** el emulador no tiene MIUI ni cuenta iniciada.
   **Archivos:** `components/StretchScrollView.tsx`,
@@ -69,20 +67,6 @@ aquí hasta que se prueba lo que dice que falta.
       `modules/pip-timer/expo-module.config.json`,
       `components/PipRestTimer.tsx`.
       **Esfuerzo:** alto (Live Activity).
-
-- [ ] **Ofrecer "Avisar a su hora" una vez, sin que lo busquen** — en Android
-      14 o posterior el aviso del descanso puede llegar más de un minuto tarde
-      hasta que se permite "Alarmas y recordatorios". El botón ya existe, pero
-      solo lo ve quien abre el ajuste del descanso. Al volver a la app de un
-      descanso que acabó con la pantalla apagada, un aviso al pie, una sola
-      vez: "¿El aviso llegó tarde? · Arreglar".
-      **Por qué:** medido en emulador: 1:31 tarde en un descanso de 2:00, y
-      casi nadie entrará en Configuración a buscar el motivo.
-      **Archivos:** `components/RestAlertNotice.tsx`,
-      `lib/restTimerStore.ts` (`syncRestTimer`),
-      `features/workout/WorkoutLogScreen.tsx` (`Toast` con acción),
-      `lib/appSettings.ts`.
-      **Esfuerzo:** bajo.
 
 ## Funcionalidades a simplificar
 
@@ -124,8 +108,8 @@ primero porque sin ellas no se publica.
     salud (peso), actividad física, otro contenido de usuarios y otras
     acciones (funcionalidad). Obligatorios, por Sentry: registros de fallos,
     diagnósticos e ID de dispositivo (análisis).
-  - **Descripción de la ficha:** el aviso de que no es un dispositivo médico
-    y de consultar a un profesional (lo exige Google).
+  - **Textos de la ficha:** escritos en `store-assets/listing/` (español e
+    inglés, con el aviso de salud que exige Google); falta pegarlos.
   - **Revisar los reportes** con regularidad: los Términos lo prometen.
 
   **Por qué:** una política que contradice lo que hace la app es motivo
@@ -179,9 +163,7 @@ primero porque sin ellas no se publica.
 - [ ] **[Lanzamiento] Avisos de cuelgues (Sentry)** — hecho y encendido
       (cuenta con datos en la UE; pasos en [SETUP.md](SETUP.md)). Falta
       declararlo en Data Safety antes de publicar ("Política de privacidad
-      real"). Los cuelgues de Java llegan con nombres ofuscados por R8 (falta
-      subir su `mapping.txt`), y en iOS faltan los source maps (plugin de
-      Sentry en `app.json`).
+      real"). En iOS faltan los source maps (plugin de Sentry en `app.json`).
       **Por qué:** es la única forma de enterarse de un cuelgue antes de que
       llegue como reseña de una estrella.
       **Archivos:** `lib/sentryConfig.ts`, `lib/crashReports.ts`,

@@ -272,6 +272,31 @@ function disarmExpiry(): void {
   }
 }
 
+// Un final atendido más tarde que esto es que el móvil tenía la app congelada
+// (pantalla apagada): con ella viva, el `setTimeout` salta a su hora.
+const FROZEN_END_MS = 5000;
+
+let endedFrozen = false;
+const frozenEndListeners = new Set<Listener>();
+
+/**
+ * Avisa al volver a la app de un descanso que acabó con ella congelada: ahí solo
+ * pudo avisar la notificación, que Android quizá retrasó (ver RestAlertOffer).
+ */
+export function onRestEndedFrozen(listener: Listener): () => void {
+  frozenEndListeners.add(listener);
+  return () => {
+    frozenEndListeners.delete(listener);
+  };
+}
+
+function closeExpired(): void {
+  if (current && Date.now() - current.endAt > FROZEN_END_MS) endedFrozen = true;
+  notificationId = null;
+  publish(null);
+  setPipAutoEnter(false);
+}
+
 // Cierra el descanso al llegar a cero y vibra. La notificación ya ha sonado
 // sola en ese instante, así que aquí no hay nada que cancelar.
 function armExpiry(endAt: number): void {
@@ -279,10 +304,8 @@ function armExpiry(endAt: number): void {
   expiry = setTimeout(
     () => {
       expiry = null;
-      notificationId = null;
       haptics.restDone();
-      publish(null);
-      setPipAutoEnter(false);
+      closeExpired();
     },
     Math.max(0, endAt - Date.now())
   );
@@ -357,14 +380,18 @@ export function stopRestTimer(): void {
 export function syncRestTimer(): void {
   if (!current || restSecondsLeft(current) > 0) return;
   disarmExpiry();
-  notificationId = null;
-  publish(null);
-  setPipAutoEnter(false);
+  closeExpired();
 }
 
 // Reconciliación al volver a primer plano, por lo mismo de arriba. Suscripción
 // de módulo (mismo patrón que `glassTokens`): el store es un singleton y vive
 // tanto como la app.
 AppState.addEventListener('change', (next) => {
-  if (next === 'active') syncRestTimer();
+  if (next !== 'active') return;
+  syncRestTimer();
+  // Aparte de `syncRestTimer`: al volver, el `setTimeout` atrasado puede haber
+  // cerrado el descanso antes de llegar aquí.
+  if (!endedFrozen) return;
+  endedFrozen = false;
+  for (const listener of Array.from(frozenEndListeners)) listener();
 });

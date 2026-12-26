@@ -1,0 +1,46 @@
+[NOMBRE]
+GymBro: registro de gimnasio
+
+[DESCRIPCIÓN BREVE]
+Apunta tus series en segundos, sigue tu rutina y mira cómo progresas.
+
+[DESCRIPCIÓN COMPLETA]
+GymBro es un diario de gimnasio pensado para usarse entre serie y serie: abres la app, te lleva al día que toca y apuntas peso y repeticiones con un par de toques.
+
+Apuntar es rápido
+• Las casillas ya vienen rellenas con lo que hiciste la última vez.
+• El entreno se guarda solo, serie a serie.
+• Si completaste todas las repeticiones, te propone subir de peso.
+• En ejercicios con barra te dice qué discos poner a cada lado.
+• ¿Te has equivocado? Toca la serie y corrígela.
+
+El descanso, a la vista
+• La cuenta atrás empieza al añadir la serie y te avisa al terminar.
+• Sigue en una ventana flotante mientras usas otras apps.
+
+Tu rutina, a tu manera
+• Crea tus días y ejercicios, o pega una rutina que ya tengas escrita.
+• Catálogo con más de 1.300 ejercicios.
+• Comparte tu rutina con un enlace o un código QR.
+• Marca semanas de descarga, añade ejercicios sueltos y guarda notas.
+
+Mira cómo progresas
+• Gráficas por semana y por ejercicio, con tus récords.
+• Calendario con todo lo que has entrenado.
+• Cardio y peso corporal en el mismo sitio.
+• Retos semanales, logros y niveles.
+• Imagen o vídeo de tu semana completada para compartir.
+
+Comunidad, si quieres
+• Publica tus rutinas, sigue a otras personas y entrena con las suyas.
+• Puedes reportar y bloquear a cualquiera.
+
+Tus datos son tuyos
+• Funciona sin conexión y sin crear una cuenta.
+• Con una cuenta (a partir de 16 años), tus entrenos se guardan en la nube y los tienes en tus otros móviles.
+• Exporta una copia cuando quieras y elimina tu cuenta desde la app o desde la web.
+
+En español e inglés, con tema claro y oscuro.
+
+Aviso de salud
+GymBro no es un producto sanitario y no diagnostica, trata, cura ni previene ninguna enfermedad. Sirve para registrar entrenamientos y no da consejo médico. Consulta a un profesional sanitario para cualquier consejo, diagnóstico o tratamiento médico, y antes de empezar o cambiar un programa de ejercicio.

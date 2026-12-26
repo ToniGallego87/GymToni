@@ -117,8 +117,9 @@ PC, el paso 4):
 4. Crear `android/sentry.properties` (fuera de git: lleva un secreto) con
    `defaults.url=https://sentry.io/`, `defaults.org`, `defaults.project` y
    `auth.token`. Con él, cada `assembleRelease` / `bundleRelease` sube el
-   source map y los errores salen con archivo y línea; sin él, la APK se compila
-   igual. Para no subirlo en una compilación suelta:
+   source map y el `mapping.txt` de R8, y los errores (de JS y de Java) salen
+   con archivo y línea; sin él, la APK se compila igual. Para no subirlo en una
+   compilación suelta:
    `SENTRY_DISABLE_AUTO_UPLOAD=true`.
 5. Política de privacidad y Data Safety al día **antes** de publicar.
 
@@ -157,6 +158,7 @@ GymToni/
 │   ├── LoadMoreButton.tsx    ← Paginación de los historiales e "Cargar más (+10)" del catálogo de ejercicios
 │   ├── HistoryCard.tsx       ← Tarjeta de un día del historial (icono, título, fecha y dato a la derecha), compartida por Inicio y Cardio; `HistoryCardHeader` para los días de varias disciplinas
 │   ├── FitText.tsx           ← Texto que baja de letra lo justo para caber sin cortarse ni partir palabras (nombres de día, de ejercicio, de rutina…)
+│   ├── RestAlertOffer.tsx    ← "¿El aviso del descanso llegó tarde? · Arreglar", una vez por móvil
 │   ├── ExerciseInputField.tsx← Registro serie a serie (60x8 → ➕)
 │   ├── ExerciseEditorModal.tsx ← Popup de edición de un ejercicio (crear rutina, editar día y adicional del registro)
 │   ├── ExercisePickerModal.tsx / CatalogTagFilters.tsx / GifViewerModal.tsx ← Catálogo de ejercicios: buscar, filtrar y ver el GIF
@@ -241,6 +243,7 @@ GymToni/
 ├── android/                  ← Proyecto nativo Android (build.gradle: versionCode)
 ├── r/index.html              ← Página pública del QR del póster (GitHub Pages): abre la rutina en la app o lleva a Play.
 │                               Su URL es ROUTINE_WEB_BASE (lib/routineShare.ts): moverla rompe los QR ya compartidos
+├── store-assets/             ← Ficha de Play: textos (listing/, es y en), icono, gráfico y capturas
 └── assets/                   ← Iconos, wordmark, fuente Anton
 ```
 

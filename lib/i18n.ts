@@ -182,6 +182,8 @@ register({
   'Con la pantalla apagada, Android puede avisarte más de un minuto tarde. Permite "Alarmas y recordatorios" y sonará a su hora.':
     'With the screen off, Android may alert you over a minute late. Allow "Alarms & reminders" and it will go off on time.',
   'Avisar a su hora': 'Alert me on time',
+  '¿El aviso del descanso llegó tarde?': 'Was your rest alert late?',
+  Arreglar: 'Fix it',
   'Sin perfil': 'No profile',
   'Editar perfil': 'Edit profile',
   'Completar perfil': 'Complete profile',

@@ -35,6 +35,11 @@
   los source maps). Dependencia nueva, `@sentry/react-native`: hoy un cuelgue
   en el móvil de otro no se sabe. Va recortado: sin sesiones, sin rastro de uso
   y sin emails, ids ni datos de la cuenta en los mensajes.
+- **Cuelgues de Java con nombres legibles:** cada release sube también el
+  `mapping.txt` de R8 (plugin de Gradle de Sentry 5.11.0, solo con
+  `sentry.properties` y sin nada más encendido).
+- **Textos de la ficha de Play** en español e inglés (`store-assets/listing/`),
+  con el aviso de salud que exige Google.
 - **Una sola clave de día por semana** (`logDayKey` en `lib/weeks.ts`, con
   test): Inicio, Calendario y Detalle agrupaban por número de día, y retos,
   logros y progreso por id; con días archivados contaban semanas distintas.
@@ -105,7 +110,10 @@
   Donde se ajusta el descanso (Configuración y el menú ⋮ del registro) sale un
   botón, "Avisar a su hora", que lleva al permiso; concedido, desaparece
   (`RestAlertNotice`, `lib/restAlert.ts` y dos funciones en
-  `modules/pip-timer`).
+  `modules/pip-timer`). Y a quien no entra ahí se le ofrece una sola vez, al
+  volver de un descanso que acabó con la pantalla apagada: "¿El aviso del
+  descanso llegó tarde? · Arreglar" (`RestAlertOffer`, `onRestEndedFrozen`, con
+  test). Probado en emulador con Android 16.
 - **Títulos con la letra encogida al volver de la ventanita del descanso**
   ("Progreso / semana", tu nombre en Perfil): se quedaban con la medida de la
   ventanita (`FitText`, `NarrowWindowContext`).

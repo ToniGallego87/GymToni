@@ -9,6 +9,8 @@ buildscript {
     classpath('com.android.tools.build:gradle')
     classpath('com.facebook.react:react-native-gradle-plugin')
     classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
+    // La versión que pide @sentry/react-native (sentryAndroidGradlePluginVersion).
+    classpath('io.sentry:sentry-android-gradle-plugin:5.11.0')
   }
 }
 

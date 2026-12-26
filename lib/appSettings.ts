@@ -167,6 +167,18 @@ export function setStoredRestTimerSeconds(seconds: number): void {
   writeSetting(REST_TIMER_KEY, String(seconds));
 }
 
+// ¿Se ofreció ya arreglar el aviso tardío del descanso? (RestAlertOffer): una
+// sola vez por móvil; después queda el botón junto al ajuste del descanso.
+const REST_ALERT_OFFERED_KEY = 'restAlertOffered';
+
+export function getRestAlertOffered(): boolean {
+  return readSetting(REST_ALERT_OFFERED_KEY) === '1';
+}
+
+export function setRestAlertOffered(): void {
+  writeSetting(REST_ALERT_OFFERED_KEY, '1');
+}
+
 // Retos semanales superados, como lista de claves `id@periodo` (ver
 // lib/level.ts). Es lo ÚNICO de los retos que se guarda: el nivel de la cuenta
 // sale de aquí y no debe bajar aunque se borre historial.
