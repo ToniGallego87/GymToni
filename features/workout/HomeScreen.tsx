@@ -116,8 +116,9 @@ interface WeekEntry {
 // Lo que dice el lector de pantalla del % de una semana, con la misma lógica
 // que `TrendDelta` (0 = igual; si no, la dirección que diga `isImproved`).
 function weekTrendA11yLabel(percent: number, isImproved: boolean): string {
-  if (percent === 0) return t('Igual que la anterior');
-  const n = localizeDecimals(Math.abs(percent).toFixed(1));
+  const shown = Math.abs(percent).toFixed(1);
+  if (Number(shown) === 0) return t('Igual que la anterior');
+  const n = localizeDecimals(shown);
   return isImproved ? t('Sube {n} %', { n }) : t('Baja {n} %', { n });
 }
 
@@ -822,14 +823,16 @@ export function HomeScreen({
         todayLog && !isDeload && !isFirstTime
           ? getLogImprovement(todayLog)
           : null;
-      const improved = !!improvement?.isImproved;
+      // Lo que se leería "0,0 %" no es mejora.
+      const percentText = (improvement?.percent ?? 0).toFixed(1);
+      const improved = !!improvement?.isImproved && Number(percentText) > 0;
       return {
         variant: 'completed',
         icon: 'check-bold',
         title: t('Entrenamiento completado'),
         subtitle: improved
           ? t('{n} % de mejora', {
-              n: localizeDecimals(improvement!.percent.toFixed(1)),
+              n: localizeDecimals(percentText),
             })
           : isDeload
           ? t('Semana de descarga')

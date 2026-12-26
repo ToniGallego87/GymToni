@@ -796,7 +796,7 @@ register({
   'Ordenar: {sort}': 'Sort: {sort}',
   'Quitar filtros': 'Clear filters',
   'desde el {date}': 'since {date}',
-  'Mejor que la anterior': 'Better than previous',
+  'Igual o mejor': 'Same or better',
   Peor: 'Worse',
   Última: 'Latest',
   'Sin registros': 'No logs yet',

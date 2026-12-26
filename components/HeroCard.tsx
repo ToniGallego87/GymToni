@@ -1,6 +1,12 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -71,6 +77,8 @@ interface HeroCardProps {
  * hero no cambie de alto al pasar de un estado a otro. El contenido va
  * centrado, así que los paddings solo acotan cuánto cabe; la variante con
  * subtítulo se compacta para caber en la misma caja en vez de estirarla.
+ * Con la letra grande del sistema pasa a ser un mínimo (`gradientLargeText`):
+ * un título de dos líneas tocaba los bordes.
  */
 const HERO_CARD_HEIGHT = 172;
 
@@ -106,6 +114,7 @@ export function HeroCard({
   // Con subtítulo cabe menos: el bloque se compacta para no estirar el marco.
   const hasStats = !!stats && stats.length > 0;
   const hasSubtitle = !!subtitle || hasStats;
+  const { fontScale } = useWindowDimensions();
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -137,7 +146,7 @@ export function HeroCard({
         colors={colors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.gradient}
+        style={[styles.gradient, fontScale > 1 && styles.gradientLargeText]}
       >
         {/* Brillo superior (sheen) para dar volumen */}
         <LinearGradient
@@ -274,6 +283,11 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
+    },
+    gradientLargeText: {
+      height: 'auto',
+      minHeight: HERO_CARD_HEIGHT,
+      paddingVertical: 14,
     },
     sheen: {
       position: 'absolute',

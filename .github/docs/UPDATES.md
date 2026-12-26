@@ -286,6 +286,14 @@
   horas de sus ejercicios, y el Detalle dejaba de dar duración. Ahora se
   mueven lo mismo (`shiftExerciseTimestamps` en `lib/progress.ts`, con
   test). Los entrenos ya movidos antes siguen sin duración.
+- **"▲ 0,0 %" en verde:** una mejora que al redondear se queda en cero sale como
+  "igual" (`TrendDelta`), y la tarjeta de Inicio dice "Sin mejora".
+- **Gráfica de Progreso por ejercicio:** una sesión igual a la anterior sale en
+  verde, pero la leyenda decía "Mejor que la anterior". Ahora, "Igual o mejor".
+- **Con letra grande, la tarjeta dorada de Inicio** crece: el título en dos
+  líneas dejaba el texto pegado a los bordes.
+- **En inglés, "← Back" se partía en dos líneas** al cambiar de idioma.
+- **Perfil en tema claro:** el icono de cambiar la foto casi no se veía.
 
 ### Cambios
 

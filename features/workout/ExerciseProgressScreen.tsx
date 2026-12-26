@@ -853,7 +853,7 @@ export function ExerciseProgressScreen({
                   <View style={[styles.chartLegend, { width: chartWidth }]}>
                     <LegendDot
                       color={theme.colors.success}
-                      label={t('Mejor que la anterior')}
+                      label={t('Igual o mejor')}
                     />
                     <LegendDot color={theme.colors.error} label={t('Peor')} />
                     <LegendDot

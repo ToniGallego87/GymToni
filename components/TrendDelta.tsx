@@ -12,7 +12,7 @@ interface TrendDeltaProps {
   /**
    * Dirección (verde ▲ / rojo ▼). Por defecto la marca el signo de `value`;
    * pásalo cuando la magnitud viene ya en positivo y el sentido va aparte.
-   * Se ignora si `value` es 0: eso es "igual", no una dirección.
+   * Se ignora si el valor se lee como 0: eso es "igual", no una dirección.
    */
   improved?: boolean;
   /** Se pega tras el número: '%' (por defecto) o ' kcal'. */
@@ -53,7 +53,9 @@ export function TrendDelta({
   color: colorOverride,
   shrinkToFit = false,
 }: TrendDeltaProps) {
-  const isFlat = value === 0;
+  // Lo que cuenta es la cifra que se LEE: un 0,02 salía como "▲ 0,0 %".
+  const shownValue = Math.abs(value).toFixed(decimals);
+  const isFlat = Number(shownValue) === 0;
   const isUp = improved ?? value >= 0;
   const color =
     colorOverride ??
@@ -63,9 +65,7 @@ export function TrendDelta({
       ? theme.colors.success
       : theme.colors.error);
   // La flecha es un glifo: el sentido se dice con palabras.
-  const amount = `${localizeDecimals(
-    Math.abs(value).toFixed(decimals)
-  )}${suffix}`;
+  const amount = `${localizeDecimals(shownValue)}${suffix}`;
   const spoken = isFlat
     ? amount
     : isUp

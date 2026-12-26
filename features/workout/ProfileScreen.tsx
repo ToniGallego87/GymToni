@@ -550,7 +550,8 @@ const makeStyles = () =>
       borderRadius: 13,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.primary,
+      // Oro de relleno: el de tinta, en claro, se comía el icono oscuro.
+      backgroundColor: theme.colors.primaryFill,
       borderWidth: 2,
       borderColor: theme.colors.surface,
     },

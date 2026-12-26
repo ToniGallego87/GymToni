@@ -65,7 +65,9 @@ export function FloatingBackButton({
     >
       <GlassBlur tint={GLASS_BACK_BUTTON_BG} style={styles.floatingBackBlur} />
       <View style={styles.floatingBackGlassOverlay} />
-      <Text style={styles.backButtonText}>{label}</Text>
+      <Text style={styles.backButtonText} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -93,6 +95,10 @@ const makeStyles = () =>
       pointerEvents: 'none',
     },
     backButtonText: {
+      // A todo el ancho, no al del texto: Android lo medía justo y, al cambiar
+      // de idioma, "← Back" saltaba a dos líneas.
+      alignSelf: 'stretch',
+      textAlign: 'center',
       color: GLASS_BACK_BUTTON_TEXT,
       fontWeight: '800',
       fontSize: 16,
