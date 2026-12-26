@@ -21,25 +21,13 @@ aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
 
-- [ ] **Terminar de probar en un móvil las revisiones del 2026-12-25 y 26** —
-      hecho en código (qué cambia: [UPDATES.md](UPDATES.md)), probado en
-      emulador y, casi todo, en un Xiaomi con Android 16 (2026-12-26). Falta lo
-      que pide a la persona delante:
-
-  - **Pantalla apagada:** que el fin del descanso suene a su hora (con la
-    pantalla encendida y el permiso dado, llegó con 1 s).
-  - **Cronómetro:** que la vibración al llegar al objetivo se note con el
-    móvil en el suelo.
-  - **Con cuenta:** borrar una rutina con mucho historial y mirar que
-    desaparece en el otro móvil; la lista de seguidores sin red.
-  - **Teclado (MIUI):** comentar una rutina.
-
-  **Por qué:** el emulador no tiene MIUI ni cuenta iniciada.
-  **Archivos:** `components/StretchScrollView.tsx`,
-  `components/AppModal.tsx`, `components/RestAlertNotice.tsx`,
-  `hooks/useToday.ts`, `modules/glass-blur/android/`
-  (`SharedBlurSource.kt`).
-  **Esfuerzo:** bajo (probar).
+- [ ] **Cronómetro: notar la vibración con el móvil en el suelo** — al llegar
+      al objetivo el motor vibra 350 ms a plena potencia, también en silencio
+      (medido en un Xiaomi, 2026-12-26). Falta que alguien diga si se nota
+      haciendo una plancha; si no, alargarla.
+      **Por qué:** es el aviso de quien no puede mirar la pantalla.
+      **Archivos:** `lib/haptics.ts` (`TARGET_REACHED_VIBRATION_MS`).
+      **Esfuerzo:** bajo (probar).
 
 - [ ] **[iOS] Vibración en un iPhone de verdad** — hecho en código
       (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
@@ -102,6 +90,9 @@ primero porque sin ellas no se publica.
   - **Contenido de la aplicación, en Play:** URL de la política, sin
     anuncios, cuenta de prueba para los revisores, audiencia 16-17 y 18 o
     más, y en Aplicaciones de salud solo "Actividad y forma física".
+  - **Servicio en primer plano:** declarar el tipo "uso especial" (la cuenta
+    atrás del descanso, `RestCountdownService`): para qué es y un vídeo corto
+    que lo enseñe (serie apuntada, pantalla apagada, aviso).
   - **Seguridad de los datos:** cifrado en tránsito y borrado, sí. Todo
     recogido, nada compartido. Opcionales: correo e ID de usuario
     (funcionalidad y gestión de cuentas); nombre, fotos, información de

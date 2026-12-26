@@ -6,6 +6,7 @@ import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -64,6 +65,26 @@ class PipTimerModule : Module() {
           runCatching { activity.enterPictureInPictureMode(buildParams(false)) }
         }
       }
+    }
+
+    // Cuenta atrás en la bandeja mientras dura el descanso (y la app, viva).
+    Function("startCountdown") { endAt: Double, title: String, text: String,
+                                 channel: String, color: String ->
+      appContext.reactContext?.let { context ->
+        runCatching {
+          RestCountdownService.start(
+            context, endAt.toLong(), title, text, channel, Color.parseColor(color)
+          )
+        }
+      }
+      Unit
+    }
+
+    Function("stopCountdown") {
+      appContext.reactContext?.let { context ->
+        runCatching { RestCountdownService.stop(context) }
+      }
+      Unit
     }
 
     // ¿Puede sonar el fin del descanso a su hora? (ver lib/restAlert.ts)

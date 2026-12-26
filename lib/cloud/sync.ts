@@ -195,7 +195,7 @@ async function fetchChildIds(
   userId: string
 ): Promise<string[]> {
   // Por lotes (los ids van en la URL) y por páginas (PostgREST corta a 1000
-  // filas): borrar una rutina de un año pide los hijos de cientos de entrenos.
+  // filas).
   const ids: string[] = [];
   for (let i = 0; i < parentIds.length; i += DELETE_CHUNK) {
     const slice = parentIds.slice(i, i + DELETE_CHUNK);
@@ -297,12 +297,38 @@ async function pushRoutineUpsert(
     );
 }
 
+/**
+ * Sube el borrado de una rutina, salvo que en la nube tenga entrenos de fuerza:
+ * con ellos no se puede borrar, así que son de otro móvil y este aún no los
+ * había bajado (la veía "Sin estrenar"). Entonces no se borra nada y el
+ * siguiente pull la devuelve entera. Devuelve si la ha borrado.
+ */
 async function pushRoutineDelete(
   routineId: string,
   userId: string,
   now: number
-): Promise<void> {
-  // Borrar una rutina arrastra su plan y su historial (igual que en local).
+): Promise<boolean> {
+  // El cardio suelto que la lleva no cuenta: no es suyo (ver dbDeleteRoutine).
+  const logRows = await scanAll('workout_logs', (from, to) =>
+    supabase
+      .from('workout_logs')
+      .select('id, cardio_only, workout_days_id')
+      .eq('user_id', userId)
+      .eq('deleted', false)
+      .eq('routines_id', routineId)
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
+  if (
+    logRows.some(
+      (r) => !r.cardio_only && r.workout_days_id !== CARDIO_ONLY_DAY_ID
+    )
+  ) {
+    // Cursor a cero: en local ya no está y sus filas son de antes del cursor.
+    await setCursor(userId, 0);
+    return false;
+  }
+
   const dayIds = await fetchChildIds(
     'workout_days',
     'routines_id',
@@ -320,23 +346,6 @@ async function pushRoutineDelete(
     if (exIds.length) await cloudMarkDeleted('exercises', exIds, userId, now);
   }
 
-  // Sus entrenos de fuerza; el cardio suelto que la lleva se queda (como en
-  // local, ver dbDeleteRoutine).
-  const logRows = await scanAll('workout_logs', (from, to) =>
-    supabase
-      .from('workout_logs')
-      .select('id, cardio_only, workout_days_id')
-      .eq('user_id', userId)
-      .eq('deleted', false)
-      .eq('routines_id', routineId)
-      .order('id', { ascending: true })
-      .range(from, to)
-  );
-  const logIds = logRows
-    .filter((r) => !r.cardio_only && r.workout_days_id !== CARDIO_ONLY_DAY_ID)
-    .map((r) => r.id as string);
-  if (logIds.length) await markLogsDeleted(logIds, userId, now);
-
   // Las notas de sus ejercicios, como en local (dbDeleteRoutine).
   await tolerateExerciseNotes(async () => {
     const noteIds = await fetchChildIds(
@@ -350,6 +359,7 @@ async function pushRoutineDelete(
   });
 
   await cloudMarkDeleted('routines', [routineId], userId, now);
+  return true;
 }
 
 // Tablas que borra `pushCloudWipe`: todo lo del plan y del historial. NO
@@ -637,8 +647,11 @@ async function applyOutboxEntry(
 ): Promise<void> {
   switch (entry.entity) {
     case 'routine': {
-      if (entry.op === 'delete')
-        return pushRoutineDelete(entry.entity_id, userId, now);
+      if (entry.op === 'delete') {
+        if (!(await pushRoutineDelete(entry.entity_id, userId, now)))
+          throw new DeleteRefused();
+        return;
+      }
       // Si ya no está en local, vendrá (o vino) su entrada de borrado: no hay
       // que resucitarla en la nube con el snapshot.
       const routine = plan.routines.find((r) => r.id === entry.entity_id);
@@ -701,6 +714,9 @@ const MAX_OUTBOX_ATTEMPTS = 5;
 /** La entrada no se puede subir AÚN (no es mala): se deja en el outbox. */
 class PushDeferred extends Error {}
 
+/** La nube tiene entrenos de esa rutina: no se borra (ver pushRoutineDelete). */
+class DeleteRefused extends Error {}
+
 /** ¿Falla porque la tabla no existe en la nube? (PostgREST PGRST205 / 42P01) */
 export function isMissingTableError(e: unknown): boolean {
   const message = e instanceof Error ? e.message : String(e ?? '');
@@ -738,7 +754,14 @@ async function pushOutbox(
   const done: string[] = []; // subidas OK o descartadas (envenenadas)
   const failed: string[] = []; // fallaron por entrada mala → +1 intento
   let aborted = false;
+  // Tras un borrado que no procede, tampoco vale la rutina activa que dejó en
+  // este móvil: pisaría la del que sí la entrena. Baja la de la nube.
+  let refused = false;
   for (const entry of batch) {
+    if (refused && entry.entity === 'settings') {
+      done.push(entry.id);
+      continue;
+    }
     // Una entrada que agota los reintentos se descarta para no bloquear la cola
     // detrás de ella (un cambio corrupto no debe congelar todo el sync). El
     // borrado total no: descartado a medias dejaría la nube con lo que no llegó
@@ -752,6 +775,11 @@ async function pushOutbox(
       done.push(entry.id);
     } catch (e) {
       if (e instanceof PushDeferred) continue;
+      if (e instanceof DeleteRefused) {
+        refused = true;
+        done.push(entry.id);
+        continue;
+      }
       // Sin red: abortar el push dejando todo pendiente (se reintenta al volver
       // la cobertura), sin penalizar intentos. Entrada mala: contar el intento y
       // seguir con las demás en vez de abortar el push entero.
@@ -1117,7 +1145,6 @@ export async function syncNow(userId: string): Promise<SyncResult> {
   }
   running = true;
   try {
-    const cursor = await getCursor(userId);
     // Se sube TODO antes de bajar: con la cola por encima de una pasada (un
     // borrado total y la subida de lo que lo repone son una entrada por rutina
     // y por entreno), el pull bajaría los borrados de lo que aún no subió. Para
@@ -1141,6 +1168,8 @@ export async function syncNow(userId: string): Promise<SyncResult> {
       // Sin apuntar la hora: "Última sincronización" dice que está todo arriba.
       return { pushed, pulled: 0, complete: false };
     }
+    // Después de subir: un borrado que no procede lo pone a cero.
+    const cursor = await getCursor(userId);
     const { pulled, newCursor } = await pullDelta(userId, cursor);
     await setCursor(userId, newCursor);
     await backfillCloudCardioEntries(userId);

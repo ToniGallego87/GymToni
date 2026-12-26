@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { haptics, REST_TIMER_VIBRATION } from './haptics';
 import { setPipAutoEnter } from './pipTimer';
+import { hideRestCountdown, showRestCountdown } from './restAlert';
 import { theme } from './theme';
 import { t } from './i18n';
 import {
@@ -38,6 +39,7 @@ export interface RestTimerSnapshot {
   endAt: number;
   /** Ejercicio que lo lanzó: el registro lo usa para saber en qué tarjeta va. */
   exerciseId: string;
+  /** El que toca al acabar: el mismo o, si ya está completo, el siguiente. */
   exerciseName: string;
   /** Día de la rutina, para poder volver a su registro desde fuera. */
   dayId: string;
@@ -295,6 +297,7 @@ function closeExpired(): void {
   notificationId = null;
   publish(null);
   setPipAutoEnter(false);
+  hideRestCountdown();
 }
 
 // Cierra el descanso al llegar a cero y vibra. La notificación ya ha sonado
@@ -337,6 +340,7 @@ export function startRestTimer(
   publish(snapshot);
   setPipAutoEnter(true);
   armExpiry(snapshot.endAt);
+  showRestCountdown(snapshot.endAt, snapshot.exerciseName);
   void scheduleNotification(safeSeconds, snapshot);
 }
 
@@ -350,6 +354,7 @@ export function extendRestTimer(extraSeconds: number): void {
   };
   publish(snapshot);
   armExpiry(snapshot.endAt);
+  showRestCountdown(snapshot.endAt, snapshot.exerciseName);
   void scheduleNotification(restSecondsLeft(snapshot), snapshot);
 }
 
@@ -364,6 +369,7 @@ export function stopRestTimer(): void {
   disarmExpiry();
   publish(null);
   setPipAutoEnter(false);
+  hideRestCountdown();
   void cancelNotification();
   // Y el aviso que ya sonó y sigue en la bandeja: cortar el descanso es meter
   // la última serie del día o saltarlo, y "Es hora de tu siguiente serie" se

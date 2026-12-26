@@ -100,6 +100,11 @@
 - **Borrar una rutina con mucho historial, con cuenta:** la nube recibía todos
   los ids en una sola dirección, fallaba y la rutina reaparecía vacía en el
   otro móvil. Ahora va por lotes y por páginas (`fetchChildIds`, con test).
+- **Borrar una rutina ya no se lleva los entrenos hechos en otro móvil.** Un
+  móvil sin poner al día la ve "Sin estrenar" y deja borrarla, y al sincronizar
+  se iba ese historial de la nube y de los demás. Ahora, si la nube tiene
+  entrenos suyos, no se borra nada y la rutina vuelve entera
+  (`pushRoutineDelete`, con test).
 - **"Última sincronización"** ya no apunta la hora de una subida cortada por
   falta de red.
 - **Tocar el aviso o la barra del descanso** abre el registro de su día: con el
@@ -114,6 +119,15 @@
   volver de un descanso que acabó con la pantalla apagada: "¿El aviso del
   descanso llegó tarde? · Arreglar" (`RestAlertOffer`, `onRestEndedFrozen`, con
   test). Probado en emulador con Android 16.
+- **En Xiaomi, con la pantalla apagada, el aviso del descanso no salía hasta
+  encenderla**, aun con ese permiso: MIUI congela la app y retiene su alarma.
+  Mientras dura el descanso hay ahora una cuenta atrás en la bandeja ("Descanso
+  · 2:26 · Sigue con …"), que es un servicio en primer plano y evita que la
+  congele; tocarla vuelve al entreno (`RestCountdownService` en
+  `modules/pip-timer`, `showRestCountdown` en `lib/restAlert.ts`, con test).
+  Medido en un Xiaomi con Android 16: de no avisar a hacerlo con 0,1 s.
+- **"Sigue con …"** nombra el ejercicio que toca: al completar uno, decía el que
+  acababas de terminar.
 - **Títulos con la letra encogida al volver de la ventanita del descanso**
   ("Progreso / semana", tu nombre en Perfil): se quedaban con la medida de la
   ventanita (`FitText`, `NarrowWindowContext`).

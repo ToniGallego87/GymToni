@@ -1,6 +1,7 @@
-// Borrar una rutina con mucho historial: la nube corta cada lectura a 1000
-// filas y no acepta cientos de ids en la dirección. Se prueba `syncNow` contra
-// una nube de mentira con esos dos topes.
+// Borrar una rutina, con cuenta. Con entrenos no se puede: si la nube los tiene,
+// son de otro móvil y el borrado no procede. Se prueba `syncNow` contra una nube
+// de mentira con los dos topes de la de verdad: corta cada lectura a 1000 filas
+// y no acepta cientos de ids en la dirección.
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 const storage = new Map<string, string>();
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -23,6 +24,8 @@ const MAX_IDS_IN_URL = 150;
 type Row = Record<string, unknown> & { id: string; deleted?: boolean };
 let cloud: Record<string, Row[]> = {};
 let offline = false;
+let cursors: number[] = [];
+let upserts: { table: string; body: unknown }[] = [];
 
 // PostgREST de mentira: `eq`, `in` y `range` filtran de verdad.
 function query(table: string) {
@@ -48,8 +51,14 @@ function query(table: string) {
   const api = {
     select: () => api,
     order: () => api,
-    gt: () => api,
-    upsert: () => api,
+    gt: (_col: string, value: number) => {
+      cursors.push(value);
+      return api;
+    },
+    upsert: (body: unknown) => {
+      upserts.push({ table, body });
+      return api;
+    },
     update: (body: Record<string, unknown>) => {
       patch = body;
       return api;
@@ -78,7 +87,8 @@ function query(table: string) {
 jest.mock('../supabase', () => ({
   supabase: {
     from: (table: string) => query(table),
-    rpc: async () => ({ data: 0, error: null }),
+    // Siempre hay algo que bajar.
+    rpc: async () => ({ data: 9999, error: null }),
   },
 }));
 
@@ -101,56 +111,92 @@ jest.mock('../db/mappers', () => ({}));
 
 import { getLastSync, syncNow } from '../cloud/sync';
 
-const LOGS = 180;
-const EXERCISES = 8;
-const SETS = 3;
+const CURSOR = 'gymbro_sync_cursor_u1';
+const DAYS = 130;
+const EXERCISES = 9;
+
+const aliveIn = (table: string) =>
+  cloud[table].filter((r) => !r.deleted).length;
 
 beforeEach(() => {
   storage.clear();
+  storage.set(CURSOR, '5000');
   offline = false;
+  cursors = [];
+  upserts = [];
   jest.clearAllMocks();
   cloud = {
     routines: [{ id: 'r1' }],
-    workout_days: [{ id: 'd1', routines_id: 'r1' }],
-    exercises: [{ id: 'e1', workout_days_id: 'd1' }],
+    workout_days: [],
+    exercises: [],
     workout_logs: [],
     exercise_logs: [],
     log_sets: [],
   };
-  for (let l = 0; l < LOGS; l++) {
-    cloud.workout_logs.push({ id: `l${l}`, routines_id: 'r1' });
-    for (let e = 0; e < EXERCISES; e++) {
-      const id = `l${l}e${e}`;
-      cloud.exercise_logs.push({ id, workout_logs_id: `l${l}` });
-      for (let s = 1; s <= SETS; s++)
-        cloud.log_sets.push({ id: `${id}:${s}`, exercise_logs_id: id });
-    }
+  // Un plan que pasa de los dos topes (días por lote y ejercicios por página).
+  for (let d = 0; d < DAYS; d++) {
+    cloud.workout_days.push({ id: `d${d}`, routines_id: 'r1' });
+    for (let e = 0; e < EXERCISES; e++)
+      cloud.exercises.push({ id: `d${d}e${e}`, workout_days_id: `d${d}` });
   }
+  const entry = { op: 'delete', payload: null, updated_at: 1, attempts: 0 };
   db.getOutboxBatch.mockResolvedValueOnce([
+    { ...entry, id: 'x', entity: 'routine', entity_id: 'r1' },
     {
-      id: 'x',
-      entity: 'routine',
-      entity_id: 'r1',
-      op: 'delete',
-      payload: null,
-      updated_at: 1,
-      attempts: 0,
+      ...entry,
+      id: 'y',
+      entity: 'settings',
+      entity_id: 'app',
+      op: 'upsert',
+      payload: '{"active":"r2","selected":"r2"}',
     },
   ]);
   db.getOutboxBatch.mockResolvedValue([]);
 });
 
-it('borra la rutina y todo su historial, por lotes y por páginas', async () => {
+const pushedSettings = () => upserts.some((u) => u.table === 'user_settings');
+
+it('sin entrenos la borra con todo su plan, por lotes y por páginas', async () => {
   const result = await syncNow('u1');
 
   expect(db.incrementOutboxAttempts).toHaveBeenCalledWith([]);
-  expect(db.deleteOutboxEntries).toHaveBeenCalledWith(['x']);
-  for (const [table, rows] of Object.entries(cloud)) {
-    const alive = rows.filter((r) => !r.deleted).length;
-    expect({ table, alive }).toEqual({ table, alive: 0 });
-  }
+  expect(db.deleteOutboxEntries).toHaveBeenCalledWith(['x', 'y']);
+  for (const table of ['routines', 'workout_days', 'exercises'])
+    expect({ table, alive: aliveIn(table) }).toEqual({ table, alive: 0 });
+  expect(pushedSettings()).toBe(true);
+  expect(new Set(cursors)).toEqual(new Set([5000]));
   expect(result.complete).toBe(true);
   expect(await getLastSync('u1')).not.toBeNull();
+});
+
+it('entrenada en otro móvil no se borra: se baja todo y vuelve', async () => {
+  cloud.workout_logs = [{ id: 'l1', routines_id: 'r1', workout_days_id: 'd1' }];
+  cloud.exercise_logs = [{ id: 'l1e1', workout_logs_id: 'l1' }];
+  cloud.log_sets = [{ id: 'l1e1:1', exercise_logs_id: 'l1e1' }];
+  const result = await syncNow('u1');
+
+  for (const [table, rows] of Object.entries(cloud))
+    expect({ table, alive: aliveIn(table) }).toEqual({
+      table,
+      alive: rows.length,
+    });
+  // Fuera de la cola (no se reintenta) y sin pisar la rutina activa del otro.
+  expect(db.deleteOutboxEntries).toHaveBeenCalledWith(['x', 'y']);
+  expect(db.incrementOutboxAttempts).toHaveBeenCalledWith([]);
+  expect(pushedSettings()).toBe(false);
+  expect(new Set(cursors)).toEqual(new Set([0]));
+  expect(result.complete).toBe(true);
+});
+
+it('el cardio suelto y los entrenos ya borrados no la salvan', async () => {
+  cloud.workout_logs = [
+    { id: 'c1', routines_id: 'r1', cardio_only: 1 },
+    { id: 'l1', routines_id: 'r1', deleted: true },
+  ];
+  await syncNow('u1');
+
+  expect(aliveIn('routines')).toBe(0);
+  expect(aliveIn('workout_logs')).toBe(1);
 });
 
 it('sin red no dice que ha sincronizado', async () => {

@@ -668,8 +668,14 @@ export function WorkoutLogScreen({
   // solo se dice CUÁNDO, con los datos del día que lo lanza.
   const stopTimer = () => stopRestTimer();
 
-  const startOrResetTimer = (exerciseId: string, durationSeconds: number) => {
-    const exercise = sessionExercises.find((ex) => ex.id === exerciseId);
+  // `nextId`: el que toca al acabar el descanso ("Sigue con …"), que no es el
+  // que lo lanza si esa serie lo ha completado.
+  const startOrResetTimer = (
+    exerciseId: string,
+    durationSeconds: number,
+    nextId: string = exerciseId
+  ) => {
+    const next = sessionExercises.find((ex) => ex.id === nextId);
     // El permiso de notificaciones se pide AQUÍ, al primer descanso, y no al
     // abrir la pantalla: pedido nada más entrar, antes de la primera serie y
     // sin saber que existe el descanso, el diálogo del sistema se deniega.
@@ -680,7 +686,7 @@ export function WorkoutLogScreen({
     startRestTimer({
       seconds: durationSeconds,
       exerciseId,
-      exerciseName: exercise?.name || '',
+      exerciseName: next?.name || '',
       dayId: selectedDay.id,
       dayName: getDisplayDayName(selectedDay.name),
       routineId: getRoutineIdForDay(),
@@ -1006,7 +1012,11 @@ export function WorkoutLogScreen({
       // temporizador, que se pinta BAJO la tarjeta —ya completada—. Si era el
       // último, no hay siguiente serie ni ejercicio: se detiene.
       if (countIncompleteExercises(updated) > 0) {
-        void startOrResetTimer(exerciseId, getRestDuration());
+        void startOrResetTimer(
+          exerciseId,
+          getRestDuration(),
+          firstIncomplete(updated) ?? undefined
+        );
       } else {
         void stopTimer();
       }

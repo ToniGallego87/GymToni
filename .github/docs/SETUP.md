@@ -236,7 +236,7 @@ GymToni/
 │   └── functions/            ← Edge Functions (Deno, con service_role; fuera del type-check)
 │       └── purge-deleted-accounts/ ← Borrado definitivo de las cuentas con el plazo vencido (tarea diaria)
 ├── modules/                  ← Módulos nativos locales (autolinked por Expo)
-│   ├── pip-timer/            ← Ventana flotante del descanso (PiP de Android) y permiso de alarma exacta
+│   ├── pip-timer/            ← Ventana flotante del descanso (PiP de Android), permiso de alarma exacta y cuenta atrás en la bandeja (servicio en primer plano)
 │   ├── splash-theme/         ← Espejo del tema para el splash nativo (claro u oscuro)
 │   ├── glass-blur/           ← Cristal esmerilado de las barras (UNA captura desenfocada por frame, compartida)
 │   └── video-encoder/        ← Vídeo de logros (fotogramas → MP4)

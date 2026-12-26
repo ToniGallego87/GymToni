@@ -1,1 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Servicio del descanso (RestCountdownService): dura lo que la cuenta atrás.
+       "specialUse" porque ningún otro tipo cubre un temporizador; Play pide
+       justificarlo en "Contenido de la aplicación" (ver ROADMAP). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <application>
+    <service
+      android:name=".RestCountdownService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Countdown of the rest between sets that the user starts by logging a set. It lasts up to 5 minutes, shows the time left and ends by itself, so the end-of-rest alert arrives on time with the screen off."/>
+    </service>
+  </application>
+</manifest>

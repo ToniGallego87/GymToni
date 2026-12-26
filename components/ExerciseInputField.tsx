@@ -514,7 +514,10 @@ export function ExerciseInputField({
   // tiempo, sin su "s": el rótulo ya dice "SEGUNDOS".
   const targetReps =
     (isTimeBased
-      ? target?.reps?.replace(/(d)s*s(eg)?.?/gi, '$1')
+      ? target?.reps?.replace(
+          /(\d)\s*s(?:eg(?:undos?)?|ec(?:onds?)?)?\b\.?/gi,
+          '$1'
+        )
       : target?.reps
     )?.trim() || null;
 

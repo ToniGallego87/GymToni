@@ -315,6 +315,7 @@ register({
   'Ej: gym lleno, cambié banca por mancuernas':
     'E.g.: gym was packed, swapped bench for dumbbells',
   'Descanso finalizado': 'Rest over',
+  'Cuenta atrás del descanso': 'Rest countdown',
   'Sigue con {exercise}': 'Next up: {exercise}',
   'Guardar {ord} serie': 'Save {ord} set',
   'Corregir la serie': 'Edit this set',

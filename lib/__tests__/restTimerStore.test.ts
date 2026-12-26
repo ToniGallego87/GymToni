@@ -15,8 +15,14 @@ jest.mock('../haptics', () => ({
   REST_TIMER_VIBRATION: [],
 }));
 jest.mock('../pipTimer', () => ({ setPipAutoEnter: jest.fn() }));
+jest.mock('../restAlert', () => ({
+  showRestCountdown: jest.fn(),
+  hideRestCountdown: jest.fn(),
+}));
 
+import { hideRestCountdown, showRestCountdown } from '../restAlert';
 import {
+  extendRestTimer,
   getRestTimer,
   onRestEndedFrozen,
   startRestTimer,
@@ -89,5 +95,48 @@ describe('onRestEndedFrozen', () => {
     jest.setSystemTime(START + 200_000);
     onAppState('active');
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+// Es lo que impide que MIUI congele la app: si se queda sin poner, el aviso
+// llega tarde; si se queda sin quitar, sobra en la bandeja.
+describe('cuenta atrás en la bandeja', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(START);
+    jest.mocked(showRestCountdown).mockClear();
+    jest.mocked(hideRestCountdown).mockClear();
+  });
+
+  afterEach(() => {
+    stopRestTimer();
+    jest.useRealTimers();
+  });
+
+  it('sale al empezar, se mueve con +30 s y se va al cortarlo', () => {
+    startRestTimer(rest);
+    expect(showRestCountdown).toHaveBeenLastCalledWith(
+      START + 120_000,
+      'Press banca'
+    );
+    extendRestTimer(30);
+    expect(showRestCountdown).toHaveBeenLastCalledWith(
+      START + 150_000,
+      'Press banca'
+    );
+    expect(hideRestCountdown).not.toHaveBeenCalled();
+    stopRestTimer();
+    expect(hideRestCountdown).toHaveBeenCalled();
+  });
+
+  it('se va sola al llegar a cero', () => {
+    startRestTimer(rest);
+    jest.advanceTimersByTime(121_000);
+    expect(hideRestCountdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin descanso (0:00) no sale', () => {
+    startRestTimer({ ...rest, seconds: 0 });
+    expect(showRestCountdown).not.toHaveBeenCalled();
   });
 });
