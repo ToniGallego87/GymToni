@@ -1,10 +1,14 @@
+import { ParsedSet } from '../../types';
 import {
+  SET_SEPARATOR,
   parseSeriesString,
   formatParsedSet,
   formatSeriesString,
+  isTimeBasedReps,
   isSkippedSet,
   loggedSetsOf,
   planSetCount,
+  setListParts,
 } from '../parsers';
 
 describe('serie extra en el texto (rawInput)', () => {
@@ -35,6 +39,10 @@ describe('serie extra en el texto (rawInput)', () => {
 });
 
 describe('parseSeriesString', () => {
+  it('una plancha de dos minutos no es un error de tecleo', () => {
+    expect(parseSeriesString('0x120')).toEqual([{ weight: 0, reps: 120 }]);
+  });
+
   it('parsea series separadas por comas', () => {
     expect(parseSeriesString('60x8, 65x6, 65x4')).toEqual([
       { weight: 60, reps: 8 },
@@ -70,11 +78,65 @@ describe('parseSeriesString', () => {
 
 describe('formatParsedSet', () => {
   it('formatea un set normal', () => {
-    expect(formatParsedSet({ weight: 60, reps: 8 })).toBe('60x8');
+    expect(formatParsedSet({ weight: 60, reps: 8 })).toBe('60×8');
+  });
+
+  it('sin peso dice solo las repeticiones', () => {
+    expect(formatParsedSet({ weight: 0, reps: 15 })).toBe('15\u00A0reps');
+    expect(formatParsedSet({ weight: 0, reps: 1 })).toBe('1\u00A0rep');
+  });
+
+  it('por tiempo, en segundos', () => {
+    expect(formatParsedSet({ weight: 0, reps: 30 }, true)).toBe('30\u00A0s');
+    expect(formatParsedSet({ weight: 20, reps: 30 }, true)).toBe(
+      '20×30\u00A0s'
+    );
   });
 
   it('muestra guion para sets centinela', () => {
     expect(formatParsedSet({ weight: -1, reps: -1 })).toBe('—');
+  });
+});
+
+describe('setListParts', () => {
+  const formatSetList = (sets: ParsedSet[], timeBased?: boolean) =>
+    setListParts(sets, timeBased).join(SET_SEPARATOR);
+  const set = (weight: number, reps: number, extra?: true) =>
+    extra ? { weight, reps, extra } : { weight, reps };
+
+  it('une las series con su peso', () => {
+    expect(formatSetList([set(60, 8), set(60, 7), set(55, 10, true)])).toBe(
+      '60×8\u00A0· 60×7\u00A0· +55×10'
+    );
+  });
+
+  it('todas sin peso: la unidad, una vez al final', () => {
+    expect(formatSetList([set(0, 8), set(0, 7)])).toBe('8\u00A0· 7\u00A0reps');
+    expect(formatSetList([set(0, 40), set(0, 30)], true)).toBe(
+      '40\u00A0· 30\u00A0s'
+    );
+  });
+
+  it('una saltada no rompe la línea', () => {
+    expect(formatSetList([set(0, 8), set(0, 7), set(-1, -1)])).toBe(
+      '8\u00A0reps\u00A0· 7\u00A0reps\u00A0· —'
+    );
+    expect(formatSetList([set(-1, -1)])).toBe('—');
+    expect(formatSetList([])).toBe('');
+  });
+});
+
+describe('isTimeBasedReps', () => {
+  it('reconoce segundos y minutos', () => {
+    ['30s', '30-45 s', '45 seg', '1 min'].forEach((reps) =>
+      expect(isTimeBasedReps(reps)).toBe(true)
+    );
+  });
+
+  it('las repeticiones no', () => {
+    ['8-10', '10-12/lado', '10 semi', '', undefined].forEach((reps) =>
+      expect(isTimeBasedReps(reps)).toBe(false)
+    );
   });
 });
 

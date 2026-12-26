@@ -7,6 +7,7 @@ import {
   getRecordSetIndexes,
   listExercises,
   sortExercises,
+  suggestNextSet,
   targetRepRange,
   weightStepFromHistory,
 } from '../exerciseProgress';
@@ -239,6 +240,7 @@ describe('sortExercises', () => {
     lastTimestamp,
     lastDate: new Date(lastTimestamp).toISOString().slice(0, 10),
     bestOneRepMax,
+    bestSetReps: 10,
     maxWeight: bestOneRepMax,
   });
 
@@ -514,5 +516,104 @@ describe('doble progresión', () => {
     expect(
       doubleProgressionSuggestion(sets([0, 12]), '10-12', 1, 2.5)
     ).toBeNull();
+  });
+});
+
+describe('suggestNextSet', () => {
+  const sets = (...list: [number, number][]): ParsedSet[] =>
+    list.map(([weight, reps]) => ({ weight, reps }));
+  const ramp = sets([50, 10], [60, 10], [65, 8]);
+
+  it('sigue la rampa de la vez anterior', () => {
+    expect(suggestNextSet(ramp, sets([50, 10]))).toEqual({
+      weight: 60,
+      reps: 10,
+    });
+    expect(suggestNextSet(ramp, sets([50, 10], [60, 9]))).toEqual({
+      weight: 65,
+      reps: 8,
+    });
+  });
+
+  it('con más peso que entonces, repite el salto y no el peso', () => {
+    expect(suggestNextSet(ramp, sets([52.5, 9]))).toEqual({
+      weight: 62.5,
+      reps: 9,
+    });
+  });
+
+  it('también hacia abajo, sin pasar de cero ni quedarse sin reps', () => {
+    expect(suggestNextSet(sets([60, 10], [40, 12]), sets([60, 10]))).toEqual({
+      weight: 40,
+      reps: 12,
+    });
+    expect(suggestNextSet(sets([20, 10], [30, 2]), sets([22, 5]))).toEqual({
+      weight: 32,
+      reps: 1,
+    });
+  });
+
+  it('a peso fijo o sin serie que mirar, manda la última de hoy', () => {
+    expect(suggestNextSet(sets([60, 10], [60, 8]), sets([60, 10]))).toBeNull();
+    expect(suggestNextSet(ramp, [])).toBeNull();
+    expect(suggestNextSet([], sets([50, 10]))).toBeNull();
+    expect(suggestNextSet(ramp, sets([50, 10], [60, 10], [65, 8]))).toBeNull();
+  });
+
+  it('si hoy se empieza donde entonces se acabó, no sigue subiendo', () => {
+    expect(suggestNextSet(ramp, sets([60, 8]))).toBeNull();
+  });
+
+  it('si tocaba subir, sigue la misma rampa un escalón más arriba', () => {
+    // 60 · 65 · 70 al tope y +5: hoy 65 · 70 · 75 con el mínimo del rango.
+    const topped = sets([60, 12], [65, 12], [70, 12]);
+    expect(suggestNextSet(topped, sets([65, 10]), false, 5)).toEqual({
+      weight: 70,
+      reps: 10,
+    });
+    expect(suggestNextSet(topped, sets([65, 10], [70, 10]), false, 5)).toEqual({
+      weight: 75,
+      reps: 10,
+    });
+    // Sin hacer caso a la subida, la rampa de siempre.
+    expect(suggestNextSet(topped, sets([60, 12]), false, 5)).toEqual({
+      weight: 65,
+      reps: 12,
+    });
+    expect(suggestNextSet(topped, sets([65, 10]))).toBeNull();
+  });
+
+  it('las saltadas y las extras no son un escalón', () => {
+    const previous: ParsedSet[] = [
+      { weight: 50, reps: 10 },
+      { weight: -1, reps: -1 },
+      { weight: 90, reps: 3, extra: true },
+      { weight: 60, reps: 10 },
+    ];
+    expect(suggestNextSet(previous, sets([50, 10]))).toEqual({
+      weight: 60,
+      reps: 10,
+    });
+  });
+
+  it('en descarga el salto se rebaja como el peso', () => {
+    // 50 al 75 % = 37,5; el salto de 10, 7,5.
+    expect(suggestNextSet(ramp, sets([37.5, 10]), true)).toEqual({
+      weight: 45,
+      reps: 10,
+    });
+  });
+});
+
+describe('listExercises, sin peso', () => {
+  it('guarda la mejor marca de reps o segundos', () => {
+    const logs = [
+      makeLog('a', 0, [{ name: 'Plancha', sets: [{ weight: 0, reps: 50 }] }]),
+      makeLog('b', 7, [{ name: 'Plancha', sets: [{ weight: 0, reps: 45 }] }]),
+    ];
+    expect(listExercises(logs)[0]).toMatchObject({
+      bestOneRepMax: 0,
+      bestSetReps: 50,
+    });
   });
 });

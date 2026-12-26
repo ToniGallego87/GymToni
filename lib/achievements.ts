@@ -1,6 +1,9 @@
 import { WorkoutLog } from '../types';
 import {
+  BodyWeight,
   buildImprovementFromStrengthScores,
+  exerciseLoad,
+  exerciseRefOf,
   getTotalSetsStrengthScore,
 } from './progress';
 import { improvementAgainstHistory } from './weeks';
@@ -105,14 +108,40 @@ function latestLogsByDay(weekLogs: WorkoutLog[]): WorkoutLog[] {
   return Object.values(byDay);
 }
 
+// Carga de cada ejercicio de la semana (clave: exerciseId), ver `exerciseLoad`.
+// Sale de la semana que se mide y se aplica también a las anteriores.
+function loadsByExercise(
+  logs: WorkoutLog[],
+  bodyWeight?: BodyWeight
+): Map<string, number> {
+  const loads = new Map<string, number>();
+  logs.forEach((log) => {
+    log.exercises.forEach((exercise) => {
+      loads.set(
+        exercise.exerciseId,
+        exerciseLoad(
+          [exerciseRefOf(exercise)],
+          bodyWeight,
+          getLogTimestamp(log)
+        )
+      );
+    });
+  });
+  return loads;
+}
+
 // Puntuación de fuerza acumulada por ejercicio (clave: exerciseId).
 function aggregateExerciseScores(
-  logs: WorkoutLog[]
+  logs: WorkoutLog[],
+  loads: Map<string, number>
 ): Map<string, ExerciseAggregate> {
   const scores = new Map<string, ExerciseAggregate>();
   logs.forEach((log) => {
     log.exercises.forEach((exercise) => {
-      const score = getTotalSetsStrengthScore(exercise.parsedSets || []);
+      const score = getTotalSetsStrengthScore(
+        exercise.parsedSets || [],
+        loads.get(exercise.exerciseId)
+      );
       const previous = scores.get(exercise.exerciseId);
       scores.set(exercise.exerciseId, {
         name: exercise.exerciseName,
@@ -126,10 +155,12 @@ function aggregateExerciseScores(
 // Ejercicio con mayor mejora porcentual respecto a la semana anterior.
 function findTopImprovement(
   currentLogs: WorkoutLog[],
-  previousLogs: WorkoutLog[]
+  previousLogs: WorkoutLog[],
+  bodyWeight?: BodyWeight
 ): TopImprovement | null {
-  const current = aggregateExerciseScores(currentLogs);
-  const previous = aggregateExerciseScores(previousLogs);
+  const loads = loadsByExercise(currentLogs, bodyWeight);
+  const current = aggregateExerciseScores(currentLogs, loads);
+  const previous = aggregateExerciseScores(previousLogs, loads);
 
   let best: TopImprovement | null = null;
   current.forEach((aggregate, exerciseId) => {
@@ -228,7 +259,11 @@ export function findPersonalRecord(
     if (current.weight <= previous.weight) return;
 
     records.push({
-      record: { exerciseId, exerciseName: current.name, weight: current.weight },
+      record: {
+        exerciseId,
+        exerciseName: current.name,
+        weight: current.weight,
+      },
       margin: (current.weight - previous.weight) / previous.weight,
     });
   });
@@ -244,11 +279,17 @@ export function findPersonalRecord(
 
 // Mejor sesión de cada ejercicio (clave: exerciseId) medida con la puntuación
 // de fuerza de la app (e1RM sumado de sus series), no con el peso máximo.
-function bestSessionScoreByExercise(logs: WorkoutLog[]): Map<string, number> {
+function bestSessionScoreByExercise(
+  logs: WorkoutLog[],
+  loads: Map<string, number>
+): Map<string, number> {
   const best = new Map<string, number>();
   logs.forEach((log) => {
     log.exercises.forEach((exercise) => {
-      const score = getTotalSetsStrengthScore(exercise.parsedSets || []);
+      const score = getTotalSetsStrengthScore(
+        exercise.parsedSets || [],
+        loads.get(exercise.exerciseId)
+      );
       if (score <= 0) return;
       if (score > (best.get(exercise.exerciseId) || 0)) {
         best.set(exercise.exerciseId, score);
@@ -270,10 +311,12 @@ function bestSessionScoreByExercise(logs: WorkoutLog[]): Map<string, number> {
  */
 export function countPersonalRecords(
   currentLogs: WorkoutLog[],
-  historyLogs: WorkoutLog[]
+  historyLogs: WorkoutLog[],
+  bodyWeight?: BodyWeight
 ): number {
-  const historyBest = bestSessionScoreByExercise(historyLogs);
-  const currentBest = bestSessionScoreByExercise(currentLogs);
+  const loads = loadsByExercise(currentLogs, bodyWeight);
+  const historyBest = bestSessionScoreByExercise(historyLogs, loads);
+  const currentBest = bestSessionScoreByExercise(currentLogs, loads);
 
   let records = 0;
   currentBest.forEach((score, exerciseId) => {
@@ -367,6 +410,8 @@ export interface WeekAchievementsInput {
   /** Entrenos totales registrados incluyendo esta semana (contador histórico). */
   totalWorkouts?: number;
   progressSeries?: WeekProgressDatum[];
+  /** Peso corporal, para los ejercicios que lo levantan (dominadas, fondos). */
+  bodyWeight?: BodyWeight;
 }
 
 /**
@@ -386,6 +431,7 @@ export function computeWeekAchievements({
   historyLogs,
   totalWorkouts = 0,
   progressSeries = [],
+  bodyWeight,
 }: WeekAchievementsInput): WeekAchievements {
   const currentLatest = latestLogsByDay(weekLogs);
   const previousLatest = latestLogsByDay(previousWeekLogs);
@@ -396,14 +442,22 @@ export function computeWeekAchievements({
   // sesión anterior dentro del histórico (los días que faltaron en la semana
   // previa no cuentan como cero, se busca la última vez que se hicieron).
   let weekImprovementPercent: number | null = null;
-  const improvement = improvementAgainstHistory(currentLatest, history);
+  const improvement = improvementAgainstHistory(
+    currentLatest,
+    history,
+    bodyWeight
+  );
   if (improvement) {
     weekImprovementPercent = improvement.isImproved
       ? improvement.percent
       : -improvement.percent;
   }
 
-  const topImprovement = findTopImprovement(currentLatest, previousLatest);
+  const topImprovement = findTopImprovement(
+    currentLatest,
+    previousLatest,
+    bodyWeight
+  );
   const maxLift = findMaxLift(currentLatest);
   const daysTrained = currentLatest.length;
 

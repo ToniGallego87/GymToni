@@ -51,6 +51,7 @@ export function OptionToggle<T extends string | number | boolean>({
             key={String(option.value)}
             style={({ pressed }) => [
               styles.option,
+              options.length > 2 && styles.optionStacked,
               active && styles.optionActive,
               pressed && styles.pressed,
             ]}
@@ -70,7 +71,19 @@ export function OptionToggle<T extends string | number | boolean>({
                 }
               />
             )}
-            <Text style={[styles.label, active && styles.labelActive]}>
+            <Text
+              style={[
+                styles.label,
+                options.length > 2 && styles.labelStacked,
+                active && styles.labelActive,
+              ]}
+              numberOfLines={1}
+              // Con tres opciones, el mismo tope para todas: si solo encoge la
+              // que no cabe, "Automático" salía más pequeño que "Claro".
+              maxFontSizeMultiplier={options.length > 2 ? 1.15 : undefined}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -97,6 +110,16 @@ const makeStyles = () =>
       borderWidth: 1,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surfaceAlt,
+    },
+    // Con tres o más, el icono encima: al lado no cabe el rótulo.
+    optionStacked: {
+      flexDirection: 'column',
+      gap: 4,
+      paddingVertical: 10,
+      paddingHorizontal: 4,
+    },
+    labelStacked: {
+      fontSize: 14,
     },
     optionActive: {
       borderColor: theme.colors.primaryLine,

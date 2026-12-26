@@ -38,10 +38,11 @@ import {
 import { planExerciseMerge } from '@lib/exerciseMerge';
 import { getEstimatedOneRepMax } from '@lib/progress';
 import { animateLayout } from '@lib/layoutAnimation';
-import { theme } from '@lib/theme';
+import { theme, useThemeVersion } from '@lib/theme';
 import { fmtNum, t } from '@lib/i18n';
-import { longDate, shortDayMonth } from '@lib/utils';
-import { ParsedSet, WorkoutRoutine } from '../../types';
+import { findDayInRoutines, longDate, shortDayMonth } from '@lib/utils';
+import { formatParsedSet, isTimeBasedReps } from '@lib/parsers';
+import { ParsedSet, WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 import {
   AnchorMenu,
   AppModal,
@@ -64,7 +65,6 @@ import {
   SEGMENTED_FILTER_CHART_GAP,
   SectionLegend,
   SegmentedFilter,
-  SegmentedOption,
   StretchScrollView,
 } from '../../components';
 
@@ -85,6 +85,8 @@ interface ExerciseProgressScreenProps {
   // desplegado. Desde el menú ⋯ de la ficha: la pregunta "¿cómo voy en press
   // banca?" acaba muchas veces en "pues le subo el peso en la rutina".
   onOpenRoutine?: (routine: WorkoutRoutine, dayId: string) => void;
+  // Una sesión del historial abre su entreno (el Detalle).
+  onOpenLog?: (log: WorkoutLog, day: WorkoutDay) => void;
   // Salida del estado vacío: empezar un entreno o crear la primera rutina.
   emptyAction?: { label: string; onPress: () => void };
 }
@@ -171,6 +173,11 @@ type ChartMetric = {
   fmt: (value: number) => string;
   /** Unidad del cambio en el titular de la ficha (" kg", " reps"). */
   unit: string;
+  /**
+   * Solo para ejercicios por tiempo (true) o solo para los demás (false). Un
+   * 1RM o un volumen sacados de segundos no significan nada.
+   */
+  timed?: boolean;
 };
 
 // Rótulos con getter: t() se evalúa al pintar, no al cargar el módulo, así
@@ -185,6 +192,7 @@ const CHART_METRICS: ChartMetric[] = [
     get: (session) => session.bestOneRepMax,
     fmt: fmtNum,
     unit: ' kg',
+    timed: false,
   },
   {
     id: 'weight',
@@ -205,6 +213,7 @@ const CHART_METRICS: ChartMetric[] = [
     get: (session) => session.volume,
     fmt: (value) => String(Math.round(value)),
     unit: ' kg',
+    timed: false,
   },
   {
     id: 'reps',
@@ -217,18 +226,21 @@ const CHART_METRICS: ChartMetric[] = [
     get unit() {
       return ` ${t('reps')}`;
     },
+    timed: false,
+  },
+  {
+    id: 'seconds',
+    get label() {
+      return t('Segundos');
+    },
+    icon: 'timer-outline',
+    // En los que se miden en tiempo, las "reps" de la serie son segundos.
+    get: (session) => session.totalReps,
+    fmt: (value) => String(Math.round(value)),
+    unit: ' s',
+    timed: true,
   },
 ];
-
-const METRIC_OPTIONS: SegmentedOption<string>[] = CHART_METRICS.map(
-  (metric) => ({
-    id: metric.id,
-    get label() {
-      return metric.label;
-    },
-    icon: metric.icon,
-  })
-);
 
 /**
  * Las sesiones que mide una gráfica: con valor en esa medida y sin las de
@@ -242,6 +254,21 @@ function metricPoints(sessions: ExerciseSession[], metric: ChartMetric) {
     .filter((session) => !session.isDeload)
     .map((session) => ({ session, value: metric.get(session) }))
     .filter((point) => point.value > 0);
+}
+
+/**
+ * Medidas que dicen algo de este ejercicio: sin peso no hay 1RM, peso ni
+ * volumen que enseñar (una plancha abría con la gráfica vacía).
+ */
+function metricsFor(
+  sessions: ExerciseSession[],
+  timeBased: boolean
+): ChartMetric[] {
+  return CHART_METRICS.filter(
+    (metric) =>
+      (metric.timed === undefined || metric.timed === timeBased) &&
+      metricPoints(sessions, metric).length > 0
+  );
 }
 
 /**
@@ -281,8 +308,8 @@ function buildSessionChart(
   const minVal = Math.min(...values);
   // El peso y el 1RM se mueven en rangos estrechos (60 → 65 kg): arrancando en
   // cero todas las barras saldrían iguales y no se vería el progreso. El
-  // volumen y las reps sí nacen del suelo.
-  const zeroBased = metric.id === 'volume' || metric.id === 'reps';
+  // volumen, las reps y los segundos sí nacen del suelo.
+  const zeroBased = ['volume', 'reps', 'seconds'].includes(metric.id);
   const domainMin = zeroBased
     ? 0
     : Math.max(0, minVal - (maxVal - minVal) * 0.4 - 0.5);
@@ -339,6 +366,7 @@ export function ExerciseProgressScreen({
   onSelectExercise,
   focused,
   onOpenRoutine,
+  onOpenLog,
   emptyAction,
 }: ExerciseProgressScreenProps) {
   const insets = useSafeAreaInsets();
@@ -346,7 +374,8 @@ export function ExerciseProgressScreen({
   const { resolve: resolveExerciseKey, namesByKey } = useExerciseNames();
   const { width: windowWidth } = useWindowDimensions();
 
-  const [metricId, setMetricId] = useState(CHART_METRICS[0].id);
+  // La medida elegida a mano; null = la primera que tenga algo que comparar.
+  const [metricId, setMetricId] = useState<string | null>(null);
   const [sort, setSort] = useState<ExerciseSort>('recent');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [query, setQuery] = useState('');
@@ -390,6 +419,28 @@ export function ExerciseProgressScreen({
         Number(a.routine.id === state.activeRoutineId)
     );
   }, [selectedKey, state.routines, state.activeRoutineId, resolveExerciseKey]);
+  // Los que se miden en segundos porque así lo pide alguna de tus rutinas: se
+  // escriben "30 s" y no "30 reps", y no tienen 1RM.
+  const timedKeys = useMemo(
+    () =>
+      new Set(
+        state.routines.flatMap((routine) =>
+          routine.days.flatMap((day) =>
+            day.exercises
+              .filter((e) => isTimeBasedReps(e.targetReps))
+              .map((e) => resolveExerciseKey(e))
+          )
+        )
+      ),
+    [state.routines, resolveExerciseKey]
+  );
+  const timeBased = !!selectedKey && timedKeys.has(selectedKey);
+  // El entreno de una sesión del historial, si su día sigue existiendo.
+  const openSession = (logId: string) => {
+    const log = state.logs.find((l) => l.id === logId);
+    const day = log && findDayInRoutines(state.routines, log.dayId);
+    return onOpenLog && log && day ? () => onOpenLog(log, day) : undefined;
+  };
   const sorted = useMemo(
     () => sortExercises(exercises, sort),
     [exercises, sort]
@@ -497,11 +548,21 @@ export function ExerciseProgressScreen({
   };
   const records = useMemo(() => getExerciseRecords(sessions), [sessions]);
 
+  const metrics = useMemo(
+    () => metricsFor(sessions, timeBased),
+    [sessions, timeBased]
+  );
   const metric =
-    CHART_METRICS.find((item) => item.id === metricId) ?? CHART_METRICS[0];
+    metrics.find((item) => item.id === metricId) ??
+    metrics.find((item) => metricPoints(sessions, item).length > 1) ??
+    metrics[0] ??
+    CHART_METRICS[0];
+  // Las barras guardan su color: se rehacen al cambiar de tema.
+  const themeVersion = useThemeVersion();
   const chart = useMemo(
     () => buildSessionChart(sessions, metric),
-    [sessions, metric]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, metric, themeVersion]
   );
   const headline = useMemo(
     () => buildHeadline(sessions, metric),
@@ -680,6 +741,7 @@ export function ExerciseProgressScreen({
             <ExerciseRow
               key={exercise.key}
               exercise={exercise}
+              timeBased={timedKeys.has(exercise.key)}
               onPress={() => {
                 animateLayout();
                 onSelectExercise(exercise.key);
@@ -764,18 +826,25 @@ export function ExerciseProgressScreen({
                   </Text>
                 )}
 
-                <SegmentedFilter
-                  style={{
-                    width: chartWidth,
-                    marginTop: SEGMENTED_FILTER_CHART_GAP,
-                  }}
-                  options={METRIC_OPTIONS}
-                  value={metricId}
-                  onChange={(id) => {
-                    animateLayout();
-                    setMetricId(id);
-                  }}
-                />
+                {/* Con una sola medida no hay nada que elegir. */}
+                {metrics.length > 1 && (
+                  <SegmentedFilter
+                    style={{
+                      width: chartWidth,
+                      marginTop: SEGMENTED_FILTER_CHART_GAP,
+                    }}
+                    options={metrics.map(({ id, label, icon }) => ({
+                      id,
+                      label,
+                      icon,
+                    }))}
+                    value={metric.id}
+                    onChange={(id) => {
+                      animateLayout();
+                      setMetricId(id);
+                    }}
+                  />
+                )}
 
                 {/* Qué dicen los colores: sin ella, un rojo se leía como "lo
                     estás haciendo mal" y no como una sesión contra la
@@ -796,11 +865,16 @@ export function ExerciseProgressScreen({
               </ChartArea>
             </View>
 
-            <RecordsCard records={records} />
+            <RecordsCard records={records} timeBased={timeBased} />
 
             {/* Lo que se hizo de verdad, sesión a sesión: la gráfica y los
                 récords son lecturas del historial y no dicen qué series hubo. */}
-            <HistoryCard key={selected.key} sessions={historySessions} />
+            <HistoryCard
+              key={selected.key}
+              sessions={historySessions}
+              timeBased={timeBased}
+              openSession={openSession}
+            />
           </>
         )}
       </StretchScrollView>
@@ -815,10 +889,12 @@ export function ExerciseProgressScreen({
         icon="chart-line"
         subtitle={
           selected
-            ? t('{n} sesiones · última el {date}', {
-                n: selected.sessionCount,
-                date: shortDayMonth(selected.lastDate),
-              })
+            ? selected.sessionCount === 1
+              ? sessionsLine(selected)
+              : t('{n} sesiones · última el {date}', {
+                  n: selected.sessionCount,
+                  date: shortDayMonth(selected.lastDate),
+                })
             : exercises.length === 0 ||
               exercises.length >= MIN_EXERCISES_FOR_SORT
             ? t('Tu evolución por ejercicio')
@@ -1006,15 +1082,13 @@ function MergeExerciseModal({
               setQuery('');
               onPick(exercise);
             }}
+            accessibilityRole="button"
           >
             <Text style={styles.exerciseName} numberOfLines={2}>
               {exercise.name}
             </Text>
             <Text style={styles.exerciseHint} numberOfLines={1}>
-              {t('{n} sesiones · {date}', {
-                n: exercise.sessionCount,
-                date: shortDayMonth(exercise.lastDate),
-              })}
+              {sessionsLine(exercise)}
             </Text>
           </Pressable>
         ))}
@@ -1034,19 +1108,53 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   );
 }
 
+/**
+ * La mejor marca de un ejercicio en la lista: su 1RM o, si no lleva peso (o se
+ * mide en tiempo), su mejor serie ("15 reps", "50 s").
+ */
+function bestMark(
+  exercise: ExerciseSummary,
+  timeBased: boolean
+): { value: string; unit: string; label: string; spoken: string } | null {
+  if (!timeBased && exercise.bestOneRepMax > 0) {
+    return {
+      value: fmtNum(exercise.bestOneRepMax),
+      unit: 'kg',
+      label: t('1RM'),
+      spoken: t('Mejor 1RM'),
+    };
+  }
+  if (exercise.bestSetReps <= 0) return null;
+  return {
+    value: String(exercise.bestSetReps),
+    unit: timeBased ? 's' : t('reps'),
+    label: t('Mejor serie'),
+    spoken: t('Mejor serie'),
+  };
+}
+
 function ExerciseRow({
   exercise,
+  timeBased,
   onPress,
 }: {
   exercise: ExerciseSummary;
+  timeBased: boolean;
   onPress: () => void;
 }) {
+  const best = bestMark(exercise, timeBased);
   return (
     <Pressable
       style={({ pressed }) => [styles.exerciseRow, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={exercise.name}
+      accessibilityLabel={[
+        exercise.name,
+        sessionsLine(exercise),
+        best && `${best.spoken}: ${best.value} ${best.unit}`,
+      ]
+        .filter(Boolean)
+        .join('. ')}
     >
       <GradientFill accent={theme.colors.accentLine} />
       {/* La miniatura del GIF identifica la fila de un vistazo (antes por el
@@ -1067,18 +1175,16 @@ function ExerciseRow({
           {exercise.name}
         </Text>
         <Text style={styles.exerciseHint} numberOfLines={1}>
-          {t('{n} sesiones · {date}', {
-            n: exercise.sessionCount,
-            date: shortDayMonth(exercise.lastDate),
-          })}
+          {sessionsLine(exercise)}
         </Text>
       </View>
-      {exercise.bestOneRepMax > 0 && (
+      {!!best && (
         <View style={styles.exerciseBest}>
           <Text style={styles.exerciseBestValue}>
-            {fmtNum(exercise.bestOneRepMax)}
+            {best.value}
+            <Text style={styles.exerciseBestUnit}> {best.unit}</Text>
           </Text>
-          <Text style={styles.exerciseBestLabel}>{t('1RM')}</Text>
+          <Text style={styles.exerciseBestLabel}>{best.label}</Text>
         </View>
       )}
       <MaterialCommunityIcons
@@ -1090,10 +1196,17 @@ function ExerciseRow({
   );
 }
 
-function RecordsCard({ records }: { records: ExerciseRecords }) {
+function RecordsCard({
+  records,
+  timeBased,
+}: {
+  records: ExerciseRecords;
+  timeBased: boolean;
+}) {
   const rows: { label: string; value: string; date: string }[] = [];
 
-  if (records.oneRepMax) {
+  // Con segundos no hay 1RM ni volumen que valgan.
+  if (records.oneRepMax && !timeBased) {
     rows.push({
       label: t('1RM estimado'),
       value: `${fmtNum(records.oneRepMax.value)} kg`,
@@ -1105,12 +1218,23 @@ function RecordsCard({ records }: { records: ExerciseRecords }) {
       label: t('Peso máximo'),
       value: t('{w} kg × {r}', {
         w: fmtNum(records.maxWeight.value),
-        r: records.maxWeight.reps,
+        r: timeBased ? `${records.maxWeight.reps} s` : records.maxWeight.reps,
       }),
       date: records.maxWeight.date,
     });
   }
-  if (records.maxReps) {
+  if (records.maxReps && timeBased) {
+    rows.push({
+      label: t('Más tiempo'),
+      value: records.maxReps.weight
+        ? t('{r} s con {w} kg', {
+            r: records.maxReps.value,
+            w: fmtNum(records.maxReps.weight),
+          })
+        : `${records.maxReps.value} s`,
+      date: records.maxReps.date,
+    });
+  } else if (records.maxReps) {
     rows.push({
       label: t('Más repeticiones'),
       value: records.maxReps.weight
@@ -1122,7 +1246,7 @@ function RecordsCard({ records }: { records: ExerciseRecords }) {
       date: records.maxReps.date,
     });
   }
-  if (records.bestVolume) {
+  if (records.bestVolume && !timeBased) {
     rows.push({
       label: t('Mejor sesión'),
       value: `${Math.round(records.bestVolume.value)} kg`,
@@ -1161,9 +1285,18 @@ function RecordsCard({ records }: { records: ExerciseRecords }) {
 /**
  * Historial del ejercicio: cada sesión con su fecha y sus series tal cual
  * ("40×10 · 45×10 · 45×8"), de la más reciente a la más antigua. La mejor
- * serie de la sesión (por 1RM estimado) va en oro. Paginado como la lista.
+ * serie de la sesión (por 1RM estimado) va en oro. Cada una abre su entreno.
+ * Paginado como la lista.
  */
-function HistoryCard({ sessions }: { sessions: ExerciseSession[] }) {
+function HistoryCard({
+  sessions,
+  timeBased,
+  openSession,
+}: {
+  sessions: ExerciseSession[];
+  timeBased: boolean;
+  openSession: (logId: string) => (() => void) | undefined;
+}) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   if (sessions.length === 0) return null;
   const visible = sessions.slice(0, visibleCount);
@@ -1183,14 +1316,22 @@ function HistoryCard({ sessions }: { sessions: ExerciseSession[] }) {
 
       {visible.map((session, index) => {
         const bestIndex = session.sets.reduce(
-          (best, s, i) =>
-            getSetOneRepMax(s) > getSetOneRepMax(session.sets[best]) ? i : best,
+          (best, s, i) => (isBetterSet(s, session.sets[best]) ? i : best),
           0
         );
+        const open = openSession(session.logId);
         return (
-          <View
+          <Pressable
             key={session.logId}
-            style={[styles.historyRow, index > 0 && styles.historyRowDivider]}
+            style={({ pressed }) => [
+              styles.historyRow,
+              index > 0 && styles.historyRowDivider,
+              pressed && styles.pressed,
+            ]}
+            onPress={open}
+            disabled={!open}
+            accessibilityRole={open ? 'button' : undefined}
+            accessibilityHint={open ? t('Abre ese entreno') : undefined}
           >
             <View style={styles.historyHeader}>
               <Text style={styles.recordLabel}>{longDate(session.date)}</Text>
@@ -1204,24 +1345,33 @@ function HistoryCard({ sessions }: { sessions: ExerciseSession[] }) {
                   <Text style={styles.historyDeloadText}>{t('Descarga')}</Text>
                 </View>
               )}
+              {!!open && (
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={18}
+                  color={theme.colors.textMuted}
+                  style={styles.historyChevron}
+                />
+              )}
             </View>
             <Text style={styles.historySets}>
               {session.sets.map((s, i) => (
-                <Text
-                  key={i}
-                  style={
-                    i === bestIndex && session.sets.length > 1
-                      ? styles.historyBestSet
-                      : undefined
-                  }
-                >
+                <Text key={i}>
                   {i > 0 ? ' · ' : ''}
-                  {s.extra ? '+' : ''}
-                  {fmtNum(s.weight)}×{s.reps}
+                  <Text
+                    style={
+                      i === bestIndex && session.sets.length > 1
+                        ? styles.historyBestSet
+                        : undefined
+                    }
+                  >
+                    {s.extra ? '+' : ''}
+                    {formatParsedSet(s, timeBased)}
+                  </Text>
                 </Text>
               ))}
             </Text>
-          </View>
+          </Pressable>
         );
       })}
 
@@ -1238,8 +1388,21 @@ function HistoryCard({ sessions }: { sessions: ExerciseSession[] }) {
   );
 }
 
-const getSetOneRepMax = (set: ParsedSet) =>
-  getEstimatedOneRepMax(set.weight, set.reps);
+// ¿Mejor serie? Por 1RM estimado y, a igualdad (sin peso todas valen 0), por
+// repeticiones: en unas dominadas salía siempre en oro la primera.
+const isBetterSet = (set: ParsedSet, best: ParsedSet): boolean => {
+  const score = getEstimatedOneRepMax(set.weight, set.reps);
+  const bestScore = getEstimatedOneRepMax(best.weight, best.reps);
+  return score > bestScore || (score === bestScore && set.reps > best.reps);
+};
+
+/** "7 sesiones · 14 dic" (o "1 sesión · …"). */
+const sessionsLine = (exercise: ExerciseSummary): string => {
+  const date = shortDayMonth(exercise.lastDate);
+  return exercise.sessionCount === 1
+    ? t('1 sesión · {date}', { date })
+    : t('{n} sesiones · {date}', { n: exercise.sessionCount, date });
+};
 
 const makeStyles = () =>
   StyleSheet.create({
@@ -1255,6 +1418,10 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+    },
+    // Al borde derecho: dice que la fila se abre.
+    historyChevron: {
+      marginLeft: 'auto',
     },
     historyDeload: {
       flexDirection: 'row',
@@ -1423,6 +1590,9 @@ const makeStyles = () =>
       letterSpacing: 0.3,
       color: theme.colors.primary,
       lineHeight: 27,
+    },
+    exerciseBestUnit: {
+      fontSize: 13,
     },
     exerciseBestLabel: {
       fontSize: 11,

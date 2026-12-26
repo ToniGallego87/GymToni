@@ -1,4 +1,10 @@
-import { dayLogProgress, isStrengthLogComplete } from '../openWorkout';
+import {
+  dayLogProgress,
+  findLogToContinue,
+  isOngoingWorkout,
+  isStrengthLogComplete,
+  logsForAwards,
+} from '../openWorkout';
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 
 const day: WorkoutDay = {
@@ -78,5 +84,85 @@ describe('dayLogProgress', () => {
       ])
     ).toBe(false);
     expect(isStrengthLogComplete(log({}), [])).toBe(true);
+  });
+});
+
+describe('entreno que cruza la medianoche', () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 5, day, hour, minute).getTime();
+  const session = (
+    id: string,
+    date: string,
+    startedAt: number,
+    lastSetAt: number,
+    extra: Partial<WorkoutLog> = {}
+  ): WorkoutLog =>
+    ({
+      id,
+      dayId: 'd1',
+      date,
+      createdAt: startedAt,
+      exercises: [{ exerciseId: 'e1', timestamp: lastSetAt, parsedSets: [] }],
+      ...extra,
+    }) as unknown as WorkoutLog;
+  const lastNight = session('n', '2026-06-09', at(9, 23), at(9, 23, 50));
+
+  it('el de anoche sigue en curso tres horas desde su última serie', () => {
+    expect(isOngoingWorkout(lastNight, '2026-06-10', at(10, 0, 5))).toBe(true);
+    expect(isOngoingWorkout(lastNight, '2026-06-10', at(10, 2, 49))).toBe(true);
+    expect(isOngoingWorkout(lastNight, '2026-06-10', at(10, 2, 50))).toBe(
+      false
+    );
+  });
+
+  it('el de hoy siempre; el de anteayer o el cardio de ayer, no', () => {
+    const today = session('t', '2026-06-10', at(10, 8), at(10, 9));
+    expect(isOngoingWorkout(today, '2026-06-10', at(10, 22))).toBe(true);
+    expect(isOngoingWorkout(lastNight, '2026-06-11', at(10, 0, 5))).toBe(false);
+    expect(
+      isOngoingWorkout(
+        { ...lastNight, cardioOnly: true },
+        '2026-06-10',
+        at(10, 0, 5)
+      )
+    ).toBe(false);
+  });
+
+  it('corregirlo por la mañana no lo reabre', () => {
+    const edited = { ...lastNight, updatedAt: at(10, 9) };
+    expect(isOngoingWorkout(edited, '2026-06-10', at(10, 9, 1))).toBe(false);
+  });
+
+  it('findLogToContinue retoma el más reciente del día, o ninguno', () => {
+    const now = at(10, 0, 5);
+    const other = { ...lastNight, id: 'o', dayId: 'd2' };
+    expect(
+      findLogToContinue([other, lastNight], 'd1', {}, '2026-06-10', now)?.id
+    ).toBe('n');
+    // "Nueva semana" a propósito: el de anoche no.
+    expect(
+      findLogToContinue(
+        [lastNight],
+        'd1',
+        { onlyToday: true },
+        '2026-06-10',
+        now
+      )
+    ).toBeNull();
+    expect(
+      findLogToContinue([lastNight], 'd1', {}, '2026-06-10', at(10, 9))
+    ).toBeNull();
+  });
+
+  it('a medias, tampoco cuenta para retos al dar las doce', () => {
+    jest.useFakeTimers().setSystemTime(at(10, 0, 5));
+    const logs = [{ ...lastNight, exercises: log({ e1: 1 }).exercises }];
+    logs[0].exercises[0].timestamp = at(9, 23, 50);
+    expect(logsForAwards(logs, null, [routine], '2026-06-10')).toEqual([]);
+    jest.setSystemTime(at(10, 9));
+    expect(logsForAwards([...logs], null, [routine], '2026-06-10')).toEqual(
+      logs
+    );
+    jest.useRealTimers();
   });
 });

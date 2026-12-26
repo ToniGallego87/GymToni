@@ -5,13 +5,8 @@ import {
   exerciseKeyOf,
 } from './exerciseIdentity';
 import { isExtraExerciseLog } from './extraExercises';
-import { parseSeriesString } from './parsers';
-import {
-  getEstimatedOneRepMax,
-  getSetPerformanceScore,
-  getTotalSetsStrengthScore,
-  isValidSet,
-} from './progress';
+import { isTimeBasedReps } from './parsers';
+import { getEstimatedOneRepMax, isValidSet } from './progress';
 import { getLogTimestamp } from './utils';
 
 /**
@@ -77,6 +72,8 @@ export interface ExerciseSummary {
   lastDate: string;
   bestOneRepMax: number;
   maxWeight: number;
+  /** Mejor serie por reps (o segundos): la marca de los que no llevan peso. */
+  bestSetReps: number;
 }
 
 export interface ExerciseRecords {
@@ -166,6 +163,7 @@ export function listExercises(
         0
       );
       const maxWeight = sets.reduce((best, s) => Math.max(best, s.weight), 0);
+      const bestSetReps = sets.reduce((best, s) => Math.max(best, s.reps), 0);
       const current = byKey.get(key);
 
       if (!current) {
@@ -178,6 +176,7 @@ export function listExercises(
           lastDate: log.date,
           bestOneRepMax,
           maxWeight,
+          bestSetReps,
         });
         continue;
       }
@@ -203,6 +202,7 @@ export function listExercises(
         lastDate: isNewer ? log.date : current.lastDate,
         bestOneRepMax: Math.max(current.bestOneRepMax, bestOneRepMax),
         maxWeight: Math.max(current.maxWeight, maxWeight),
+        bestSetReps: Math.max(current.bestSetReps, bestSetReps),
       });
     }
   }
@@ -381,10 +381,60 @@ export function weightStepFromHistory(weights: number[]): number {
 export function targetRepRange(
   targetReps?: string
 ): { min: number; max: number } | null {
-  if (!targetReps || /\d+\s*(s\b|seg|sec|min)/i.test(targetReps)) return null;
+  if (!targetReps || isTimeBasedReps(targetReps)) return null;
   const nums = targetReps.match(/\d+/g)?.map(Number);
   if (!nums?.length) return null;
   return { min: Math.min(...nums), max: Math.max(...nums) };
+}
+
+/** Series hechas del plan: sin saltadas ("—") ni extras. */
+const donePlanSets = (sets: ParsedSet[]): ParsedSet[] =>
+  sets.filter((s) => s.weight >= 0 && s.reps >= 0 && !s.extra);
+
+/** Cuánto del salto de peso se conserva en descarga (como su peso sugerido). */
+export const DELOAD_WEIGHT_FACTOR = 0.75;
+
+/**
+ * Serie que toca tras las de hoy, con la FORMA de la vez anterior: si entonces
+ * se subió de 50 a 60 en la segunda, tras hacer 50 se propone 60 (y tras 52,5,
+ * 62,5: el salto, no el peso). Sin salto, la última de hoy: a peso fijo no hay
+ * nada que adivinar. En descarga el salto se rebaja como el peso.
+ *
+ * null si hoy no hay series del plan hechas, si la vez anterior no llegó a
+ * esa serie, si se repite el peso o si hoy se va por otro lado (la última se
+ * aleja de la de entonces tanto como el propio salto: empezar en 60 no lleva a
+ * 70). Manda entonces la última de hoy.
+ *
+ * `climb`: lo que hoy toca subir por doble progresión (0 si no toca). Ir ese
+ * tanto por encima es seguir la misma rampa más arriba, no ir por otro lado.
+ */
+export function suggestNextSet(
+  previousSets: ParsedSet[],
+  todaySets: ParsedSet[],
+  deload = false,
+  climb = 0
+): { weight: number; reps: number } | null {
+  const today = donePlanSets(todaySets);
+  const last = today[today.length - 1];
+  if (!last) return null;
+  const previous = donePlanSets(previousSets);
+  const from = previous[today.length - 1];
+  const to = previous[today.length];
+  if (!from || !to) return null;
+  const factor = deload ? DELOAD_WEIGHT_FACTOR : 1;
+  const jump = (to.weight - from.weight) * factor;
+  if (jump === 0) return null;
+  const above = last.weight - from.weight * factor;
+  const drift = Math.abs(above);
+  if (Math.min(drift, Math.abs(above - climb)) >= Math.abs(jump)) return null;
+  // En descarga, a cuarto de kilo; si no, sin los picos del coma flotante.
+  const precision = deload ? 4 : 100;
+  const weight = Math.round((last.weight + jump) * precision) / precision;
+  return {
+    weight: Math.max(0, weight),
+    // Al mismo peso que entonces, sus reps; si no, el mismo cambio de reps.
+    reps: drift < 0.25 ? to.reps : Math.max(1, last.reps + to.reps - from.reps),
+  };
 }
 
 /**
@@ -402,9 +452,7 @@ export function doubleProgressionSuggestion(
 ): { weight: number; reps: number } | null {
   const range = targetRepRange(targetReps);
   if (!range) return null;
-  const done = previousSets.filter(
-    (s) => s.weight >= 0 && s.reps >= 0 && !s.extra
-  );
+  const done = donePlanSets(previousSets);
   if (!done.length) return null;
   if (targetSets && done.length < targetSets) return null;
   const weight = done[0].weight;

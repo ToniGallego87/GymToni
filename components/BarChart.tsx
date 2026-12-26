@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useRef } from 'react';
 import { PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { niceDomain } from '@lib/chartDomain';
 import { theme } from '@lib/theme';
 
 export interface BarChartPoint {
@@ -20,7 +21,10 @@ export interface BarChartPoint {
 interface BarChartProps {
   points: BarChartPoint[];
   width: number;
-  /** Rango del eje Y: cada gráfica tiene su criterio (ver los consumidores). */
+  /**
+   * Rango del eje Y: cada gráfica tiene su criterio (ver los consumidores). Se
+   * ensancha a números redondos (`niceDomain`).
+   */
   domain: { min: number; max: number };
   /** Formatea las tres marcas del eje Y. */
   formatYTick: (value: number) => string;
@@ -71,7 +75,7 @@ const VALUE_LABEL_WIDTH = 44;
 export function BarChart({
   points,
   width,
-  domain,
+  domain: rawDomain,
   formatYTick,
   signed = false,
   scrollable = false,
@@ -79,6 +83,7 @@ export function BarChart({
   // El texto escala con el tamaño de letra del sistema: las medidas que
   // dependen de él, también.
   const fontScale = PixelRatio.getFontScale();
+  const domain = niceDomain(rawDomain);
   const yTicks = [domain.max, (domain.max + domain.min) / 2, domain.min];
   const yTickLabels = yTicks.map(formatYTick);
   const longestYTick = Math.max(...yTickLabels.map((label) => label.length));
@@ -206,6 +211,8 @@ export function BarChart({
                     },
                   ]}
                   numberOfLines={1}
+                  // Su hueco sobre la barra es fijo: más grande, la pisa.
+                  maxFontSizeMultiplier={1.15}
                 >
                   {point.valueLabel}
                 </Text>

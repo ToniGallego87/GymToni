@@ -2,6 +2,9 @@ package expo.modules.glassblur
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -20,6 +23,11 @@ import android.view.ViewTreeObserver
  * recorte. La invalidación que provocamos nosotros mismos dispara otro preDraw:
  * se detecta con `selfInvalidate` y se ignora, así en reposo no hay bucle de
  * redibujado (a diferencia de dimezis, que redibuja siempre).
+ *
+ * Ese preDraw ignorado puede traer también un cambio de verdad (quitar la tapa
+ * del cambio de tema, por ejemplo) y, si nada más se movía, las barras se
+ * quedaban con la captura vieja: grises sobre la piel clara. Por eso, cuando
+ * todo se para, se hace UNA captura más (`settle`).
  */
 object SharedBlurSource {
   private val views = ArrayList<GlassBlurView>()
@@ -28,6 +36,20 @@ object SharedBlurSource {
 
   private var stale = true
   private var selfInvalidate = false
+
+  /** Espera sin cambios antes de la captura de asentamiento. */
+  private const val SETTLE_DELAY_MS = 120L
+  private val handler = Handler(Looper.getMainLooper())
+  /** Hora en que se pidió (0 = no hay): la captura que provoca es la última, no
+   *  debe pedir otra o en reposo no pararía nunca. */
+  private var settledAt = 0L
+  private var fromSettle = false
+  private val settle = Runnable {
+    selfInvalidate = false
+    settledAt = SystemClock.uptimeMillis()
+    for (v in views) v.invalidate()
+  }
+
   /** Mientras se dibuja la raíz en el bitmap, las barras no pintan nada (evita
    *  que la captura contenga la captura). */
   var capturing = false
@@ -52,8 +74,13 @@ object SharedBlurSource {
       val l = ViewTreeObserver.OnPreDrawListener {
         if (selfInvalidate) {
           selfInvalidate = false
+          handler.removeCallbacks(settle)
+          if (!fromSettle) handler.postDelayed(settle, SETTLE_DELAY_MS)
         } else if (views.isNotEmpty()) {
           stale = true
+          fromSettle = settledAt != 0L &&
+            SystemClock.uptimeMillis() - settledAt < SETTLE_DELAY_MS
+          settledAt = 0L
           capture(views[0].blurRadius)
           selfInvalidate = true
           for (v in views) v.invalidate()
@@ -96,6 +123,8 @@ object SharedBlurSource {
     if (l != null && r.viewTreeObserver.isAlive) r.viewTreeObserver.removeOnPreDrawListener(l)
     root = null
     listener = null
+    handler.removeCallbacks(settle)
+    settledAt = 0L
   }
 
   /** El último bitmap desenfocado (escala 1/reduction), o null si aún no hay. */

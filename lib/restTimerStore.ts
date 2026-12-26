@@ -236,7 +236,10 @@ async function scheduleNotification(
       identifier: REST_NOTIFICATION_ID,
       content: {
         title: t('Descanso finalizado'),
-        body: t('Es hora de tu siguiente serie'),
+        // Con el ejercicio: con la pantalla bloqueada es lo que hay que saber.
+        body: snapshot.exerciseName
+          ? t('Sigue con {exercise}', { exercise: snapshot.exerciseName })
+          : t('Es hora de tu siguiente serie'),
         icon: 'notification_icon',
         color: theme.colors.primary,
         sound: 'default',
@@ -293,7 +296,14 @@ export function startRestTimer(
   input: Omit<RestTimerSnapshot, 'startAt' | 'endAt'> & { seconds: number }
 ): void {
   const { seconds, ...rest } = input;
-  const safeSeconds = Math.max(1, Math.round(seconds));
+  const safeSeconds = Math.round(seconds);
+  // Ajuste a 0:00 = sin descanso: ni cuenta ni aviso. Antes arrancaba una de un
+  // segundo, con su vibración y su notificación en cada serie. Si quedaba uno
+  // de antes de cambiar el ajuste, se cierra: la serie ya está metida.
+  if (!(safeSeconds > 0)) {
+    if (current) stopRestTimer();
+    return;
+  }
   const now = Date.now();
   const snapshot: RestTimerSnapshot = {
     ...rest,

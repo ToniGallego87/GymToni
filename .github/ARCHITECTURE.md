@@ -127,7 +127,14 @@ hooks/                  → useWorkout (consumer del context), useCloudSync (syn
                           useExerciseKeyResolver (identidad de ejercicio sobre
                           todo el historial, construida una vez y compartida),
                           useBlockedUsers (cuentas bloqueadas, store con copia
-                          por cuenta) y useTabFocus (¿es esta la pestaña elegida?)
+                          por cuenta), useTabFocus (¿es esta la pestaña elegida?),
+                          useToday (el día de hoy, que cambia con la app abierta),
+                          useCurrentWorkout (el entreno en curso, también si
+                          cruzó la medianoche), useExerciseNotes (notas de la
+                          rutina), useCommunityNews (avisos de Comunidad),
+                          useDataSpace (abre los datos de la cuenta que entra)
+                          y useBackIntercept (la pantalla atiende "atrás" antes
+                          que App: menú ⋮, Nueva rutina a medias)
 lib/                    → Lógica compartida
   ├── normalize.ts      → Fuente única: syncActiveRoutine, ensureParsedSets, normalizeAppData
   ├── storage.ts        → Persistencia (load/save/clear): SQLite en nativo, JSON en web
@@ -152,22 +159,31 @@ lib/                    → Lógica compartida
   ├── i18n.ts           → Idioma en caliente: t(), dateLocale, decimalSeparator y
   │                       el formato de pintado de números (localizeDecimals, fmtNum)
   ├── fileIO.ts         → Importar/exportar archivos JSON (platform-aware)
-  ├── parsers.ts        → Parsers de series y cardio
-  ├── progress.ts       → Cálculos de progreso y 1RM estimado (Epley)
+  ├── parsers.ts        → Parsers de series y cardio, y cómo se escribe una serie
+  │                       (`formatParsedSet`: "60×8", "15 reps", "30 s")
+  ├── chartDomain.ts    → Eje Y de las gráficas en números redondos
+  ├── progress.ts       → Cálculos de progreso y 1RM estimado (Epley). El % de
+  │                       sesión y semana pondera por series; dominadas, fondos y
+  │                       flexiones suman el peso corporal (`exerciseLoad`,
+  │                       data/bodyweightExercises.ts)
   ├── weeks.ts          → Semanas de entrenamiento: agrupación en bloques, puntuación,
-  │                       rachas (computeStreak) y serie de progreso (buildWeekProgress)
-  ├── exerciseForm.ts   → Modelo de edición de ejercicios (fila ↔ WorkoutExercise,
-  │                       parseo de texto importado). Conserva ids: el historial los referencia
+  │                       rachas (computeStreak) y serie de progreso (buildWeekProgress).
+  │                       El día de un entreno lo da `logDayKey`, para todas las pantallas
+  ├── exerciseForm.ts   → Modelo de edición de ejercicios (fila ↔ WorkoutExercise).
+  │                       Conserva ids: el historial los referencia
+  ├── routineText.ts    → Rutina pegada como texto → días y ejercicios, la escriba
+  │                       como la escriba cada uno (chat, nota, IA)
   ├── exerciseIdentity.ts → Qué es "el mismo ejercicio": el del catálogo
   │                       (`catalogId`) si lo hay, si no el nombre normalizado;
   │                       un nombre hereda el vínculo que ya tenga en tus datos
   ├── exerciseProgress.ts → Historial y récords de UN ejercicio (agrupa por su
-  │                       identidad, nunca por id: cambia en cada rutina)
+  │                       identidad, nunca por id: cambia en cada rutina) y lo que
+  │                       propone el registro: subir de peso y la serie que toca
   ├── exerciseMerge.ts  → "Es el mismo que…" de Progreso: dos ejercicios pasan a
   │                       ser uno con los nombres de los dos (re-vincula apuntes
   │                       y rutinas; sin tabla de equivalencias)
-  ├── routines.ts       → Vida de una rutina fuera del reducer: duplicar (ids nuevos
-  │                       en rutina/días/ejercicios), adoptar una pública por
+  ├── routines.ts       → Vida de una rutina fuera del reducer: duplicarla entera o
+  │                       un día (ids nuevos), renumerar sus días, adoptar una pública por
   │                       referencia (linkPublicRoutine), intensidad por series
   │                       planificadas, situación (activa/preparada/cerrada) y orden
   │                       de la lista de Rutinas
@@ -181,7 +197,8 @@ lib/                    → Lógica compartida
   ├── level.ts          → Nivel permanente de la cuenta: retos superados apuntados
   │                       una vez (ajustes) + logros → puntos y nivel
   ├── awards.ts         → Cola de premios por avisar (reto, logro, nivel) que
-  │                       consume App.tsx (AwardModal); la llena useAccountLevel
+  │                       consume App.tsx (AwardModal); la llena useAccountLevel.
+  │                       Con más de tres en cola, un solo resumen
   ├── activity.ts       → Hitos de la Actividad (insignia, reto, día, récord):
   │                       derivados de los logs, agrupados por mes
   ├── weekExtras.ts     → Retos, logros y nivel de una semana cerrada (póster)
@@ -195,8 +212,8 @@ lib/                    → Lógica compartida
   │                       (tarjeta, barra flotante y PiP)
   ├── gymIcons.ts       → Iconos de grupo muscular: lógica pura (los paths SVG
   │                       viven en components/GymIcon.tsx)
-  ├── appSettings.ts    → Tema e idioma leídos SÍNCRONOS al arrancar, antes de
-  │                       crear estilos y textos
+  ├── appSettings.ts    → Tema (oscuro, claro o automático) e idioma leídos
+  │                       SÍNCRONOS al arrancar, antes de crear estilos y textos
   ├── appUpdate.ts      → Comparar versiones y enlaces a la tienda (puro, con test)
   ├── themeStore.ts     → Suscripción al modo de tema (fuera de theme.ts para no
   │                       crear ciclos de import)
@@ -204,16 +221,22 @@ lib/                    → Lógica compartida
   │                     → Canales mínimos entre una pieza y la raíz (revelado del
   │                       tema, latido de la píldora de nivel, abrir Logros)
   ├── textStyles.ts     → Estilos de texto compartidos con la fuente display
-  ├── routineShare.ts   → Compartir rutina (QR / texto plano)
+  ├── routineShare.ts   → Compartir rutina (QR / texto plano; lo lee routineText)
+  ├── routineChanges.ts → Aviso "Cambios en la rutina" de una publicada: escribirlo
+  │                       y reconocerlo entre los comentarios
+  ├── communityNews.ts  → Lo nuevo de Comunidad (punto de la pestaña)
   ├── imageShare.ts     → Compartir imagen de logros
   ├── videoExport.ts    → Vídeo de logros (módulo nativo video-encoder)
   ├── restTimerStore.ts → Descanso en curso publicado fuera de la pantalla de
   │                       registro (lo lee la ventanita flotante en la raíz)
   ├── pipTimer.ts       → Ventana flotante del descanso (módulo nativo pip-timer,
   │                       Picture-in-Picture de Android; no-op en iOS/web)
+  ├── restAlert.ts      → ¿Suena a su hora el fin del descanso? Alarma exacta de
+  │                       Android 14+ (mismo módulo pip-timer) y su permiso
   ├── splashTheme.ts    → Espejo del tema para el splash nativo (módulo
   │                       splash-theme) y modo del splash que copia SplashFade
-  ├── openWorkout.ts    → Entreno de hoy a medias que retos y logros aún no cuentan
+  ├── openWorkout.ts    → Qué entreno está en curso (el de hoy o el de anoche, hasta
+  │                       3 h después) y cuáles cuentan para retos y logros
   │                       (logsForAwards)
   ├── workoutReminder.ts→ Recordatorios de entreno (plan puro: planWorkoutReminders)
   ├── userQuiet.ts      → ¿Está el usuario tocando? El arranque pone su trabajo de
@@ -229,10 +252,11 @@ lib/                    → Lógica compartida
   └── theme.ts          → Colores, degradados (gradients), tipografía, spacing
 lib/__tests__/          → Tests Jest de la lógica pura (npm test)
 types/                  → Definiciones TypeScript centralizadas
-data/                   → Seed data (rutinas iniciales + logs demo) y changelog.ts
-                          y legal.json/legal.ts (Política y Términos: fuente
-                          única de la app y de los .html de las tiendas)
-                          (novedades por versión para el popup WhatsNewModal)
+data/                   → Seed data (rutinas iniciales + logs demo), changelog.ts
+                          (novedades por versión para el popup WhatsNewModal),
+                          legal.json/legal.ts (Política y Términos: fuente
+                          única de la app y de los .html de las tiendas) y
+                          exerciseCatalog (catálogo con GIF y sus filtros)
 modules/                → Módulos nativos locales (Kotlin/Swift, autolinked por Expo)
   ├── video-encoder/    → Codifica los fotogramas del vídeo de logros a MP4
   ├── pip-timer/        → Ventana flotante del descanso (Picture-in-Picture)
@@ -301,6 +325,11 @@ el dedo, estilo Telegram) o tocando la barra.
 - **Convivencia con scroll:** `StretchScrollView` (el scroll con rubber-band de
   casi todas las vistas) declara su gesto **solo vertical** (`activeOffsetY` +
   `failOffsetX`) para ceder el arrastre horizontal al pager.
+- **Teclado:** la app va a pantalla completa y en Android `adjustResize` no
+  encoge la ventana. Lo resuelven `StretchScrollView` (se recorta y sube el
+  campo con el foco; `keyboardGap` = lo que debe verse por debajo) y
+  `AppModal` (`KeyboardAvoidingView`). Una pantalla con campos fuera de los dos
+  los deja tapados.
 - **Subpantallas:** se renderizan después del pager (encima); opacas a pantalla
   completa, lo tapan. El swipe se desactiva fuera de pestañas (`scrollEnabled`).
 
@@ -346,6 +375,7 @@ movible encima de lo que estés usando, igual que YouTube con el vídeo. Es el
 - Colores y degradados centralizados en `lib/theme.ts` (`theme.colors`,
   `theme.gradients`); ningún hex suelto en pantallas
 - Modal único: `AppModal` (overlay, tarjeta, título con icono, mensaje y pie).
+  El cuerpo hace scroll si no cabe; el pie se ve siempre.
   El cuerpo y los botones los pone quien lo usa, siempre con `Button`. Sus
   especializaciones: `ConfirmModal` (confirmar/cancelar), `RestTimerModal` (el
   descanso por defecto entre series, ajuste de la persona: lo abren Perfil y

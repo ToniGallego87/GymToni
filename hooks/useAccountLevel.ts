@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useWorkout } from './useWorkout';
+import { useToday } from './useToday';
 import { useBodyWeight } from '@lib/bodyWeight';
 import { Badge, computeBadges } from '@lib/badges';
 import { Challenge, computeChallenges } from '@lib/challenges';
@@ -17,6 +18,7 @@ import {
 import { Award, pushAwards } from '@lib/awards';
 import { buildLocalActivity } from '@lib/activity';
 import { useExerciseKeyResolver } from './useExerciseKeyResolver';
+import { getLanguageVersion } from '@lib/i18n';
 import { publishActivity } from '@lib/cloud/activity';
 import { schedulePush } from '@lib/cloud/sync';
 import {
@@ -37,12 +39,15 @@ import { logsForAwards, useOpenWorkoutLog } from '@lib/openWorkout';
 // estado, así que con un `useMemo` por instancia cada cambio de logs recorría
 // el historial entero seis veces. Con la caché lo recorre la primera instancia
 // y las demás reutilizan el resultado (misma identidad, así sus `useEffect`
-// tampoco se disparan de más).
+// tampoco se disparan de más). El idioma es parte de la clave: los nombres de
+// retos e insignias se guardan ya traducidos.
 let challengesCache: {
+  lang: number;
   logs: WorkoutLog[];
   routines: WorkoutRoutine[];
   activeRoutineId: string | undefined;
   weight: WeightSegment[];
+  today: string;
   result: Challenge[];
 } | null = null;
 
@@ -50,39 +55,68 @@ function sharedChallenges(
   logs: WorkoutLog[],
   routines: WorkoutRoutine[],
   activeRoutineId: string | undefined,
-  weight: WeightSegment[]
+  weight: WeightSegment[],
+  today: string
 ): Challenge[] {
   const c = challengesCache;
   if (
     c &&
+    c.lang === getLanguageVersion() &&
     c.logs === logs &&
     c.routines === routines &&
     c.activeRoutineId === activeRoutineId &&
-    c.weight === weight
+    c.weight === weight &&
+    c.today === today
   ) {
     return c.result;
   }
-  const result = computeChallenges({ logs, routines, activeRoutineId, weight });
-  challengesCache = { logs, routines, activeRoutineId, weight, result };
+  const result = computeChallenges({
+    logs,
+    routines,
+    activeRoutineId,
+    weight,
+    today,
+  });
+  challengesCache = {
+    lang: getLanguageVersion(),
+    logs,
+    routines,
+    activeRoutineId,
+    weight,
+    today,
+    result,
+  };
   return result;
 }
 
 let badgesCache: {
+  lang: number;
   logs: WorkoutLog[];
   routines: WorkoutRoutine[];
+  weight: WeightSegment[];
   all: Badge[];
   unlocked: Badge[];
 } | null = null;
 
 function sharedBadges(
   logs: WorkoutLog[],
-  routines: WorkoutRoutine[]
+  routines: WorkoutRoutine[],
+  weight: WeightSegment[]
 ): { all: Badge[]; unlocked: Badge[] } {
   const c = badgesCache;
-  if (c && c.logs === logs && c.routines === routines) return c;
-  const all = computeBadges(logs, routines);
+  const lang = getLanguageVersion();
+  if (
+    c &&
+    c.lang === lang &&
+    c.logs === logs &&
+    c.routines === routines &&
+    c.weight === weight
+  ) {
+    return c;
+  }
+  const all = computeBadges(logs, routines, weight);
   const unlocked = all.filter((b) => b.unlocked);
-  badgesCache = { logs, routines, all, unlocked };
+  badgesCache = { lang, logs, routines, weight, all, unlocked };
   return badgesCache;
 }
 
@@ -90,10 +124,16 @@ function useLevelData() {
   const { state } = useWorkout();
   const weight = useBodyWeight();
   const wins = useChallengeWins();
+  const today = useToday();
   // El entreno que se está registrando, o el de hoy a medias, no cuenta hasta
   // terminarlo o acabar el día (ver `lib/openWorkout`): retos e insignias se
   // calculan sin él.
-  const logs = logsForAwards(state.logs, useOpenWorkoutLog(), state.routines);
+  const logs = logsForAwards(
+    state.logs,
+    useOpenWorkoutLog(),
+    state.routines,
+    today
+  );
   // Los retos de fuerza son de la rutina que pinta Inicio: la SELECCIONADA (o
   // la activa si ya no existe), como `displayedRoutineId` de HomeScreen. Con la
   // activa, una rutina recién creada (seleccionada, aún no activa hasta su
@@ -104,10 +144,17 @@ function useLevelData() {
     ? state.selectedRoutineId
     : state.activeRoutineId;
 
-  const challenges = sharedChallenges(logs, state.routines, routineId, weight);
+  const challenges = sharedChallenges(
+    logs,
+    state.routines,
+    routineId,
+    weight,
+    today
+  );
   const { all: badges, unlocked: unlockedBadges } = sharedBadges(
     logs,
-    state.routines
+    state.routines,
+    weight
   );
 
   const level = useMemo(

@@ -76,9 +76,7 @@ export function ChallengesModal({
             </View>
             <View style={styles.challengeBody}>
               <View style={styles.challengeTitleRow}>
-                <Text style={styles.challengeName} numberOfLines={1}>
-                  {c.name}
-                </Text>
+                <Text style={styles.challengeName}>{c.name}</Text>
                 {!!periodLabel(c) && (
                   <Text style={styles.challengePeriod}>{periodLabel(c)}</Text>
                 )}
@@ -89,9 +87,7 @@ export function ChallengesModal({
                   +{XP_PER_CHALLENGE}
                 </Text>
               </View>
-              <Text style={styles.challengeDescription} numberOfLines={2}>
-                {c.description}
-              </Text>
+              <Text style={styles.challengeDescription}>{c.description}</Text>
               <View style={styles.challengeProgressRow}>
                 <View style={styles.progressTrack}>
                   <View

@@ -72,7 +72,7 @@ interface HeroCardProps {
  * centrado, así que los paddings solo acotan cuánto cabe; la variante con
  * subtítulo se compacta para caber en la misma caja en vez de estirarla.
  */
-export const HERO_CARD_HEIGHT = 172;
+const HERO_CARD_HEIGHT = 172;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 

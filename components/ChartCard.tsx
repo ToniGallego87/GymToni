@@ -99,6 +99,8 @@ export function ChartCard({
               style={styles.title}
               maxLines={1}
               minFontSize={14}
+              // La cabecera es de alto fijo (igual en todas las gráficas).
+              maxFontSizeMultiplier={1.15}
             >
               {title}
             </FitText>
@@ -153,10 +155,19 @@ export function ChartCardStat({ caption, text, trend }: ChartCardStatProps) {
             textStyle={styles.statValue}
           />
         ) : (
-          <Text style={[styles.statValue, styles.statValueText]}>{text}</Text>
+          <Text
+            style={[styles.statValue, styles.statValueText]}
+            maxFontSizeMultiplier={1.2}
+          >
+            {text}
+          </Text>
         )}
       </View>
-      <Text style={styles.statCaption} numberOfLines={1}>
+      <Text
+        style={styles.statCaption}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.2}
+      >
         {caption}
       </Text>
     </View>
@@ -222,8 +233,9 @@ const makeStyles = () =>
       color: theme.colors.text,
       lineHeight: 28,
       // Una línea de alto aunque FitText, mientras mide, lo deje en dos: así la
-      // cabecera no da un salto en esos fotogramas.
-      maxHeight: 28,
+      // cabecera no da un salto en esos fotogramas. Con sitio para la letra
+      // grande del sistema (28 × 1,15).
+      maxHeight: 33,
       includeFontPadding: false,
       textAlignVertical: 'center',
       flexShrink: 1,
@@ -237,7 +249,8 @@ const makeStyles = () =>
       marginLeft: 12,
     },
     statValueRow: {
-      height: 18,
+      // Crece con la letra del sistema: con alto fijo la cifra se cortaba.
+      minHeight: 18,
       justifyContent: 'center',
     },
     statValue: {

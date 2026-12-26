@@ -8,6 +8,7 @@ import {
   AppModal,
   Button,
   ConfirmModal,
+  DayBlockActions,
   ExerciseEditorModal,
   ExerciseTileGrid,
   exerciseTilesFromForms,
@@ -27,22 +28,22 @@ import {
   StretchScrollView,
 } from '../../components';
 import type { GymIconName } from '../../components';
-import { generateId } from '@lib/utils';
+import { useBackIntercept } from '@hooks/useBackIntercept';
+import { generateId, moveRow } from '@lib/utils';
+import { copiedDayTitle, copyDay } from '@lib/routines';
 import {
-  buildExercisesFromText,
   buildWorkoutExercises,
   createEmptyExercise,
   DAY_TITLE_MAX_LENGTH,
   ExerciseForm,
-  MAX_IMPORTED_EXERCISES_PER_DAY,
   MAX_ROUTINE_DAYS,
-  parseImportedExercise,
   ROUTINE_DESCRIPTION_MAX_LENGTH,
   ROUTINE_NAME_MAX_LENGTH,
 } from '@lib/exerciseForm';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
-import { parseRoutineShareLink, stripIconTag } from '@lib/routineShare';
+import { parseRoutineShareLink } from '@lib/routineShare';
+import { buildExercisesFromText, parseRoutineText } from '@lib/routineText';
 import { WorkoutDay, WorkoutRoutine } from '../../types';
 
 interface NewRoutineScreenProps {
@@ -65,18 +66,6 @@ interface NewRoutineDayForm {
   icon?: GymIconName;
 }
 
-// Icono efectivo de un día en el formulario: el elegido a mano o, si no, el
-// autodetectado por el título. null si aún no se puede determinar (el selector
-// lo dice con "Elegir icono"; al crear se usa `fullbody`).
-/** Mueve la fila `from` al hueco `to`; fuera de rango, devuelve la lista tal cual. */
-function moveRow<T>(rows: T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= rows.length) return rows;
-  const next = [...rows];
-  const [moved] = next.splice(from, 1);
-  next.splice(Math.min(to, next.length), 0, moved);
-  return next;
-}
-
 // Ejercicios de un día importado, sin la fila vacía que `buildExercisesFromText`
 // pone cuando no hay ninguno: aquí el sitio del siguiente ejercicio es la
 // casilla "+", no una fila sin nombre.
@@ -84,36 +73,20 @@ function namedExercisesFromText(text: string): ExerciseForm[] {
   return buildExercisesFromText(text).filter((ex) => ex.name.trim());
 }
 
+// Icono efectivo de un día en el formulario: el elegido a mano o, si no, el
+// autodetectado por el título. null si aún no se puede determinar (el selector
+// lo dice con "Elegir icono"; al crear se usa `fullbody`).
 function effectiveDayIcon(day: NewRoutineDayForm): GymIconName | null {
   return day.icon ?? detectGymIcon(day.title);
 }
 
-// Parsea una rutina completa en texto: cada día es un bloque separado por línea en
-// blanco; la primera línea del bloque es el nombre del día y el resto, ejercicios.
+// Días del formulario a partir de una rutina pegada como texto.
 function buildDaysFromRoutineText(text: string): NewRoutineDayForm[] {
-  return text
-    .replace(/\r/g, '')
-    .split(/\n\s*\n+/)
-    .map((block) =>
-      block
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-    )
-    .filter((lines) => lines.length > 0)
-    .map((lines) => {
-      const [titleLine, ...rest] = lines;
-      const { title, icon } = stripIconTag(titleLine);
-      const exercises = rest
-        .slice(0, MAX_IMPORTED_EXERCISES_PER_DAY)
-        .map(parseImportedExercise);
-      return {
-        id: generateId(),
-        title,
-        icon,
-        exercises,
-      };
-    });
+  return parseRoutineText(text).map((day) => ({
+    ...day,
+    id: generateId(),
+    exercises: day.exercises.filter((ex) => ex.name.trim()),
+  }));
 }
 
 export function NewRoutineScreen({
@@ -124,8 +97,8 @@ export function NewRoutineScreen({
   initialDays,
 }: NewRoutineScreenProps) {
   const insets = useSafeAreaInsets();
-  // Nombre y descripción de la rutina. Si se dejan vacíos se generan como antes
-  // ("Rutina N" / "Rutina personalizada (N días)").
+  // Nombre y descripción de la rutina. Sin nombre es "Rutina N"; la descripción
+  // puede faltar (cuántos días tiene ya lo dice su tarjeta).
   const [routineName, setRoutineName] = useState('');
   const [routineDescription, setRoutineDescription] = useState('');
   const [days, setDays] = useState<NewRoutineDayForm[]>(() =>
@@ -141,10 +114,18 @@ export function NewRoutineScreen({
   );
   const [toast, setToast] = useState<{
     message: string;
-    type: 'success' | 'error';
+    type: 'success' | 'error' | 'info';
   } | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState('');
+  // En el propio modal: el aviso flotante salía DETRÁS de él y no se leía.
+  const [importError, setImportError] = useState<string | null>(null);
+  // Días importados a la espera de confirmar que sustituyen a lo escrito.
+  const [pendingImport, setPendingImport] = useState<
+    NewRoutineDayForm[] | null
+  >(null);
+  // Salida pendiente de confirmar (Volver o ir a la Comunidad con algo escrito).
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   // Importar por ENLACE (el que viaja dentro del QR). Antes era una pantalla
   // completa que decía "escanea con la cámara" y luego ofrecía una caja de
   // pegar: el escaneo de verdad lo hace la cámara del sistema y entra por deep
@@ -166,28 +147,50 @@ export function NewRoutineScreen({
   // Día pendiente de confirmar su borrado (antes se quitaba sin preguntar).
   const [dayToDeleteId, setDayToDeleteId] = useState<string | null>(null);
 
-  const handleImportText = () => {
-    const parsed = buildDaysFromRoutineText(importText);
-    if (!parsed.length) {
-      setToast({
-        message: t('No se reconoció ninguna rutina en el texto'),
-        type: 'error',
-      });
-      return;
-    }
-    const limited = parsed.slice(0, MAX_ROUTINE_DAYS);
-    setDays(limited);
-    setShowImport(false);
+  // ¿Hay algo escrito en los días? Importar los sustituye enteros.
+  const daysHaveContent =
+    days.length > 1 ||
+    days.some((day) => !!day.title.trim() || day.exercises.length > 0);
+  const dirty =
+    daysHaveContent || !!routineName.trim() || !!routineDescription.trim();
+  // Salir con algo escrito se pregunta: el formulario no se guarda en ningún
+  // sitio y un "atrás" sin querer se llevaba la rutina entera.
+  const leave = (go: () => void) => {
+    if (dirty) setPendingLeave(() => go);
+    else go();
+  };
+  useBackIntercept(dirty, () => leave(onBack));
+
+  const applyImport = (imported: NewRoutineDayForm[]) => {
+    setDays(imported);
+    setPendingImport(null);
     setImportText('');
+    setLinkText('');
     setToast({
       message: t(
-        limited.length > 1 ? 'Importados {n} días' : 'Importado 1 día',
-        {
-          n: limited.length,
-        }
+        imported.length > 1 ? 'Importados {n} días' : 'Importado 1 día',
+        { n: imported.length }
       ),
       type: 'success',
     });
+  };
+  // Con días ya escritos se confirma antes de sustituirlos; el texto pegado se
+  // conserva hasta entonces, por si se cancela.
+  const requestImport = (imported: NewRoutineDayForm[]) => {
+    const limited = imported.slice(0, MAX_ROUTINE_DAYS);
+    setShowImport(false);
+    setShowLinkImport(false);
+    if (daysHaveContent) setPendingImport(limited);
+    else applyImport(limited);
+  };
+
+  const handleImportText = () => {
+    const parsed = buildDaysFromRoutineText(importText);
+    if (!parsed.length) {
+      setImportError(t('No se reconoció ninguna rutina en el texto'));
+      return;
+    }
+    requestImport(parsed);
   };
   // Enlace de rutina pegado a mano: mismo destino que el texto plano (rellenar
   // los días del formulario), y el mismo aviso si no se reconoce.
@@ -204,34 +207,21 @@ export function NewRoutineScreen({
       );
       return;
     }
-    setDays(
-      shared.days.slice(0, MAX_ROUTINE_DAYS).map((day) => ({
+    setLinkError(null);
+    requestImport(
+      shared.days.map((day) => ({
         id: generateId(),
         title: day.title,
         icon: day.icon,
         exercises: namedExercisesFromText(day.exercisesText),
       }))
     );
-    setShowLinkImport(false);
-    setLinkText('');
-    setLinkError(null);
-    setToast({
-      message: t(
-        shared.days.length > 1 ? 'Importados {n} días' : 'Importado 1 día',
-        { n: Math.min(shared.days.length, MAX_ROUTINE_DAYS) }
-      ),
-      type: 'success',
-    });
   };
 
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { bottom: floatingBackBottom, scrollBottomPadding } =
     getFloatingBackButtonMetrics(insets.bottom);
 
-  const isDayComplete = (day: NewRoutineDayForm) =>
-    !!day.title.trim() && day.exercises.some((ex) => ex.name.trim());
-
-  const canAddNewDay = useMemo(() => days.every(isDayComplete), [days]);
   // Primera carencia del formulario, para decirla en vivo bajo el CTA. Un
   // título vacío solo se marca en rojo cuando el día ya tiene ejercicios (si
   // no, el formulario recién abierto saldría en rojo antes de tocar nada).
@@ -246,7 +236,7 @@ export function NewRoutineScreen({
   }, [days]);
   const titleMissing = (day: NewRoutineDayForm) =>
     !day.title.trim() && day.exercises.some((ex) => ex.name.trim());
-  const canAddMoreDays = canAddNewDay && days.length < MAX_ROUTINE_DAYS;
+  const canAddMoreDays = !firstMissing && days.length < MAX_ROUTINE_DAYS;
 
   const updateDay = (
     dayId: string,
@@ -311,11 +301,30 @@ export function NewRoutineScreen({
       setToast({ message: t('Máximo 7 días'), type: 'error' });
       return;
     }
+    // Apagado pero vivo: antes no respondía y no se sabía qué esperaba.
+    if (firstMissing) {
+      setToast({ message: firstMissing, type: 'info' });
+      return;
+    }
 
     setDays((previous) => [
       ...previous,
       { id: generateId(), title: '', exercises: [] },
     ]);
+  };
+
+  // Copia un día al final: con frecuencia 2, el segundo de pierna sale del
+  // primero cambiando un par de ejercicios.
+  const handleDuplicateDay = (day: NewRoutineDayForm) => {
+    const title = copiedDayTitle(
+      day.title,
+      days.map((item) => item.title)
+    );
+    setDays((previous) => [...previous, { ...copyDay(day), title }]);
+    setToast({
+      message: t('Copiado como Día {n}', { n: days.length + 1 }),
+      type: 'success',
+    });
   };
 
   // Quitar un día se confirma antes, como en la ficha de una rutina guardada:
@@ -380,11 +389,7 @@ export function NewRoutineScreen({
         id: generateId(),
         name:
           routineName.trim() || `${t('Rutina')} ${existingRoutineCount + 1}`,
-        description:
-          routineDescription.trim() ||
-          (builtDays.length === 1
-            ? t('Rutina personalizada (1 día)')
-            : t('Rutina personalizada ({n} días)', { n: builtDays.length })),
+        description: routineDescription.trim() || undefined,
         // La rutina nueva queda "preparada", no activa: el reducer (ADD_ROUTINE
         // + syncActiveRoutine) mantiene la activa actual hasta que se registre
         // el primer entrenamiento en esta.
@@ -413,7 +418,6 @@ export function NewRoutineScreen({
   ) => {
     const accent = theme.colors.accentLine;
     const dayIcon = effectiveDayIcon(day);
-    const canRemoveThisDay = days.length > 1;
 
     return (
       <View
@@ -483,6 +487,7 @@ export function NewRoutineScreen({
             style={[styles.input, titleMissing(day) && styles.inputError]}
             placeholder={t('Ej: Push, Pierna, Torso…')}
             placeholderTextColor={theme.colors.textSecondary}
+            accessibilityLabel={t('Título del Día {n}', { n: index + 1 })}
             value={day.title}
             onChangeText={(value) => handleUpdateTitle(day.id, value)}
             maxLength={DAY_TITLE_MAX_LENGTH}
@@ -534,27 +539,17 @@ export function NewRoutineScreen({
           );
         })()}
 
-        {/* Quitar el día: rotulado y al pie del bloque, lejos del asa, igual
-            que en la ficha de una rutina guardada. Antes era una papelera
-            pegada a las flechas de ordenar y borraba sin preguntar. */}
-        {canRemoveThisDay && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.removeDayButton,
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={() => setDayToDeleteId(day.id)}
-            accessibilityRole="button"
-            accessibilityLabel={t('Quitar día')}
-          >
-            <MaterialCommunityIcons
-              name="trash-can-outline"
-              size={16}
-              color={theme.colors.error}
-            />
-            <Text style={styles.removeDayText}>{t('Quitar día')}</Text>
-          </Pressable>
-        )}
+        {/* Un día sin ejercicios no tiene nada que copiar. */}
+        <DayBlockActions
+          onDuplicate={
+            day.exercises.length > 0 && days.length < MAX_ROUTINE_DAYS
+              ? () => handleDuplicateDay(day)
+              : undefined
+          }
+          onRemove={
+            days.length > 1 ? () => setDayToDeleteId(day.id) : undefined
+          }
+        />
       </View>
     );
   };
@@ -627,7 +622,7 @@ export function NewRoutineScreen({
                 styles.qrButton,
                 pressed && styles.qrButtonPressed,
               ]}
-              onPress={onOpenCommunity}
+              onPress={() => leave(onOpenCommunity)}
               accessibilityRole="button"
               accessibilityLabel={t('Elegir una de la comunidad')}
             >
@@ -661,6 +656,7 @@ export function NewRoutineScreen({
                 n: existingRoutineCount + 1,
               })}
               placeholderTextColor={theme.colors.textSecondary}
+              accessibilityLabel={t('Nombre de la rutina')}
               value={routineName}
               onChangeText={setRoutineName}
               maxLength={ROUTINE_NAME_MAX_LENGTH}
@@ -671,6 +667,7 @@ export function NewRoutineScreen({
               style={styles.input}
               placeholder={t('Descripción (opcional)')}
               placeholderTextColor={theme.colors.textSecondary}
+              accessibilityLabel={t('Descripción (opcional)')}
               value={routineDescription}
               onChangeText={setRoutineDescription}
               maxLength={ROUTINE_DESCRIPTION_MAX_LENGTH}
@@ -701,10 +698,9 @@ export function NewRoutineScreen({
           <Pressable
             style={[styles.dayChip, !canAddMoreDays && styles.dayChipDisabled]}
             onPress={handleAddDay}
-            disabled={!canAddMoreDays}
             accessibilityRole="button"
             accessibilityLabel={t('Añadir día')}
-            accessibilityState={{ disabled: !canAddMoreDays }}
+            accessibilityHint={firstMissing ?? undefined}
           >
             <MaterialCommunityIcons
               name="plus-thick"
@@ -753,7 +749,10 @@ export function NewRoutineScreen({
         onLayout={onTopBarLayout}
       />
 
-      <FloatingBackButton onPress={onBack} bottom={floatingBackBottom} />
+      <FloatingBackButton
+        onPress={() => leave(onBack)}
+        bottom={floatingBackBottom}
+      />
 
       <AppModal
         visible={showImport}
@@ -762,7 +761,7 @@ export function NewRoutineScreen({
         icon="text-box-plus-outline"
         align="left"
         message={t(
-          'Un día por bloque (sepáralos con una línea en blanco). La primera línea es el nombre del día; debajo, un ejercicio por línea. Añade una "s" tras las reps para marcar segundos (ej: Plancha 3x30s).'
+          'Pégala como la tengas: cada día con su nombre ("Día 1: Empuje") y debajo un ejercicio por línea ("Press banca 4x8", "Plancha 3x30 s"). Después lo revisas todo antes de crearla.'
         )}
         footer={
           <View style={styles.modalButtons}>
@@ -787,13 +786,18 @@ export function NewRoutineScreen({
           style={styles.modalTextarea}
           multiline
           textAlignVertical="top"
-          placeholder={
-            'Push\nPress banca 4x6-8\nPress militar 3x8-10\n\nPull\nDominadas 4x8\nRemo 4x10-12'
-          }
+          placeholder={t(
+            'Día 1: Empuje\n- Press banca 4x6-8\n- Press militar 3x8-10\n\nDía 2: Tirón\n- Dominadas 4x8\n- Plancha 3x30 s'
+          )}
           placeholderTextColor={theme.colors.textSecondary}
+          accessibilityLabel={t('Texto de la rutina')}
           value={importText}
-          onChangeText={setImportText}
+          onChangeText={(value) => {
+            setImportText(value);
+            setImportError(null);
+          }}
         />
+        {!!importError && <Text style={styles.modalError}>{importError}</Text>}
       </AppModal>
 
       {/* Pegar el enlace de una rutina (el que viaja dentro del QR). El mensaje
@@ -835,6 +839,7 @@ export function NewRoutineScreen({
           textAlignVertical="top"
           placeholder="gymbro://import-routine?data=..."
           placeholderTextColor={theme.colors.textSecondary}
+          accessibilityLabel={t('Enlace de la rutina')}
           value={linkText}
           onChangeText={(value) => {
             setLinkText(value);
@@ -884,6 +889,30 @@ export function NewRoutineScreen({
         confirmLabel={t('Quitar')}
         onConfirm={() => dayToDeleteId && handleRemoveDay(dayToDeleteId)}
         onCancel={() => setDayToDeleteId(null)}
+      />
+
+      <ConfirmModal
+        visible={pendingImport !== null}
+        title={t('¿Sustituir lo que has escrito?')}
+        message={t(
+          'Los días de este formulario se cambian por los importados.'
+        )}
+        confirmLabel={t('Sustituir')}
+        onConfirm={() => pendingImport && applyImport(pendingImport)}
+        onCancel={() => setPendingImport(null)}
+      />
+
+      <ConfirmModal
+        visible={pendingLeave !== null}
+        title={t('¿Salir sin crear la rutina?')}
+        message={t('Se perderá lo que has escrito.')}
+        confirmLabel={t('Salir')}
+        cancelLabel={t('Seguir aquí')}
+        onConfirm={() => {
+          setPendingLeave(null);
+          pendingLeave?.();
+        }}
+        onCancel={() => setPendingLeave(null)}
       />
 
       {toast && (
@@ -945,24 +974,6 @@ const makeStyles = () =>
     dayDragHandle: {
       marginLeft: -theme.spacing.md,
       marginVertical: -theme.spacing.md,
-    },
-    // Quitar el día: rotulado y al pie del bloque, lejos del asa. Borrar un día
-    // se lleva sus ejercicios, así que pide confirmación (ConfirmModal).
-    removeDayButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 8,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.error,
-    },
-    removeDayText: {
-      color: theme.colors.error,
-      fontSize: 13,
-      fontWeight: '800',
-      lineHeight: 17,
     },
     dayTitleDisplay: {
       fontSize: 21,

@@ -59,8 +59,9 @@ APK de arriba.
 
 ## Medir rendimiento
 
-Frames del proceso con `gfxinfo` (release, sin Metro). El móvil garnet bloquea
-`adb shell input`: el recorrido lo hace la persona.
+Frames del proceso con `gfxinfo` (release, sin Metro). Si el móvil
+bloquea `adb shell input` (MIUI sin "Depuración USB (ajustes de seguridad)"),
+el recorrido lo hace la persona.
 
 ```powershell
 $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $p="com.tonigallego.gymbro"

@@ -91,6 +91,9 @@ export function TrendDelta({
           shrinkToFit && styles.textFit,
         ]}
         shrinkToFit={shrinkToFit}
+        // Siempre va al lado de otra cosa (un título, unos días): más grande
+        // que esto la pisa.
+        maxFontSizeMultiplier={1.2}
         accessibilityLabel={spoken}
       />
     </View>

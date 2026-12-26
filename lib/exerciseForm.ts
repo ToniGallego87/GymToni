@@ -40,18 +40,8 @@ export const MAX_IMPORTED_EXERCISES_PER_DAY = 40;
 /** Días de una rutina: crear, importar por texto y por enlace/QR. */
 export const MAX_ROUTINE_DAYS = 7;
 
-// Formato con corchetes ("Press banca [4x6-8]").
-const EXERCISE_LINE_REGEX = /^(.*?)\s*\[(\d+)\s*x\s*([^\]]+)\]\s*$/i;
-// Formato plano: nombre + separador (raya o espacios) + [series x] reps. La reps
-// admite rango ("6-8") y una "s" final opcional para segundos ("30s", "20-30s").
-const EXERCISE_PLAIN_REGEX =
-  /^(.+?)\s*(?:[—–]\s*|\s+)(?:(\d+)\s*[x×]\s*)?(\d+(?:-\d+)?\s*(?:s|seg|sec)?)\s*$/i;
 // Unidad de tiempo al final de las reps ("30s", "20-30 seg").
 const SECONDS_SUFFIX_REGEX = /\s*(s|seg|sec)\s*$/i;
-// Etiqueta de GIF asignado al final de la línea ("Press banca [4x6-8] {#0025}").
-// Fija el ejercicio del catálogo para que su GIF viaje al compartir/importar.
-const CATALOG_TAG_REGEX = /\s*\{#([0-9A-Za-z_-]+)\}\s*$/;
-
 function clampSets(sets: number): number {
   return Math.min(MAX_SETS, Math.max(MIN_SETS, sets));
 }
@@ -60,7 +50,8 @@ export function createEmptyExercise(): ExerciseForm {
   return { id: generateId(), name: '', sets: 3, reps: '10-12', unit: 'reps' };
 }
 
-// Construye una fila a partir de nombre + series + reps (string), detectando segundos.
+// Construye una fila a partir de nombre + series + reps (string), separando la
+// unidad. La "s" solo es de segundos detrás de una cifra: la de "8 reps" no.
 export function makeExercise(
   name: string,
   setsRaw: string,
@@ -71,9 +62,11 @@ export function makeExercise(
   let reps = repsRaw.trim();
   let unit: RepUnit = 'reps';
 
-  if (/(s|seg|sec)\b/i.test(reps)) {
+  if (/\d\s*(s|segs?|secs?|segundos?|seconds?)\b/i.test(reps)) {
     unit = 'seg';
-    reps = reps.replace(/\s*(s|seg|sec)\b/i, '').trim();
+    reps = reps.replace(/\s*(s|segs?|secs?|segundos?|seconds?)\b/i, '').trim();
+  } else {
+    reps = reps.replace(/\s*(reps?|repeticiones|repetitions)\b\.?/i, '').trim();
   }
 
   return {
@@ -84,46 +77,6 @@ export function makeExercise(
     unit,
     catalogId: catalogId && truncateText(catalogId, CATALOG_ID_MAX_LENGTH),
   };
-}
-
-// Convierte una línea importada en una fila estructurada. Acepta "Nombre [4x6-8]",
-// "Nombre 4x6-8" o solo "Nombre", con una etiqueta opcional de GIF asignado
-// ("… {#0025}") que sobrevive al round-trip de compartir/importar.
-export function parseImportedExercise(line: string): ExerciseForm {
-  const tag = line.match(CATALOG_TAG_REGEX);
-  const catalogId = tag?.[1];
-  const trimmed = line.replace(CATALOG_TAG_REGEX, '').trim();
-
-  const bracket = trimmed.match(EXERCISE_LINE_REGEX);
-  if (bracket)
-    return makeExercise(bracket[1], bracket[2], bracket[3], catalogId);
-
-  const plain = trimmed.match(EXERCISE_PLAIN_REGEX);
-  if (plain && plain[3]) {
-    const name = plain[1].replace(/[—–]\s*$/, '').trim();
-    return makeExercise(name, plain[2] ?? '3', plain[3], catalogId);
-  }
-
-  return {
-    id: generateId(),
-    name: truncateText(trimmed, EXERCISE_NAME_MAX_LENGTH),
-    sets: 3,
-    reps: '10-12',
-    unit: 'reps',
-    catalogId: catalogId && truncateText(catalogId, CATALOG_ID_MAX_LENGTH),
-  };
-}
-
-export function buildExercisesFromText(exercisesText: string): ExerciseForm[] {
-  const exercises = exercisesText
-    .replace(/\r/g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, MAX_IMPORTED_EXERCISES_PER_DAY)
-    .map(parseImportedExercise);
-
-  return exercises.length ? exercises : [createEmptyExercise()];
 }
 
 // targetReps que entiende el resto de la app: añade la unidad de segundos.

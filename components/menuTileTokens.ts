@@ -7,8 +7,8 @@ import { theme } from '@lib/theme';
 
 /** Separación entre casillas de la misma fila. */
 export const MENU_TILE_GAP = 12;
-/** Margen a los lados de la fila: el cuadrado es algo menor que el tercio. */
-export const MENU_TILE_INSET = 8;
+/** Margen a los lados de la fila: ninguno, a ras con las tarjetas de encima. */
+export const MENU_TILE_INSET = 0;
 /** Aire interior de la casilla. */
 export const MENU_TILE_PADDING = 8;
 /** Casillas por fila. */

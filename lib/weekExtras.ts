@@ -72,7 +72,7 @@ export function computeWeekExtras({
     const routineLogs = logs.filter(
       (log) => log.routineId === routineId && !log.cardioOnly
     );
-    const blocks = groupLogsIntoWeekBlocks(routineLogs, (log) => log.dayId);
+    const blocks = groupLogsIntoWeekBlocks(routineLogs);
     for (const [key, blockLogs] of Object.entries(blocks)) {
       const last = blockLogs.map(logDateKey).sort().pop();
       if (!last) continue;
@@ -129,7 +129,8 @@ export function computeWeekExtras({
   );
   const badgesByThen = badges.filter(
     (b) =>
-      b.unlocked && (isLatestWeek || (!!b.unlockedAt && b.unlockedAt <= weekEnd))
+      b.unlocked &&
+      (isLatestWeek || (!!b.unlockedAt && b.unlockedAt <= weekEnd))
   ).length;
 
   return {

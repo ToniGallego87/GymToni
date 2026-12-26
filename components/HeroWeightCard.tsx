@@ -1,29 +1,15 @@
 import { subscribeTheme } from '@lib/themeStore';
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import Animated, {
-  SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import Svg, { Circle, Polyline } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { fmtNum, t } from '@lib/i18n';
-import { HERO_CARD_HEIGHT } from './HeroCard';
-
-// Sangría lateral de la fila de datos: la misma que tenía cuando la tarjeta
-// vivía en el carrusel de la hero, para no mover nada al retirarlo.
-const STATS_ROW_INSET = 26;
-
-// A partir de cuántos pesos del histórico tiene sentido dibujar la evolución, y
-// cuántos de los últimos se pintan como máximo.
-const MIN_POINTS_FOR_CHART = 3;
-const MAX_POINTS = 8;
-
-const CHART_HEIGHT = 36;
 
 interface HeroWeightCardProps {
   /** Peso vigente (kg) o null si aún no se ha indicado ninguno. */
@@ -32,14 +18,6 @@ interface HeroWeightCardProps {
   history: number[];
   /** Abre la edición del peso. */
   onPress: () => void;
-  /** Escala de pulsación del carrusel: si viene, escala él el conjunto. */
-  pressScale?: SharedValue<number>;
-  /**
-   * Fuera del carrusel (pantalla Peso): la tarjeta se ajusta a su contenido en
-   * vez de a la altura fija de las hero de Inicio, y no pinta la sparkline (la
-   * gráfica con fechas va debajo, en la pantalla).
-   */
-  compact?: boolean;
   /** Línea al pie ("Actualizado hace 3 días"); en ámbar si `warning`. */
   footer?: { icon: string; text: string; warning?: boolean };
 }
@@ -47,93 +25,20 @@ interface HeroWeightCardProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
- * Gráfica de línea de los últimos pesos. El dominio se ajusta al rango real con
- * un margen (los pesos varían poco: partir de 0 aplanaría la línea) y el último
- * punto se marca más grueso por ser el vigente.
- */
-function WeightSparkline({ values }: { values: number[] }) {
-  const [width, setWidth] = useState(0);
-
-  const padding = { top: 8, right: 6, bottom: 8, left: 6 };
-  const plotWidth = width - padding.left - padding.right;
-  const plotHeight = CHART_HEIGHT - padding.top - padding.bottom;
-
-  const maxVal = Math.max(...values);
-  const minVal = Math.min(...values);
-  // Si todos los pesos son iguales el rango es 0: se centra la línea.
-  const span = maxVal - minVal;
-  const margin = span > 0 ? span * 0.25 : 0.5;
-  const domainMin = minVal - margin;
-  const domainMax = maxVal + margin;
-
-  const getX = (i: number) =>
-    padding.left +
-    (values.length === 1
-      ? plotWidth / 2
-      : (i * plotWidth) / (values.length - 1));
-  const getY = (value: number) =>
-    padding.top +
-    ((domainMax - value) / (domainMax - domainMin || 1)) * plotHeight;
-
-  return (
-    <View
-      style={styles.chartWrap}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-    >
-      {width > 0 && (
-        <Svg width={width} height={CHART_HEIGHT}>
-          <Polyline
-            points={values.map((v, i) => `${getX(i)},${getY(v)}`).join(' ')}
-            fill="none"
-            stroke={theme.colors.onGold}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity={0.9}
-          />
-          {values.map((v, i) => {
-            const isLast = i === values.length - 1;
-            return (
-              <Circle
-                key={i}
-                cx={getX(i)}
-                cy={getY(v)}
-                r={isLast ? 4 : 2.5}
-                fill={theme.colors.onGold}
-                opacity={isLast ? 1 : 0.55}
-              />
-            );
-          })}
-        </Svg>
-      )}
-    </View>
-  );
-}
-
-/**
- * Estado de la hero card de Cardio dedicado al peso corporal: muestra el peso
- * vigente, al pulsar abre su edición y, si hay histórico suficiente, dibuja la
- * evolución de los últimos pesos. Comparte frame (gradiente dorado, márgenes y
- * altura) con HeroCard, de la que es hermana.
+ * Peso vigente en la pantalla Peso; al pulsarla se edita. Comparte marco (oro y
+ * márgenes) con HeroCard, de la que es hermana, pero se ajusta a su contenido:
+ * la evolución con fechas va debajo, en su propia gráfica.
  */
 export function HeroWeightCard({
   weight,
   history,
   onPress,
-  pressScale,
-  compact = false,
   footer,
 }: HeroWeightCardProps) {
-  const localScale = useSharedValue(1);
-  const scale = pressScale ?? localScale;
-
-  // Suelta, la tarjeta se escala a sí misma; en un carrusel escala el conjunto.
+  const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pressScale ? 1 : localScale.value }],
+    transform: [{ scale: scale.value }],
   }));
-
-  const points = history.slice(-MAX_POINTS);
-  const hasChart = !compact && points.length >= MIN_POINTS_FOR_CHART;
 
   // Bajo el peso: la diferencia con el anterior del histórico (o la invitación a
   // indicarlo si aún no hay ninguno).
@@ -167,7 +72,7 @@ export function HeroWeightCard({
         colors={theme.gradients.primary}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={[styles.gradient, compact && styles.gradientCompact]}
+        style={styles.gradient}
       >
         <LinearGradient
           colors={theme.gradients.sheen}
@@ -191,15 +96,6 @@ export function HeroWeightCard({
             <Text style={styles.mainUnit}>kg</Text>
           </View>
           <Text style={styles.subline}>{subline}</Text>
-
-          {hasChart && (
-            <View style={styles.chartBlock}>
-              <WeightSparkline values={points} />
-              <Text style={styles.chartLabel}>
-                {t('Últimos {n} registros', { n: points.length })}
-              </Text>
-            </View>
-          )}
 
           {!!footer && (
             <View style={styles.footerRow}>
@@ -232,25 +128,15 @@ export function HeroWeightCard({
 const makeStyles = () =>
   StyleSheet.create({
     wrapper: {
-      marginHorizontal: theme.spacing.md,
-      marginBottom: theme.spacing.md,
       borderRadius: theme.borderRadius.lg,
       ...theme.shadow.card,
     },
     gradient: {
       borderRadius: theme.borderRadius.lg,
       paddingHorizontal: 20,
-      // El extra de abajo sube el bloque dentro de la altura fija de la hero.
-      paddingTop: 14,
-      paddingBottom: 24,
-      height: HERO_CARD_HEIGHT,
+      paddingVertical: 12,
       justifyContent: 'center',
       overflow: 'hidden',
-    },
-    gradientCompact: {
-      height: undefined,
-      paddingTop: 12,
-      paddingBottom: 12,
     },
     footerRow: {
       marginTop: 8,
@@ -323,25 +209,6 @@ const makeStyles = () =>
       textAlign: 'center',
       color: theme.colors.onGold,
       opacity: 0.85,
-    },
-    chartBlock: {
-      marginTop: 4,
-      paddingTop: 4,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.onGoldVeil,
-      // Sangría de la fila de datos dentro del oro (heredada de cuando la
-      // tarjeta compartía carrusel y dejaba sitio a sus flechas).
-      marginHorizontal: STATS_ROW_INSET,
-    },
-    chartWrap: {
-      height: CHART_HEIGHT,
-    },
-    chartLabel: {
-      fontSize: 11,
-      fontWeight: '600',
-      textAlign: 'center',
-      color: theme.colors.onGold,
-      opacity: 0.7,
     },
   });
 

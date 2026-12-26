@@ -75,6 +75,7 @@ export function FollowingScreen({
   // entre la rueda y los datos.
   const [loading, setLoading] = useState(true);
   const [privateNotice, setPrivateNotice] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // Subtítulo de la barra: el recuento en cuanto hay lista, y qué es la lista
   // mientras carga o si está vacía (el cuerpo ya se encarga de ese caso).
@@ -120,6 +121,7 @@ export function FollowingScreen({
     } else {
       setLoading(true);
     }
+    setFailed(false);
     try {
       const rows =
         mode === 'followers'
@@ -131,8 +133,9 @@ export function FollowingScreen({
       listCache.set(key, rows);
       writeSocialCache(key, rows, user.id);
     } catch {
-      // Silencioso: si falla se queda lo que hubiera (la copia de la última
-      // visita, o la lista vacía en la primera).
+      // Si falla se queda la copia de la última visita; sin ella se dice, que
+      // un "aún no te sigue nadie" no era verdad.
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -165,6 +168,17 @@ export function FollowingScreen({
           <View style={styles.loadingBox}>
             <ActivityIndicator color={theme.colors.primary} />
             <Text style={styles.muted}>{t('Cargando…')}</Text>
+          </View>
+        ) : profiles.length === 0 && failed ? (
+          <View style={styles.failedBox}>
+            <Text style={styles.muted}>
+              {t('No se ha podido cargar la lista.')}
+            </Text>
+            <Button
+              title={t('Reintentar')}
+              onPress={load}
+              variant="secondary"
+            />
           </View>
         ) : profiles.length === 0 ? (
           <Text style={styles.muted}>
@@ -296,6 +310,9 @@ const makeStyles = () =>
     pressed: { opacity: 0.6 },
     muted: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 },
     // Mismo bloque de carga que el tablón: la rueda y su rótulo, centrados.
+    failedBox: {
+      gap: 12,
+    },
     loadingBox: { alignItems: 'center', gap: 10, paddingVertical: 28 },
   });
 

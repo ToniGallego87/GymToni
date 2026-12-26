@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, unstable_batchedUpdates } from 'react-native';
-import { WeightSegment } from './cardio';
+import {
+  isValidBodyWeight,
+  WeightSegment,
+  withBodyWeight,
+  withoutBodyWeight,
+} from './cardio';
 import { getCardioWeightHistory, setCardioWeightHistory } from './storage';
-import { REST_TIMER_CHANNEL_ID } from './restTimerStore';
+import { ensureReminderChannel, REMINDER_CHANNEL_ID } from './workoutReminder';
 import { theme } from './theme';
 import { t } from './i18n';
 
@@ -21,7 +26,7 @@ const Notifications: typeof import('expo-notifications') | null =
 // dentro de Cardio, actualizarlo desde Perfil dejaba la pestaña con el peso
 // viejo hasta reiniciar la app.
 
-/** Un día en ms: el umbral con el que un peso nuevo abre tramo o corrige el actual. */
+/** Un día en ms. */
 const DAY_MS = 24 * 3600 * 1000;
 
 /** A partir de cuándo se considera que el peso se ha quedado viejo. */
@@ -88,13 +93,21 @@ export function lastWeightSetAt(
   return list.length ? list[list.length - 1].setAt : null;
 }
 
-/** Días desde la última vez que se anotó el peso (null si no hay ninguno). */
+/**
+ * Días del calendario desde la última vez que se anotó el peso (null si no hay
+ * ninguno): lo de anoche es "ayer" aunque no hayan pasado 24 horas.
+ */
 export function daysSinceWeightUpdate(
   list: WeightSegment[] = segments
 ): number | null {
   const at = lastWeightSetAt(list);
   if (at == null) return null;
-  return Math.floor((Date.now() - at) / DAY_MS);
+  const midnight = (ts: number) => new Date(ts).setHours(0, 0, 0, 0);
+  // Redondeado: el día del cambio de hora dura 23 o 25 horas.
+  return Math.max(
+    0,
+    Math.round((midnight(Date.now()) - midnight(at)) / DAY_MS)
+  );
 }
 
 /** Carga el histórico una sola vez por arranque. */
@@ -126,31 +139,20 @@ export async function reloadBodyWeight(): Promise<void> {
   await cancelStaleWeightNotification();
 }
 
-/**
- * Anota un peso nuevo. Dentro del mismo día CORRIGE el tramo en curso (te has
- * pesado dos veces, no has cambiado de peso); pasado un día abre tramo nuevo,
- * que es lo que hace que los cardios ya registrados conserven el peso que
- * tenías entonces.
- */
+/** Anota un peso nuevo, o corrige el de hoy (ver `withBodyWeight`). */
 export async function saveBodyWeight(weight: number): Promise<void> {
-  if (!Number.isFinite(weight) || weight <= 0) return;
+  if (!isValidBodyWeight(weight)) return;
+  await persistSegments(withBodyWeight(segments, weight, Date.now()));
+}
 
-  const now = Date.now();
-  let next: WeightSegment[];
+/** Quita del histórico un peso mal apuntado (ver `withoutBodyWeight`). */
+export async function removeBodyWeight(setAt: number): Promise<void> {
+  await persistSegments(withoutBodyWeight(segments, setAt));
+}
 
-  if (segments.length === 0) {
-    // Primer peso: cubre también todo lo anterior (appliesFrom 0).
-    next = [{ weight, appliesFrom: 0, setAt: now }];
-  } else {
-    const last = segments[segments.length - 1];
-    next =
-      now - last.setAt < DAY_MS
-        ? [...segments.slice(0, -1), { ...last, weight, setAt: now }]
-        : [...segments, { weight, appliesFrom: now, setAt: now }];
-  }
-
+async function persistSegments(next: WeightSegment[]): Promise<void> {
   publish(next);
-  // El aviso de "peso viejo" deja de tener sentido en cuanto se actualiza.
+  // El aviso de "peso viejo" deja de tener sentido en cuanto se toca.
   await cancelStaleWeightNotification();
   try {
     await setCardioWeightHistory(next);
@@ -194,6 +196,7 @@ export async function maybeNotifyStaleWeight(): Promise<void> {
     if (Date.now() - lastNotified < NOTIFY_EVERY_DAYS * DAY_MS) return;
 
     await cancelStaleWeightNotification();
+    await ensureReminderChannel();
 
     const id = await Notifications.scheduleNotificationAsync({
       content: {
@@ -209,7 +212,9 @@ export async function maybeNotifyStaleWeight(): Promise<void> {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(Date.now() + NOTIFY_DELAY_MS),
-        channelId: REST_TIMER_CHANNEL_ID,
+        // El de los recordatorios, no el del descanso (que suena a tope y se
+        // salta "No molestar").
+        channelId: REMINDER_CHANNEL_ID,
       },
     });
 

@@ -3,10 +3,21 @@ import React, {
   forwardRef,
   ReactNode,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from 'react';
-import { LayoutChangeEvent, ScrollViewProps, StyleSheet } from 'react-native';
+import {
+  Keyboard,
+  LayoutChangeEvent,
+  Platform,
+  ScrollView,
+  ScrollViewProps,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -34,6 +45,8 @@ const PULL_TRIGGER = 30;
 // píxeles físicos y la altura del contenido puede llevar decimales, así que la
 // igualdad exacta fallaba (tras crecer la lista ya no dejaba estirar por abajo).
 const EDGE_TOLERANCE = 2;
+// Aire entre el campo con el foco y el teclado.
+const KEYBOARD_GAP = 16;
 
 export interface StretchScrollViewProps extends ScrollViewProps {
   children?: ReactNode;
@@ -42,6 +55,11 @@ export interface StretchScrollViewProps extends ScrollViewProps {
    * final (el "tirar para cargar más"). Una vez por gesto.
    */
   onPullPastEnd?: () => void;
+  /**
+   * Android: lo que debe verse por debajo del campo con el foco al abrir el
+   * teclado. El registro pide más, para que asome "Añadir serie".
+   */
+  keyboardGap?: number;
 }
 
 export const StretchScrollView = forwardRef<
@@ -54,6 +72,8 @@ export const StretchScrollView = forwardRef<
     onContentSizeChange,
     contentContainerStyle,
     onPullPastEnd,
+    keyboardGap = KEYBOARD_GAP,
+    style,
     ...props
   },
   ref
@@ -76,6 +96,61 @@ export const StretchScrollView = forwardRef<
   pullRef.current = onPullPastEnd;
   const firePullPastEnd = useCallback(() => pullRef.current?.(), []);
   const listensPull = !!onPullPastEnd;
+
+  // Android va a pantalla completa y ahí el sistema ya NO encoge la ventana al
+  // abrir el teclado (`adjustResize` no hace nada): tapaba la nota de la sesión
+  // o los comentarios y se escribía a ciegas. La lista que tiene el campo se
+  // queda sin el trozo tapado y lo sube a la vista.
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const keyboardOpen = useRef(false);
+
+  // Dónde está el campo con el foco dentro de ESTA lista (si es de otra
+  // pantalla o de un modal, no se llama).
+  const measureFocused = useCallback(
+    (onBottom: (bottom: number) => void) => {
+      const scroll = scrollRef.current as unknown as ScrollView | null;
+      const input = TextInput.State.currentlyFocusedInput();
+      if (!scroll || !input) return;
+      input.measureLayout(
+        scroll.getInnerViewNode(),
+        (_x, y, _width, height) => onBottom(y + height),
+        () => {}
+      );
+    },
+    [scrollRef]
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      const keyboardTop = event.endCoordinates.screenY;
+      measureFocused(() => {
+        (scrollRef.current as unknown as View | null)?.measure(
+          (_x, _y, _width, height, _pageX, pageY) => {
+            keyboardOpen.current = true;
+            setKeyboardOverlap(Math.max(0, pageY + height - keyboardTop));
+          }
+        );
+      });
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardOpen.current = false;
+      setKeyboardOverlap(0);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, [measureFocused, scrollRef]);
+
+  const revealFocused = (viewport: number) => {
+    measureFocused((bottom) => {
+      const target = bottom + keyboardGap - viewport;
+      if (target > scrollOffset.value) {
+        scrollRef.current?.scrollTo({ y: target, animated: true });
+      }
+    });
+  };
 
   // Gesto nativo del propio scroll: se compone como simultáneo para que el
   // scroll normal siga funcionando mientras leemos el desplazamiento del dedo.
@@ -137,12 +212,18 @@ export const StretchScrollView = forwardRef<
         contentContainerStyle={styles.grow}
         scrollEventThrottle={16}
         // iOS: con el teclado abierto, el contenido gana su alto por debajo y
-        // la casilla con el foco sube a la vista (en Android lo hace
-        // `adjustResize`, y la prop no existe). Sin esto el teclado tapaba el
-        // login, los comentarios, el peso y las casillas del registro.
+        // la casilla con el foco sube a la vista (en Android la prop no existe:
+        // lo hace `keyboardOverlap`). Sin esto el teclado tapaba el login, los
+        // comentarios, el peso y las casillas del registro.
         automaticallyAdjustKeyboardInsets
+        style={[
+          style,
+          keyboardOverlap > 0 && { marginBottom: keyboardOverlap },
+        ]}
         onLayout={(e: LayoutChangeEvent) => {
-          containerHeight.value = e.nativeEvent.layout.height;
+          const { height } = e.nativeEvent.layout;
+          containerHeight.value = height;
+          if (keyboardOpen.current) revealFocused(height);
           onLayout?.(e);
         }}
         onContentSizeChange={(w: number, h: number) => {

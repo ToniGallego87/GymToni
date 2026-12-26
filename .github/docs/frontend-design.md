@@ -19,7 +19,11 @@ se aplica **en caliente**: `theme` es un singleton que se muta (`setThemeMode` �
 cada componente para que recalcule sus `styles` vía `makeStyles()`; no hace falta
 relanzar el bundle. El IDIOMA sigue el mismo patrón (`lib/i18n.ts`: `language`/
 `dateLocale`/`decimalSeparator` como bindings vivos + `useLanguageVersion` en la
-raíz), así que también se cambia en caliente.
+raíz), así que también se cambia en caliente. El ajuste tiene tres valores:
+oscuro, claro y automático (sigue al móvil).
+Ojo con lo memoizado: un `useMemo` o una caché que guarde textos traducidos o
+colores lleva `useLanguageVersion()` / `useThemeVersion()` en sus dependencias; si
+no, se queda en el idioma o el tema anterior hasta reiniciar.
 **Ningún hex suelto en pantallas/componentes**: los valores hex viven en
 `lib/theme.ts` y `components/glassTokens.ts`. La única excepción es el
 destello de `components/LevelPill.tsx` (`flash`), que necesita un blanco
@@ -141,7 +145,11 @@ No duplicar estos tríos: consumir siempre `theme.gradients.*`.
 - **`AppModal`** — carpintería común de TODA superficie modal: overlay
   `colors.overlay`, tarjeta surface centrada (max 340), título con icono, cuerpo
   y pie de `Button`. `ConfirmModal` es su especialización. Nunca montar un
-  `Modal` + overlay a mano.
+  `Modal` + overlay a mano. El cuerpo hace scroll si no cabe (no metas otro
+  scroll dentro sin alto propio) y sube con el teclado.
+- **Letra grande del sistema** — comprobar cada pantalla a 1,5×. Lo que va en un
+  hueco fijo (cifras de tarjeta, celdas, pestañas, etiquetas de casilla) lleva
+  `maxFontSizeMultiplier` (1,15–1,3); el texto corrido, nunca.
   - _Excepción documentada:_ **`ExercisePickerModal`** monta su propio `Modal` a
     pantalla completa a propósito. Es un buscador del catálogo (input de
     búsqueda + `SegmentedFilter` + `FlatList` virtualizada de cientos de

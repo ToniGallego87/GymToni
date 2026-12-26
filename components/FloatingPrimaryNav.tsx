@@ -153,6 +153,9 @@ export function FloatingPrimaryNav({
               // encogen lo justo para caber en su celda en vez de truncarse.
               adjustsFontSizeToFit
               minimumFontScale={0.8}
+              // Con la letra del sistema grande no bastaba con encoger y se
+              // cortaban ("Calendari"): la celda no puede crecer.
+              maxFontSizeMultiplier={1.15}
             >
               {item.label}
             </Text>

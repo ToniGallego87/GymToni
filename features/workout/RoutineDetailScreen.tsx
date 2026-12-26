@@ -13,6 +13,7 @@ import {
   Button,
   ConfirmModal,
   DayAccentIcon,
+  DayBlockActions,
   ExerciseEditorModal,
   ExerciseTileGrid,
   exerciseTilesFromForms,
@@ -55,17 +56,21 @@ import {
 import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
 import { exerciseKeysWithEvolution } from '@lib/exerciseProgress';
-import { generateId } from '@lib/utils';
+import { generateId, moveRow } from '@lib/utils';
 import { detectGymIcon } from '@lib/gymIcons';
 import {
   archiveDay,
   communitySourceOf,
+  copiedDayTitle,
+  copyDay,
+  dayTitle,
   countRoutineSets,
   duplicateRoutine,
   exerciseCountText,
   isLinkedRoutine,
   routineAuthorId,
   routineIntensity,
+  renumberDays,
   restoreArchivedDay,
   routineHasWorkouts,
   routineStatus,
@@ -398,8 +403,10 @@ export function RoutineDetailScreen({
   // otra persona arrastra el crédito: su ficha dirá de quién salió.
   const handleDuplicate = () => {
     setShowDuplicateModal(false);
+    // Con la edición a medias, lo editado va en la original y en la copia.
+    if (isEditing) commitAllDrafts();
     const copy = duplicateRoutine(
-      currentRoutine,
+      routineWithDrafts(),
       state.routines.map((r) => r.name)
     );
     dispatch({ type: 'ADD_ROUTINE', payload: copy });
@@ -557,7 +564,7 @@ export function RoutineDetailScreen({
   const handleOpenDayModal = (dayId: string) => {
     const day = currentRoutine.days.find((d) => d.id === dayId);
     if (!day) return;
-    const title = getDisplayDayName(day.name);
+    const title = dayTitle(day.name);
     const icon = resolveDayIcon(day.emoji, day.name);
     setDayNameInput(title);
     setDayIconDraft(icon);
@@ -679,49 +686,44 @@ export function RoutineDetailScreen({
   // cada fila viaja intacto (ver buildWorkoutExercises), así que el historial
   // sigue apuntando a su ejercicio.
   const moveExerciseTo = (day: WorkoutDay, from: number, to: number) => {
-    updateDayRows(
-      day,
-      (rows) => {
-        if (from === to || from < 0 || to < 0 || from >= rows.length) {
-          return rows;
-        }
-        const next = [...rows];
-        const [moved] = next.splice(from, 1);
-        next.splice(Math.min(to, next.length), 0, moved);
-        return next;
-      },
-      true
-    );
+    updateDayRows(day, (rows) => moveRow(rows, from, to), true);
   };
-
-  // Renumera los días tras reordenar o borrar: `dayNumber` y el prefijo "Día N"
-  // del nombre embeben el número (ver getDisplayDayName). El id de cada día no
-  // cambia, así que los logs (que apuntan por `dayId`) siguen a su día.
-  const renumberDays = (days: typeof currentRoutine.days) =>
-    days.map((day, index) => {
-      const title = getDisplayDayName(day.name);
-      const number = index + 1;
-      return {
-        ...day,
-        dayNumber: number,
-        name: title
-          ? `${t('Día')} ${number} - ${title}`
-          : `${t('Día')} ${number}`,
-      };
-    });
 
   // Arrastre por el asa: el día `from` cae en el hueco `to` y los demás se
   // corren (nada se intercambia). Los ids viajan intactos, así que el historial
   // de cada día sigue apuntando al suyo; solo cambia el número que llevan.
   const handleMoveDayTo = (from: number, to: number) => {
-    const days = currentRoutine.days;
-    if (from === to || from < 0 || to < 0 || from >= days.length) return;
-    const next = [...days];
-    const [moved] = next.splice(from, 1);
-    next.splice(Math.min(to, next.length), 0, moved);
+    const next = moveRow(currentRoutine.days, from, to);
+    if (next === currentRoutine.days) return;
     dispatch({
       type: 'UPDATE_ROUTINE',
       payload: { ...currentRoutine, days: renumberDays(next) },
+    });
+  };
+
+  // Copia un día al final, abierto para cambiar lo que haga falta. Parte de lo
+  // que se está viendo: el `dispatch` del último cambio puede no haber llegado.
+  const handleDuplicateDay = (dayId: string) => {
+    const routineNow = routineWithDrafts();
+    const day = routineNow.days.find((d) => d.id === dayId);
+    if (!day || !canAddDay) return;
+    const number = routineNow.days.length + 1;
+    const title = copiedDayTitle(
+      dayTitle(day.name),
+      routineNow.days.map((d) => dayTitle(d.name))
+    );
+    const copy: WorkoutDay = { ...copyDay(day), name: title };
+    dispatch({
+      type: 'UPDATE_ROUTINE',
+      payload: {
+        ...routineNow,
+        days: renumberDays([...routineNow.days, copy]),
+      },
+    });
+    setExpandedDayIds((previous) => new Set(previous).add(copy.id));
+    setToast({
+      message: t('Copiado como Día {n}', { n: number }),
+      type: 'success',
     });
   };
 
@@ -954,27 +956,14 @@ export function RoutineDetailScreen({
               );
             })()}
 
-            {/* Borrar el día, con rótulo y apartado de las flechas: antes
-                  era una papelera pegada a ellas, y borrar un día se lleva
-                  por delante su historial. */}
-            {canDeleteDay && (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.removeDayButton,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={() => setDayToDeleteId(day.id)}
-                accessibilityRole="button"
-                accessibilityLabel={t('Quitar día')}
-              >
-                <MaterialCommunityIcons
-                  name="trash-can-outline"
-                  size={16}
-                  color={theme.colors.error}
-                />
-                <Text style={styles.removeDayText}>{t('Quitar día')}</Text>
-              </Pressable>
-            )}
+            <DayBlockActions
+              onDuplicate={
+                canAddDay ? () => handleDuplicateDay(day.id) : undefined
+              }
+              onRemove={
+                canDeleteDay ? () => setDayToDeleteId(day.id) : undefined
+              }
+            />
           </Animated.View>
         ) : (
           <Animated.View entering={fadeIn}>
@@ -1099,13 +1088,21 @@ export function RoutineDetailScreen({
           <View style={styles.infoStats}>
             <View style={styles.infoStat}>
               <Text style={styles.infoStatValue}>{totalExercises}</Text>
-              <Text style={styles.infoStatLabel} numberOfLines={1}>
+              <Text
+                style={styles.infoStatLabel}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+              >
                 {t('ejercicios')}
               </Text>
             </View>
             <View style={styles.infoStat}>
               <Text style={styles.infoStatValue}>{totalSets}</Text>
-              <Text style={styles.infoStatLabel} numberOfLines={1}>
+              <Text
+                style={styles.infoStatLabel}
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.3}
+              >
                 {t('series / semana')}
               </Text>
             </View>
@@ -1114,7 +1111,11 @@ export function RoutineDetailScreen({
                 <View style={styles.infoStatPillWrap}>
                   <RoutineIntensityPill level={routineIntensity(totalSets)} />
                 </View>
-                <Text style={styles.infoStatLabel} numberOfLines={1}>
+                <Text
+                  style={styles.infoStatLabel}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                >
                   {t('intensidad')}
                 </Text>
               </View>
@@ -1729,6 +1730,7 @@ export function RoutineDetailScreen({
           { name: currentRoutine.name }
         )}
         confirmLabel={t('Duplicar')}
+        confirmVariant="primary"
         onConfirm={handleDuplicate}
         onCancel={() => setShowDuplicateModal(false)}
       />
@@ -1815,6 +1817,7 @@ const makeStyles = () =>
       justifyContent: 'center',
     },
     infoStatLabel: {
+      textAlign: 'center',
       fontSize: 11,
       fontWeight: '700',
       color: theme.colors.textSecondary,
@@ -1998,25 +2001,6 @@ const makeStyles = () =>
       borderWidth: 1,
       borderColor: theme.colors.primaryLine,
       backgroundColor: theme.colors.surface,
-    },
-    // Quitar el día: rotulado y al pie del bloque, lejos de las flechas. Lo
-    // saca del plan (con entrenamientos, archivado), así que no puede estar
-    // pegado a los controles que más se pulsan.
-    removeDayButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      marginTop: 2,
-      paddingVertical: 10,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-    },
-    removeDayText: {
-      color: theme.colors.error,
-      fontSize: 13,
-      fontWeight: '800',
     },
     dayBlock: {
       backgroundColor: 'transparent',

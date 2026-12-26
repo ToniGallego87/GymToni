@@ -19,6 +19,9 @@ const ADD_SET_VIBRATION_MS = 18;
 // Al borrar una serie, DOS toques cortos ("tac-tac", [espera, vibra, espera,
 // vibra] en ms): se distingue sin mirar del toque único de añadir.
 const REMOVE_SET_VIBRATION = [0, 22, 90, 22];
+// El cronómetro del ejercicio llega al objetivo: un toque largo, que se note con
+// el móvil en el suelo y no se confunda con el fin del descanso (tres).
+const TARGET_REACHED_VIBRATION_MS = 350;
 /** Fin del descanso: tres pulsos largos (también el de su notificación). */
 export const REST_TIMER_VIBRATION = [0, 300, 150, 300, 150, 300];
 
@@ -60,6 +63,15 @@ export const haptics = {
       );
     } else {
       Vibration.vibrate(REMOVE_SET_VIBRATION);
+    }
+  },
+  targetReached(): void {
+    if (Haptics) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        ignore
+      );
+    } else {
+      Vibration.vibrate(TARGET_REACHED_VIBRATION_MS);
     }
   },
   restDone(): void {

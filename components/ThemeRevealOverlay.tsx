@@ -65,7 +65,9 @@ interface ThemeRevealOverlayProps {
   captureTarget: React.RefObject<View | null>;
 }
 
-async function snapshot(target: React.RefObject<View | null>): Promise<string | null> {
+async function snapshot(
+  target: React.RefObject<View | null>
+): Promise<string | null> {
   if (!target.current) return null;
   try {
     return await captureRef(target, {
@@ -228,6 +230,9 @@ export function ThemeRevealOverlay({ captureTarget }: ThemeRevealOverlayProps) {
   // capturas) y desvanecer el círculo para dejar ver la UI real.
   const applyThenFade = () => {
     if (request) setThemeMode(request.mode);
+    // La tapa (la piel saliente) sigue debajo del disco: sin quitarla, al
+    // desvanecerse el disco asomaba un instante la pantalla oscura.
+    coverOpacity.value = 0;
     opacity.value = withTiming(
       0,
       { duration: FADE_DURATION, easing: Easing.out(Easing.quad) },

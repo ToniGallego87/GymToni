@@ -11,7 +11,7 @@ Backend, cuentas y sincronización cloud ya **no** están prohibidos: el epic de
 Supabase (cuentas, sync y social) está entregado; plan en
 [backend-design.md](backend-design.md).
 
-Última revisión completa: 2026-12-23.
+Última revisión completa: 2026-12-26.
 
 Etiquetas: **[Lanzamiento]** = bloquea publicar en Google Play o es un agujero
 de seguridad (análisis de salida a producción del 2026-10-20); **[Monetización]**
@@ -20,6 +20,28 @@ está); **[Bug]** = la app hace algo mal hoy. Una ficha "hecha en código" sigue
 aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
+
+- [ ] **Terminar de probar en un móvil las revisiones del 2026-12-25 y 26** —
+      hecho en código (qué cambia: [UPDATES.md](UPDATES.md)), probado en
+      emulador y, casi todo, en un Xiaomi con Android 16 (2026-12-26). Falta lo
+      que pide a la persona delante:
+
+  - **Pantalla apagada:** que el fin del descanso suene a su hora (con la
+    pantalla encendida y el permiso dado, llegó con 1 s).
+  - **Cronómetro:** que la vibración al llegar al objetivo se note con el
+    móvil en el suelo.
+  - **Con cuenta:** borrar una rutina con mucho historial y mirar que
+    desaparece en el otro móvil; la lista de seguidores sin red.
+  - **Teclado (MIUI):** comentar una rutina.
+  - **TalkBack:** una fila de serie en Detalle y los días de una rutina
+    pública.
+
+  **Por qué:** el emulador no tiene MIUI ni cuenta iniciada.
+  **Archivos:** `components/StretchScrollView.tsx`,
+  `components/AppModal.tsx`, `components/RestAlertNotice.tsx`,
+  `hooks/useToday.ts`, `modules/glass-blur/android/`
+  (`SharedBlurSource.kt`).
+  **Esfuerzo:** bajo (probar).
 
 - [ ] **[iOS] Vibración en un iPhone de verdad** — hecho en código
       (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
@@ -48,6 +70,20 @@ aquí hasta que se prueba lo que dice que falta.
       `components/PipRestTimer.tsx`.
       **Esfuerzo:** alto (Live Activity).
 
+- [ ] **Ofrecer "Avisar a su hora" una vez, sin que lo busquen** — en Android
+      14 o posterior el aviso del descanso puede llegar más de un minuto tarde
+      hasta que se permite "Alarmas y recordatorios". El botón ya existe, pero
+      solo lo ve quien abre el ajuste del descanso. Al volver a la app de un
+      descanso que acabó con la pantalla apagada, un aviso al pie, una sola
+      vez: "¿El aviso llegó tarde? · Arreglar".
+      **Por qué:** medido en emulador: 1:31 tarde en un descanso de 2:00, y
+      casi nadie entrará en Configuración a buscar el motivo.
+      **Archivos:** `components/RestAlertNotice.tsx`,
+      `lib/restTimerStore.ts` (`syncRestTimer`),
+      `features/workout/WorkoutLogScreen.tsx` (`Toast` con acción),
+      `lib/appSettings.ts`.
+      **Esfuerzo:** bajo.
+
 ## Funcionalidades a simplificar
 
 - [ ] **Cardio: dejar de escribir `raw_input`** — las entradas ya mandan
@@ -75,26 +111,29 @@ primero porque sin ellas no se publica.
       cuenta, aviso para aceptar cada versión (`LegalConsentPrompt`) y
       constancia en `legal_acceptances`. Texto cerrado
       (16 años, responsable y Supabase en Londres). Falta (todo de Toni):
-      - **Tipo de cuenta de Play:** Google pide cuenta de organización a las
-        "apps de salud" y no aclara si incluye las de fitness; si la cuenta es
-        personal, preguntarlo a soporte antes de publicar.
-      - **Contenido de la aplicación, en Play:** URL de la política, sin
-        anuncios, cuenta de prueba para los revisores, audiencia 16-17 y 18 o
-        más, y en Aplicaciones de salud solo "Actividad y forma física".
-      - **Seguridad de los datos:** cifrado en tránsito y borrado, sí. Todo
-        recogido, nada compartido. Opcionales: correo e ID de usuario
-        (funcionalidad y gestión de cuentas); nombre, fotos, información de
-        salud (peso), actividad física, otro contenido de usuarios y otras
-        acciones (funcionalidad). Obligatorios, por Sentry: registros de
-        fallos, diagnósticos e ID de dispositivo (análisis).
-      - **Descripción de la ficha:** el aviso de que no es un dispositivo
-        médico y de consultar a un profesional (lo exige Google).
-      - **Revisar los reportes** con regularidad: los Términos lo prometen.
-      **Por qué:** una política que contradice lo que hace la app es motivo
-      de retirada y de sanción.
-      **Archivos:** `data/legal.json`, `scripts/build-legal-html.js`,
-      `features/workout/LegalScreen.tsx`, `features/workout/LegalConsent.tsx`.
-      **Esfuerzo:** bajo.
+
+  - **Tipo de cuenta de Play:** Google pide cuenta de organización a las
+    "apps de salud" y no aclara si incluye las de fitness; si la cuenta es
+    personal, preguntarlo a soporte antes de publicar.
+  - **Contenido de la aplicación, en Play:** URL de la política, sin
+    anuncios, cuenta de prueba para los revisores, audiencia 16-17 y 18 o
+    más, y en Aplicaciones de salud solo "Actividad y forma física".
+  - **Seguridad de los datos:** cifrado en tránsito y borrado, sí. Todo
+    recogido, nada compartido. Opcionales: correo e ID de usuario
+    (funcionalidad y gestión de cuentas); nombre, fotos, información de
+    salud (peso), actividad física, otro contenido de usuarios y otras
+    acciones (funcionalidad). Obligatorios, por Sentry: registros de fallos,
+    diagnósticos e ID de dispositivo (análisis).
+  - **Descripción de la ficha:** el aviso de que no es un dispositivo médico
+    y de consultar a un profesional (lo exige Google).
+  - **Revisar los reportes** con regularidad: los Términos lo prometen.
+
+  **Por qué:** una política que contradice lo que hace la app es motivo
+  de retirada y de sanción.
+  **Archivos:** `data/legal.json`, `scripts/build-legal-html.js`,
+  `features/workout/LegalScreen.tsx`, `features/workout/LegalConsent.tsx`.
+  **Esfuerzo:** bajo.
+
 - [ ] **[Lanzamiento] Borrar la cuenta: URL en la ficha de Play** — el borrado
       con 30 días de gracia y rutinas públicas anónimas ("Cuenta eliminada")
       está hecho, desplegado y probado con una purga real (2026-12-09), y la

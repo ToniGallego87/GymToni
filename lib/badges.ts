@@ -1,6 +1,7 @@
 import { WorkoutLog, WorkoutRoutine } from '../types';
 import { cardioSessionFromLog } from './cardio';
 import { t } from './i18n';
+import { BodyWeight } from './progress';
 import {
   computeStreak,
   groupLogsIntoWeekBlocks,
@@ -119,14 +120,16 @@ function lastDate(weekLogs: WorkoutLog[]): string {
 
 export function computeBadgeStats(
   logs: WorkoutLog[],
-  routines: WorkoutRoutine[]
+  routines: WorkoutRoutine[],
+  bodyWeight?: BodyWeight
 ): BadgeStats {
-  return computeBadgeStatsWithDates(logs, routines).stats;
+  return computeBadgeStatsWithDates(logs, routines, bodyWeight).stats;
 }
 
 export function computeBadgeStatsWithDates(
   logs: WorkoutLog[],
-  routines: WorkoutRoutine[]
+  routines: WorkoutRoutine[],
+  bodyWeight?: BodyWeight
 ): { stats: BadgeStats; dates: BadgeDates } {
   const sorted = [...logs].sort(byDate);
   const strengthLogs = sorted.filter((log) => !log.cardioOnly);
@@ -147,7 +150,7 @@ export function computeBadgeStatsWithDates(
       (log) => log.routineId === routine.id
     );
     if (!routineLogs.length || !routine.days.length) return;
-    const blocks = groupLogsIntoWeekBlocks(routineLogs, (log) => log.dayId);
+    const blocks = groupLogsIntoWeekBlocks(routineLogs);
     const ordered = orderedBlockNumbers(blocks);
 
     ordered.forEach((block) => {
@@ -163,7 +166,8 @@ export function computeBadgeStatsWithDates(
       }
       const improvement = improvementAgainstHistory(
         weekLogs,
-        logsBeforeBlock(blocks, block)
+        logsBeforeBlock(blocks, block),
+        bodyWeight
       );
       if (improvement && improvement.isImproved && improvement.percent > 0) {
         improvedWeekDates.push(closedAt);
@@ -219,9 +223,10 @@ function badge(
 /** El catálogo entero, agrupado por tipo y en orden de dificultad dentro de cada uno. */
 export function computeBadges(
   logs: WorkoutLog[],
-  routines: WorkoutRoutine[]
+  routines: WorkoutRoutine[],
+  bodyWeight?: BodyWeight
 ): Badge[] {
-  const { dates } = computeBadgeStatsWithDates(logs, routines);
+  const { dates } = computeBadgeStatsWithDates(logs, routines, bodyWeight);
   return [
     // --- Fuerza ---
     badge(

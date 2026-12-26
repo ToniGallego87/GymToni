@@ -44,7 +44,8 @@ function subscribeLanguage(listener: LangListener): () => void {
   };
 }
 
-function getLanguageVersion(): number {
+/** Para las cachés de módulo que guardan textos ya traducidos. */
+export function getLanguageVersion(): number {
   return langVersion;
 }
 
@@ -63,7 +64,9 @@ export function setLanguage(next: Language): void {
 
 // Suscribe la RAÍZ del árbol a los cambios de idioma (re-render en cada cambio,
 // como useThemeVersion). Ningún componente está memoizado, así que la cascada
-// llega a todos y los t() inline se recalculan.
+// llega a todos y los t() inline se recalculan. Lo que NO se recalcula solo es
+// lo memoizado: un `useMemo` cuyo resultado lleve textos traducidos (o cifras
+// con coma/punto) tiene que llevar esta versión en sus dependencias.
 export function useLanguageVersion(): number {
   return useSyncExternalStore(
     subscribeLanguage,
@@ -174,8 +177,11 @@ register({
   'Progreso por ejercicio': 'Progress by exercise',
   'Datos y nube': 'Data & cloud',
   'Temporizador de descanso': 'Rest timer',
-  'Entre series, en saltos de 30 s (de 0:00 a 5:00)':
-    'Between sets, in 30 s steps (from 0:00 to 5:00)',
+  'Entre series, en saltos de 30 s (hasta 5:00)':
+    'Between sets, in 30 s steps (up to 5:00)',
+  'Con la pantalla apagada, Android puede avisarte más de un minuto tarde. Permite "Alarmas y recordatorios" y sonará a su hora.':
+    'With the screen off, Android may alert you over a minute late. Allow "Alarms & reminders" and it will go off on time.',
+  'Avisar a su hora': 'Alert me on time',
   'Sin perfil': 'No profile',
   'Editar perfil': 'Edit profile',
   'Completar perfil': 'Complete profile',
@@ -248,6 +254,7 @@ register({
   '1 día': '1 day',
   '{n} días': '{n} days',
   '{n} de {total} días': '{n} of {total} days',
+  'el de hoy a medias': "today's in progress",
   '¿Mover el día?': 'Move the day?',
   Mover: 'Move',
   'Este movimiento vacía una semana y recalcula racha, progreso e hitos. ¿Continuar?':
@@ -281,7 +288,6 @@ register({
 
   // Selector de día
   'Elige la sesión': 'Pick a session',
-  'Borrar también el cardio': 'Delete the cardio too',
   Día: 'Day',
   'Selecciona el día que vas a registrar': "Select the day you'll log",
   '{n} ejercicios': '{n} exercises',
@@ -307,6 +313,10 @@ register({
   'Ej: gym lleno, cambié banca por mancuernas':
     'E.g.: gym was packed, swapped bench for dumbbells',
   'Descanso finalizado': 'Rest over',
+  'Sigue con {exercise}': 'Next up: {exercise}',
+  'Guardar {ord} serie': 'Save {ord} set',
+  'Corregir la serie': 'Edit this set',
+  'hasta {n} s': 'until {n} s',
   '¡A por la siguiente serie!': 'On to the next set!',
   'Es hora de tu siguiente serie': 'Time for your next set',
   Objetivo: 'Target',
@@ -329,8 +339,8 @@ register({
   'Saltar ejercicio': 'Skip exercise',
   Parar: 'Stop',
   'Saltar descanso': 'Skip rest',
-  'Tiempo hasta la siguiente serie': 'Time until next set',
-  'Tiempo hasta el siguiente ejercicio': 'Time until next exercise',
+  'Hasta la siguiente serie': 'Until your next set',
+  'Hasta el siguiente ejercicio': 'Until your next exercise',
   'Añadir 30 segundos': 'Add 30 seconds',
   'Usar {n}s': 'Use {n}s',
   'Borrar serie {n}': 'Delete set {n}',
@@ -420,12 +430,9 @@ register({
   'Pulsa para indicar tu peso': 'Tap to set your weight',
   'Pulsa para actualizarlo': 'Tap to update it',
   '{d} kg desde el anterior': '{d} kg since the previous one',
-  'Últimos {n} registros': 'Last {n} entries',
   '{n} registros': '{n} entries',
   Evolución: 'Trend',
   'Tu peso': 'Your weight',
-  'Se usa para estimar las kcalorías del cardio. Se aplica a los próximos; los cardios ya registrados mantienen el peso que tenías entonces.':
-    'Used to estimate cardio kcal. It applies from now on; cardio already logged keeps the weight you had back then.',
   mes: 'month',
   Velocidad: 'Speed',
   'Cargar más': 'Load more',
@@ -458,8 +465,6 @@ register({
 
   // Datos
   'Exportar datos': 'Export data',
-  'Descarga un fichero con todas las rutinas y entrenamientos.':
-    'Download a file with all routines and workouts.',
   'Exportando…': 'Exporting…',
   'Importar datos': 'Import data',
   'Carga un fichero exportado con rutinas y entrenamientos.':
@@ -653,10 +658,7 @@ register({
   'Ej: Push, Pierna, Torso…': 'E.g.: Push, Legs, Upper…',
   'Elegir una de la comunidad': 'Pick one from the community',
   'Elegir icono': 'Pick icon',
-  'Ej: Press banca': 'E.g.: Bench press',
   Series: 'Sets',
-  'Ej: 30-45': 'E.g.: 30-45',
-  'Ej: 10-12': 'E.g.: 10-12',
   reps: 'reps',
   seg: 'sec',
   'Añadir ejercicio': 'Add exercise',
@@ -685,8 +687,10 @@ register({
   'Registra tu primer día, serie a serie': 'Log your first day, set by set',
   'Mira cómo progresas semana a semana': 'See how you progress week by week',
   'Crear a partir de texto plano': 'Create from plain text',
-  'Un día por bloque (sepáralos con una línea en blanco). La primera línea es el nombre del día; debajo, un ejercicio por línea. Añade una "s" tras las reps para marcar segundos (ej: Plancha 3x30s).':
-    'One day per block (separate them with a blank line). The first line is the day name; below it, one exercise per line. Add an "s" after the reps for seconds (e.g. Plank 3x30s).',
+  'Día 1: Empuje\n- Press banca 4x6-8\n- Press militar 3x8-10\n\nDía 2: Tirón\n- Dominadas 4x8\n- Plancha 3x30 s':
+    'Day 1: Push\n- Bench press 4x6-8\n- Overhead press 3x8-10\n\nDay 2: Pull\n- Pull-ups 4x8\n- Plank 3x30 s',
+  'Pégala como la tengas: cada día con su nombre ("Día 1: Empuje") y debajo un ejercicio por línea ("Press banca 4x8", "Plancha 3x30 s"). Después lo revisas todo antes de crearla.':
+    'Paste it as you have it: each day with its name ("Day 1: Push") and one exercise per line below ("Bench press 4x8", "Plank 3x30 s"). You can review everything before creating it.',
   'No se reconoció ninguna rutina en el texto':
     'No routine recognised in the text',
   'Importados {n} días': '{n} days imported',
@@ -697,8 +701,6 @@ register({
   'Faltan ejercicios en el Día {n}': 'Day {n} is missing exercises',
   'Nueva rutina creada': 'New routine created',
   'No se pudo crear la rutina': 'Could not create the routine',
-  'Rutina personalizada ({n} días)': 'Custom routine ({n} days)',
-  'Rutina personalizada (1 día)': 'Custom routine (1 day)',
   'Selecciona un icono para este día': 'Pick an icon for this day',
 
   // Detalle de rutina
@@ -716,8 +718,7 @@ register({
   '1 día de cardio en {month}': '1 cardio day in {month}',
   '{n} días de cardio en {month}': '{n} cardio days in {month}',
   '{a} de {b} logros': '{a} of {b} badges',
-  'Sin cuenta: tus datos solo están en este móvil':
-    'No account: your data is only on this phone',
+  'Sin cuenta: solo en este móvil': 'No account: only on this phone',
   'Rutina copiada al portapapeles': 'Routine copied to clipboard',
   'No se pudo copiar la rutina': 'Could not copy the routine',
 
@@ -851,13 +852,10 @@ register({
   'Añadida a tus rutinas': 'Added to your routines',
   'Esta rutina ya no está disponible': 'This routine is no longer available',
   'Rutina de la comunidad': 'Community routine',
-  'Ver rutina': 'View routine',
   'Ir a la rutina': 'Go to routine',
   'A quién sigo': 'Who I follow',
   'En tus rutinas': 'In your routines',
   'Quitar de mis rutinas': 'Remove from my routines',
-  'Ver días de ejercicio': 'Show workout days',
-  'Ocultar días de ejercicio': 'Hide workout days',
   'Quitada de tus rutinas': 'Removed from your routines',
   'Ver perfil de {name}': "View {name}'s profile",
   'Iniciar sesión': 'Sign in',
@@ -989,6 +987,8 @@ register({
   'Más acciones': 'More actions',
   Asignar: 'Assign',
   Duplicar: 'Duplicate',
+  'Duplicar día': 'Duplicate day',
+  'Copiado como Día {n}': 'Copied as Day {n}',
   Exportar: 'Export',
   Importar: 'Import',
   Todos: 'All',
@@ -1019,6 +1019,9 @@ register({
   'Cargar más (+{n})': 'Load more (+{n})',
   'Fecha del entreno': 'Workout date',
   '1RM': '1RM',
+  'Mejor serie': 'Best set',
+  'Más tiempo': 'Longest hold',
+  '{r} s con {w} kg': '{r} s with {w} kg',
   Email: 'Email',
 
   // Catálogo y GIF de un ejercicio
@@ -1079,6 +1082,8 @@ register({
 
   // Calendario
   'Sem {n}': 'Wk {n}',
+  // Rótulo de barra de la gráfica por semanas: una letra, no cabe más.
+  'S{n}': 'W{n}',
   'La disciplina que más calorías quemó ese día':
     'The discipline that burned the most calories that day',
 
@@ -1139,8 +1144,8 @@ register({
   'Actualizado ayer': 'Updated yesterday',
   'Actualizado hace {n} días': 'Updated {n} days ago',
   'Aún no has anotado tu peso': 'You have not logged your weight yet',
-  'Con tu peso se estiman las kcal del cardio. Los cardios ya registrados conservan el peso que tenías entonces.':
-    'Your weight is used to estimate cardio calories. Sessions already logged keep the weight you had back then.',
+  'Con tu peso se estiman las kcal del cardio y se mide tu progreso en dominadas, fondos y flexiones. Lo ya registrado conserva el peso que tenías entonces.':
+    'Your weight is used to estimate cardio calories and to measure your progress in pull-ups, dips and push-ups. Sessions already logged keep the weight you had back then.',
   '¿Sigues pesando lo mismo?': 'Still the same weight?',
   'Hace {n} días que no actualizas tu peso, y con él se calculan las kcal de tu cardio.':
     'It has been {n} days since you updated your weight, and your cardio calories are worked out with it.',
@@ -1348,7 +1353,6 @@ register({
 // Identidad de ejercicios: un ejercicio con varios nombres (editor y ficha de
 // Progreso), propuestas del catálogo al escribir y "Es el mismo que…".
 register({
-  'Ejercicio: {name}': 'Exercise: {name}',
   'También lo llamas: {names}': 'You also call it: {names}',
   'No es este ejercicio': 'Not this exercise',
   '¿Es alguno de estos?': 'Is it one of these?',
@@ -1391,6 +1395,11 @@ register({
 // Comentario automático al cambiar una rutina publicada (lib/routineChanges).
 register({
   'Cambios en la rutina:': 'Routine changes:',
+  'Cambios de la rutina ({n})': 'Routine changes ({n})',
+  'De la Comunidad': 'From the Community',
+  'Desplegar todo': 'Expand all',
+  'Plegar todo': 'Collapse all',
+  'Para comentar hace falta una cuenta.': 'You need an account to comment.',
   'Nombre: {a} → {b}': 'Name: {a} → {b}',
   'Descripción: {text}': 'Description: {text}',
   'Descripción quitada': 'Description removed',
@@ -1475,4 +1484,54 @@ register({
     'Wait for your account data to load.',
   'No se ha podido sincronizar todo. Se reintentará sola.':
     'Could not sync everything. It will retry on its own.',
+});
+
+// Revisión completa del 2026-12-25.
+register({
+  'Sin descanso': 'No rest',
+  'en {month}': 'in {month}',
+  'Lastre · kg': 'Added weight · kg',
+  'Ej: banco a 30°, agarre ancho…': 'E.g.: bench at 30°, wide grip…',
+  'Demasiado tiempo (máx. {n} s)': 'Too long (max. {n} s)',
+  'Plan {plan}': 'Plan {plan}',
+  'Sin series': 'No sets',
+  Mejor: 'Better',
+  Igual: 'Same',
+  'Serie {n}': 'Set {n}',
+  'Movido a la semana {n}': 'Moved to week {n}',
+  '1 sesión · {date}': '1 session · {date}',
+  'Abre ese entreno': 'Opens that workout',
+  'Cerrar menú': 'Close menu',
+  'Título del Día {n}': 'Day {n} title',
+  Automático: 'Automatic',
+  'Tipo de cardio': 'Cardio type',
+  'Se aplica desde hoy: lo ya registrado conserva el peso que tenías entonces.':
+    'It applies from today: what you already logged keeps the weight you had back then.',
+  'Escribe un peso entre {min} y {max} kg':
+    'Enter a weight between {min} and {max} kg',
+  '1 registro': '1 entry',
+  'Borrar el peso del {date}': 'Delete the weight from {date}',
+  'Cómo va tu peso': 'How your weight is going',
+  '¿Borrar este peso?': 'Delete this weight?',
+  '{kg} kg, del {date}. Los días que lo usaban pasan al peso más cercano.':
+    '{kg} kg, from {date}. The days that used it switch to the closest weight.',
+  Comentarios: 'Comments',
+  'No se han podido cargar los comentarios.': 'Comments could not be loaded.',
+  'No se ha podido buscar. Comprueba la conexión.':
+    'The search failed. Check your connection.',
+  'No se ha podido actualizar. Ves lo último guardado.':
+    'Could not refresh. You are seeing the last saved version.',
+  'No se ha podido cargar este perfil.': 'This profile could not be loaded.',
+  'No se ha podido cargar la lista.': 'The list could not be loaded.',
+  'Texto de la rutina': 'Routine text',
+  'Enlace de la rutina': 'Routine link',
+  '¿Sustituir lo que has escrito?': 'Replace what you have written?',
+  'Los días de este formulario se cambian por los importados.':
+    'The days in this form are replaced by the imported ones.',
+  Sustituir: 'Replace',
+  '¿Salir sin crear la rutina?': 'Leave without creating the routine?',
+  'Se perderá lo que has escrito.': 'What you have written will be lost.',
+  Salir: 'Leave',
+  'Seguir aquí': 'Stay here',
+  '¡{n} premios nuevos!': '{n} new awards!',
 });

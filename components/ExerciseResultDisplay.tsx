@@ -3,7 +3,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ParsedSet } from '../types';
-import { formatParsedSet, loggedSetsOf } from '@lib/parsers';
+import { formatParsedSet, isTimeBasedReps, loggedSetsOf } from '@lib/parsers';
 import { getSetPerformanceScore } from '@lib/progress';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -19,6 +19,8 @@ interface ExerciseResultDisplayProps {
   parsedSets: ParsedSet[];
   notes?: string;
   previousSets?: ParsedSet[];
+  // Fecha corta de esa sesión ("14 dic"), junto al rótulo "Anterior".
+  previousDate?: string;
   // Mejora respecto a la sesión anterior; la pinta `TrendDelta`.
   improvement?: { isImproved: boolean; percent: number } | null;
   targetSets?: number;
@@ -33,27 +35,40 @@ interface ExerciseResultDisplayProps {
   // Ejercicio ADICIONAL (no es del día, lib/extraExercises): borde azul y una
   // marca bajo el nombre. No trae comparación (no se compara con nada).
   extra?: boolean;
+  // Carga con la que se puntúan las series (`exerciseLoad`): la misma del % de
+  // la cabecera, para que las flechas no lo contradigan.
+  load?: number;
 }
 
 type ComparisonStatus = 'up' | 'same' | 'down' | 'missing';
 
 function compareSetPerformance(
   current?: ParsedSet,
-  previous?: ParsedSet
+  previous?: ParsedSet,
+  load?: number
 ): ComparisonStatus {
   if (!current || !previous) return 'missing';
 
-  // Misma métrica que el porcentaje global del ejercicio: volumen de carga
-  // (peso × reps). Así la flecha por serie no contradice el % de la cabecera
-  // (p. ej. subir peso pero bajar reps puede ser menos volumen → flecha abajo).
-  const currentScore = getSetPerformanceScore(current);
-  const previousScore = getSetPerformanceScore(previous);
+  // Misma métrica que el porcentaje global del ejercicio (1RM estimado): así la
+  // flecha por serie no contradice el % de la cabecera.
+  const currentScore = getSetPerformanceScore(current, load);
+  const previousScore = getSetPerformanceScore(previous, load);
 
   if (currentScore > previousScore) return 'up';
   if (currentScore < previousScore) return 'down';
 
   return 'same';
 }
+
+// Lo mismo, dicho: el lector de pantalla no lee una flecha.
+const statusWord = (status: ComparisonStatus): string | null =>
+  status === 'up'
+    ? t('Mejor')
+    : status === 'down'
+    ? t('Peor')
+    : status === 'same'
+    ? t('Igual')
+    : null;
 
 const STATUS_GLYPH: Record<ComparisonStatus, string> = {
   up: '↑',
@@ -69,6 +84,7 @@ export function ExerciseResultDisplay({
   parsedSets,
   notes,
   previousSets,
+  previousDate,
   improvement,
   targetSets,
   targetReps,
@@ -77,6 +93,7 @@ export function ExerciseResultDisplay({
   onAssignGif,
   onOpenProgress,
   extra = false,
+  load,
 }: ExerciseResultDisplayProps) {
   // En render para leer los colores del tema VIVO (cambio de tema en caliente).
   const STATUS_COLOR: Record<ComparisonStatus, string> = {
@@ -100,6 +117,7 @@ export function ExerciseResultDisplay({
   const planPrevious = (previousSets ?? []).filter((s) => !s.extra);
   const extraPrevious = (previousSets ?? []).filter((s) => s.extra);
 
+  const timeBased = isTimeBasedReps(targetReps);
   const pairRows = (
     current: ParsedSet[],
     previous: ParsedSet[],
@@ -109,11 +127,13 @@ export function ExerciseResultDisplay({
       ? Math.max(current.length, previous.length)
       : current.length;
     const text = (set?: ParsedSet) =>
-      set ? `${isExtra ? '+' : ''}${formatParsedSet(set)}` : '—';
+      set ? `${isExtra ? '+' : ''}${formatParsedSet(set, timeBased)}` : '—';
     return Array.from({ length: count }).map((_, i) => ({
       currentText: text(current[i]),
       previousText: text(previous[i]),
-      status: isExtra ? null : compareSetPerformance(current[i], previous[i]),
+      status: isExtra
+        ? null
+        : compareSetPerformance(current[i], previous[i], load),
       isExtra,
     }));
   };
@@ -122,7 +142,15 @@ export function ExerciseResultDisplay({
     ...pairRows(extraCurrent, extraPrevious, true),
   ];
 
-  const hasTarget = !!targetSets || !!targetReps;
+  // El objetivo de la rutina, con su nombre: suelto entre las dos columnas
+  // ("3×5-8") se leía como una serie hecha.
+  const planText =
+    targetSets || targetReps
+      ? t('Plan {plan}', { plan: `${targetSets || '-'}×${targetReps || '-'}` })
+      : null;
+  const previousTitle = previousDate
+    ? `${t('Anterior')} · ${previousDate}`
+    : t('Anterior');
 
   return (
     <View style={[styles.container, extra && styles.containerExtra]}>
@@ -192,43 +220,52 @@ export function ExerciseResultDisplay({
         </View>
       )}
 
-      {/* Etiquetas de columna; el objetivo (4×10) ocupa el hueco central. Sin
-          sesión anterior, el objetivo se alinea a la derecha y no hay columna
-          "Anterior". */}
-      <View style={styles.columnHeader}>
-        <Text style={[styles.columnLabel, styles.columnLeft]}>
-          {t('Esta sesión')}
-        </Text>
-        {hasPrevious ? (
-          <>
-            <Text style={styles.targetLabel}>
-              {hasTarget ? `${targetSets || '-'}×${targetReps || '-'}` : ''}
-            </Text>
-            <Text style={[styles.columnLabel, styles.columnRight]}>
-              {t('Anterior')}
-            </Text>
-          </>
-        ) : (
-          hasTarget && (
-            <Text style={[styles.columnLabel, styles.columnRight]}>
-              {`${targetSets || '-'}×${targetReps || '-'}`}
-            </Text>
-          )
-        )}
-      </View>
+      {!!planText && <Text style={styles.planText}>{planText}</Text>}
+
+      {/* Etiquetas de columna: solo con sesión anterior. Sin ella hay una
+          columna y no hace falta decir que es la de esta sesión. */}
+      {hasPrevious && (
+        <View style={styles.columnHeader}>
+          <Text
+            style={[styles.columnLabel, styles.columnLeft]}
+            maxFontSizeMultiplier={1.15}
+          >
+            {t('Esta sesión')}
+          </Text>
+          <Text
+            style={[styles.columnLabel, styles.columnRight]}
+            maxFontSizeMultiplier={1.15}
+          >
+            {previousTitle}
+          </Text>
+        </View>
+      )}
+
+      {rows.length === 0 && (
+        <Text style={styles.noSets}>{t('Sin series')}</Text>
+      )}
 
       {rows.map((row, index) => (
-        <View key={index} style={[styles.row, index > 0 && styles.rowDivider]}>
+        <View
+          key={index}
+          style={[styles.row, index > 0 && styles.rowDivider]}
+          // Una frase por fila: suelto, el lector leía "60×8", "flecha
+          // arriba", "60×7" sin decir cuál era de cuándo.
+          accessible
+          accessibilityLabel={[
+            row.isExtra ? t('Serie extra') : t('Serie {n}', { n: index + 1 }),
+            row.currentText,
+            hasPrevious ? `${t('Anterior')}: ${row.previousText}` : null,
+            row.status && statusWord(row.status),
+          ]
+            .filter(Boolean)
+            .join('. ')}
+        >
           <Text
             style={[
               styles.setValue,
               row.isExtra ? styles.extraValue : styles.currentValue,
             ]}
-            accessibilityLabel={
-              row.isExtra
-                ? `${row.currentText}. ${t('Serie extra')}`
-                : undefined
-            }
           >
             {row.currentText}
           </Text>
@@ -364,14 +401,19 @@ const makeStyles = () =>
       textAlign: 'right',
     },
 
-    // Objetivo del ejercicio (series×reps), centrado entre las dos columnas.
-    targetLabel: {
-      minWidth: 44,
-      textAlign: 'center',
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.textMuted,
-      lineHeight: 15,
+    // Objetivo de la rutina ("Plan 3×5-8"), bajo el nombre.
+    planText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+      lineHeight: 18,
+      marginTop: -2,
+      marginBottom: 8,
+    },
+    noSets: {
+      fontSize: 14,
+      color: theme.colors.textSecondary,
+      lineHeight: 20,
     },
 
     row: {

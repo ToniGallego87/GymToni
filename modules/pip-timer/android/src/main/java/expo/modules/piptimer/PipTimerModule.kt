@@ -1,9 +1,14 @@
 package expo.modules.piptimer
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.Rational
 import androidx.annotation.RequiresApi
 import expo.modules.kotlin.modules.Module
@@ -60,6 +65,36 @@ class PipTimerModule : Module() {
         }
       }
     }
+
+    // ¿Puede sonar el fin del descanso a su hora? (ver lib/restAlert.ts)
+    Function("canAlertOnTime") {
+      canAlertOnTime()
+    }
+
+    // "Alarmas y recordatorios" de esta app en los ajustes de Android.
+    Function("openAlertSettings") {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        onUiThread { activity ->
+          runCatching {
+            activity.startActivity(
+              Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:" + activity.packageName)
+              )
+            )
+          }
+        }
+      }
+    }
+  }
+
+  // Alarma exacta: hasta Android 11 no hay permiso que pedir; en 12-13 viene
+  // concedida, y desde la 14, denegada hasta que el usuario la activa.
+  private fun canAlertOnTime(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+    val alarms = appContext.reactContext
+      ?.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return true
+    return alarms.canScheduleExactAlarms()
   }
 
   private fun currentActivity(): Activity? =

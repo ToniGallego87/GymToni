@@ -8,6 +8,7 @@ import {
   AppModal,
   Button,
   Collapsible,
+  ConfirmModal,
   FloatingBackButton,
   getFloatingBackButtonMetrics,
   GlassTopBar,
@@ -23,10 +24,17 @@ import {
   currentBodyWeight,
   daysSinceWeightUpdate,
   loadBodyWeight,
+  removeBodyWeight,
   saveBodyWeight,
   STALE_WEIGHT_DAYS,
   useBodyWeight,
 } from '@lib/bodyWeight';
+import {
+  isValidBodyWeight,
+  MAX_BODY_WEIGHT_KG,
+  MIN_BODY_WEIGHT_KG,
+  WeightSegment,
+} from '@lib/cardio';
 import { theme } from '@lib/theme';
 import {
   t,
@@ -57,6 +65,9 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
   const segments = useBodyWeight();
   const [showEditor, setShowEditor] = useState(false);
   const [weightInput, setWeightInput] = useState('');
+  const [weightError, setWeightError] = useState<string | null>(null);
+  // Peso mal apuntado, pendiente de confirmar que se borra.
+  const [toRemove, setToRemove] = useState<WeightSegment | null>(null);
   // El histórico nace plegado: la tendencia la cuenta la gráfica de debajo; la
   // lista de pesadas es para quien quiera el dato exacto.
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -76,12 +87,22 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
   const openEditor = () => {
     // Se teclea con el separador del idioma; parseTypedNumber lo lee igual.
     setWeightInput(current != null ? localizeDecimals(String(current)) : '');
+    setWeightError(null);
     setShowEditor(true);
   };
 
   const handleSave = async () => {
     const value = parseTypedNumber(weightInput);
-    if (!Number.isFinite(value) || value <= 0) return;
+    // Se dice por qué no guarda: antes "Guardar" no hacía nada.
+    if (!isValidBodyWeight(value)) {
+      setWeightError(
+        t('Escribe un peso entre {min} y {max} kg', {
+          min: MIN_BODY_WEIGHT_KG,
+          max: MAX_BODY_WEIGHT_KG,
+        })
+      );
+      return;
+    }
     setShowEditor(false);
     await saveBodyWeight(value);
   };
@@ -121,19 +142,14 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* La misma tarjeta que ocupaba media hero de Cardio: aquí es la
-            cabecera de su propia pantalla. Trae el peso vigente, el cambio
-            respecto al anterior, la evolución y —en palabras, no en un gesto
-            adivinado— que pulsándola se actualiza. */}
-        {/* Compacta (sin la altura de las hero de Inicio ni la sparkline) y con
-            la fecha de la última pesada al pie. En ámbar a partir de dos
-            semanas: es cuando las kcal del cardio empiezan a calcularse con un
-            peso que ya no es el tuyo. */}
+        {/* El peso vigente, el cambio respecto al anterior y, en palabras, que
+            pulsándola se actualiza. Al pie, la fecha de la última pesada: en
+            ámbar a partir de dos semanas, que es cuando las kcal del cardio
+            empiezan a calcularse con un peso que ya no es el tuyo. */}
         <HeroWeightCard
           weight={current}
           history={segments.map((segment) => segment.weight)}
           onPress={openEditor}
-          compact
           footer={{
             icon: isStale ? 'alert-circle-outline' : 'clock-outline',
             warning: isStale,
@@ -158,7 +174,7 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
           />
           <Text style={styles.noteText}>
             {t(
-              'Con tu peso se estiman las kcal del cardio. Los cardios ya registrados conservan el peso que tenías entonces.'
+              'Con tu peso se estiman las kcal del cardio y se mide tu progreso en dominadas, fondos y flexiones. Lo ya registrado conserva el peso que tenías entonces.'
             )}
           </Text>
         </View>
@@ -186,7 +202,9 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
                 {t('Histórico')}
                 <Text style={styles.historyCount}>
                   {' · '}
-                  {t('{n} registros', { n: rows.length })}
+                  {rows.length === 1
+                    ? t('1 registro')
+                    : t('{n} registros', { n: rows.length })}
                 </Text>
               </Text>
               <MaterialCommunityIcons
@@ -217,6 +235,23 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
                       color={theme.colors.textSecondary}
                     />
                   )}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.historyRemove,
+                      pressed && styles.historyTitlePressed,
+                    ]}
+                    onPress={() => setToRemove(segment)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Borrar el peso del {date}', {
+                      date: longDate(segment.setAt),
+                    })}
+                  >
+                    <MaterialCommunityIcons
+                      name="trash-can-outline"
+                      size={18}
+                      color={theme.colors.textSecondary}
+                    />
+                  </Pressable>
                 </View>
               ))}
             </Collapsible>
@@ -250,15 +285,8 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
       <GlassTopBar
         title={t('Peso corporal')}
         icon="scale-bathroom"
-        subtitle={
-          daysSince == null
-            ? undefined
-            : daysSince === 0
-            ? t('Actualizado hoy')
-            : daysSince === 1
-            ? t('Actualizado ayer')
-            : t('Actualizado hace {n} días', { n: daysSince })
-        }
+        // La fecha de la última pesada ya la dice la tarjeta, justo debajo.
+        subtitle={t('Cómo va tu peso')}
         topInset={insets.top}
         onLayout={onTopBarLayout}
       />
@@ -271,7 +299,7 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
         title={t('Tu peso')}
         icon="scale-bathroom"
         message={t(
-          'Se usa para estimar las kcalorías del cardio. Se aplica a los próximos; los cardios ya registrados mantienen el peso que tenías entonces.'
+          'Se aplica desde hoy: lo ya registrado conserva el peso que tenías entonces.'
         )}
         footer={
           <View style={styles.modalButtonRow}>
@@ -296,8 +324,15 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
           <TextInput
             style={styles.weightInput}
             value={weightInput}
-            onChangeText={setWeightInput}
+            onChangeText={(value) => {
+              setWeightInput(value);
+              setWeightError(null);
+            }}
+            onSubmitEditing={handleSave}
+            accessibilityLabel={t('Tu peso')}
             keyboardType="decimal-pad"
+            // Lo de antes viene seleccionado: se escribe encima.
+            selectTextOnFocus
             placeholder="70"
             placeholderTextColor={theme.colors.textSecondary}
             maxLength={5}
@@ -305,7 +340,31 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
           />
           <Text style={styles.weightUnit}>kg</Text>
         </View>
+        {!!weightError && <Text style={styles.weightError}>{weightError}</Text>}
       </AppModal>
+
+      <ConfirmModal
+        visible={toRemove !== null}
+        icon="trash-can-outline"
+        title={t('¿Borrar este peso?')}
+        message={
+          toRemove
+            ? t(
+                '{kg} kg, del {date}. Los días que lo usaban pasan al peso más cercano.',
+                {
+                  kg: fmtNum(toRemove.weight),
+                  date: longDate(toRemove.setAt),
+                }
+              )
+            : ''
+        }
+        confirmLabel={t('Borrar')}
+        onConfirm={() => {
+          if (toRemove) void removeBodyWeight(toRemove.setAt);
+          setToRemove(null);
+        }}
+        onCancel={() => setToRemove(null)}
+      />
     </View>
   );
 }
@@ -385,6 +444,14 @@ const makeStyles = () =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border,
     },
+    historyRemove: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginVertical: -4,
+      marginRight: -10,
+    },
     historyTextWrap: {
       flex: 1,
       minWidth: 0,
@@ -426,6 +493,13 @@ const makeStyles = () =>
       borderBottomWidth: 2,
       borderBottomColor: theme.colors.primaryLine,
       padding: 0,
+    },
+    weightError: {
+      marginTop: 10,
+      textAlign: 'center',
+      fontSize: 13,
+      lineHeight: 18,
+      color: theme.colors.error,
     },
     weightUnit: {
       marginBottom: 10,

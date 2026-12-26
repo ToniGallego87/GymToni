@@ -104,6 +104,7 @@ export function ExercisePickerModal({
       <Pressable
         style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
         onPress={() => handleRowPress(item)}
+        accessibilityRole="button"
       >
         <Image
           source={{ uri: thumbUrl(item) }}
@@ -123,7 +124,8 @@ export function ExercisePickerModal({
         style={({ pressed }) => [styles.eyeButton, pressed && styles.pressed]}
         onPress={() => setPreviewId(item.id)}
         hitSlop={8}
-        accessibilityLabel={t('Ver GIF')}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('Ver GIF')}: ${exerciseName(item)}`}
       >
         <MaterialCommunityIcons
           name="play-box-outline"
@@ -207,7 +209,9 @@ export function ExercisePickerModal({
         />
 
         <Text style={styles.count}>
-          {t('{n} ejercicios', { n: results.length })}
+          {results.length === 1
+            ? t('1 ejercicio')
+            : t('{n} ejercicios', { n: results.length })}
         </Text>
 
         <FlatList
@@ -221,6 +225,8 @@ export function ExercisePickerModal({
             { paddingBottom: insets.bottom + 24 },
           ]}
           keyboardShouldPersistTaps="handled"
+          // El teclado tapa los últimos resultados: al arrastrar, se cierra.
+          keyboardDismissMode="on-drag"
           initialNumToRender={12}
           windowSize={8}
           removeClippedSubviews

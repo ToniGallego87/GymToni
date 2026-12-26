@@ -173,8 +173,7 @@ export function CardioInputField({
     OTHER_OPTION,
   ];
 
-  // Paso en el que está el asistente del modal.
-  const isTypeStep = step === 'type' && !selectedCardioType;
+  // Paso en el que está el asistente del modal (si no, elegir disciplina).
   const isCustomTypeStep = step === 'type' && selectedCardioType === 'other';
   const isDetailsStep = step === 'details';
   const isTreadmill = TREADMILL_TYPES.includes(selectedCardioType);
@@ -259,8 +258,8 @@ export function CardioInputField({
   const handleModalDismiss = () => closeCardioModal();
 
   // Con las casillas fuera del modal no hay paso de disciplina al que volver:
-  // "Atrás" cierra y se elige otra casilla. Los datos ya tecleados (minutos,
-  // velocidad, pendiente) se CONSERVAN: quien pulsa "Atrás" casi siempre se
+  // "Cancelar" cierra y se elige otra casilla. Los datos ya tecleados (minutos,
+  // velocidad, pendiente) se CONSERVAN: quien cancela casi siempre se
   // equivocó de disciplina, no de números, y volver a teclearlos era un castigo
   // silencioso.
   const handleSelectCardioType = (typeId: string) => {
@@ -507,8 +506,9 @@ export function CardioInputField({
         footer={
           isDetailsStep ? (
             <View style={styles.modalButtons}>
+              {/* "Cancelar" y no "Atrás": cierra, no hay paso anterior. */}
               <Button
-                title={t('Atrás')}
+                title={t('Cancelar')}
                 onPress={closeCardioModal}
                 variant="secondary"
                 size="medium"
@@ -534,7 +534,7 @@ export function CardioInputField({
                 />
               )}
               <Button
-                title={isTypeStep ? t('Cancelar') : t('Atrás')}
+                title={t('Cancelar')}
                 onPress={closeCardioModal}
                 variant="secondary"
                 size="medium"
@@ -548,6 +548,7 @@ export function CardioInputField({
             style={styles.customTypeInput}
             placeholder={t('Ej: Escalador, Remo, etc.')}
             placeholderTextColor={theme.colors.textSecondary}
+            accessibilityLabel={t('Tipo de cardio')}
             value={customCardioType}
             onChangeText={setCustomCardioType}
           />
@@ -558,6 +559,7 @@ export function CardioInputField({
             <View style={styles.inputGroupCardio}>
               <Text style={styles.labelCardio}>{t('Minutos')}</Text>
               <TextInput
+                accessibilityLabel={t('Minutos')}
                 style={styles.inputCardio}
                 placeholder={placeholderOf(suggestion?.minutes)}
                 placeholderTextColor={theme.colors.textSecondary}
@@ -573,6 +575,7 @@ export function CardioInputField({
             <View style={styles.inputGroupCardio}>
               <Text style={styles.labelCardio}>km/h</Text>
               <TextInput
+                accessibilityLabel="km/h"
                 style={styles.inputCardio}
                 placeholder={placeholderOf(suggestion?.speed)}
                 placeholderTextColor={theme.colors.textSecondary}
@@ -588,6 +591,7 @@ export function CardioInputField({
               <View style={styles.inputGroupCardio}>
                 <Text style={styles.labelCardio}>{t('Pendiente %')}</Text>
                 <TextInput
+                  accessibilityLabel={t('Pendiente %')}
                   style={styles.inputCardio}
                   placeholder={placeholderOf(suggestion?.pendiente)}
                   placeholderTextColor={theme.colors.textSecondary}

@@ -22,6 +22,7 @@ import { useMyProfile } from '@hooks/useMyProfile';
 import { useSession } from '@lib/cloud/auth';
 import { useChallengeWins } from '@lib/level';
 import { buildLocalActivity, groupActivityByMonth } from '@lib/activity';
+import { useBodyWeight } from '@lib/bodyWeight';
 import { buildWorkoutImprovement } from '@lib/progress';
 import { findDayInRoutines, getLogTimestamp } from '@lib/utils';
 import { theme } from '@lib/theme';
@@ -96,6 +97,7 @@ export function ActivityScreen({
   // Mejora de cada entreno frente a la sesión anterior del mismo día, saltando
   // las descargas (pesos rebajados a propósito): el mismo % que el historial
   // de Inicio. Una sesión de descarga no se compara.
+  const bodyWeight = useBodyWeight();
   const trendByLog = useMemo(() => {
     const byDay = new Map<string, WorkoutLog[]>();
     state.logs
@@ -111,13 +113,15 @@ export function ActivityScreen({
       let previous: WorkoutLog | null = null;
       for (const log of sorted) {
         if (log.isDeload) continue;
-        const trend = previous ? buildWorkoutImprovement(log, previous) : null;
+        const trend = previous
+          ? buildWorkoutImprovement(log, previous, bodyWeight)
+          : null;
         if (trend) trends.set(log.id, trend);
         previous = log;
       }
     });
     return trends;
-  }, [state.logs]);
+  }, [state.logs, bodyWeight]);
 
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { bottom: floatingBackBottom, scrollBottomPadding } =

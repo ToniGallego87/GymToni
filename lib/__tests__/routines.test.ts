@@ -1,5 +1,7 @@
 import {
   buildCopyName,
+  copiedDayTitle,
+  copyDay,
   countRoutineSets,
   duplicateRoutine,
   findSavedRoutine,
@@ -8,6 +10,7 @@ import {
   lastTrainedByRoutine,
   linkPublicRoutine,
   refreshLinkedRoutine,
+  renumberDays,
   routineAuthorId,
   routineHasWorkouts,
   routineIntensity,
@@ -67,6 +70,46 @@ describe('buildCopyName', () => {
     expect(buildCopyName('  Push Pull  ', ['push pull (COPIA)'])).toBe(
       'Push Pull (copia 2)'
     );
+  });
+});
+
+describe('duplicar un día', () => {
+  it('estrena ids: el historial del original no viaja', () => {
+    const day = routine.days[0];
+    const copy = copyDay(day);
+    expect(copy.id).not.toBe(day.id);
+    expect(copy.exercises.map((ex) => ex.name)).toEqual([
+      'Press banca',
+      'Fondos',
+    ]);
+    copy.exercises.forEach((ex, i) =>
+      expect(ex.id).not.toBe(day.exercises[i].id)
+    );
+  });
+
+  it('numera el título de la copia', () => {
+    expect(copiedDayTitle('Pierna', ['Pierna', 'Torso'])).toBe('Pierna 2');
+    expect(copiedDayTitle('Pierna', ['Pierna', 'pierna 2'])).toBe('Pierna 3');
+    expect(copiedDayTitle('Pierna 2', ['Pierna', 'Pierna 2'])).toBe('Pierna 3');
+    expect(copiedDayTitle('', ['Torso'])).toBe('');
+    expect(copiedDayTitle('x'.repeat(30), [])).toBe(`${'x'.repeat(28)} 2`);
+  });
+});
+
+describe('renumberDays', () => {
+  const named = (name: string) => ({ ...routine.days[0], name });
+  it('el número sigue al sitio y el título se queda', () => {
+    expect(
+      renumberDays([
+        named('Día 3 - Pierna'),
+        named('Día 3'),
+        named('Día 1 - Día 1'),
+      ]).map((day) => [day.dayNumber, day.name])
+    ).toEqual([
+      [1, 'Día 1 - Pierna'],
+      [2, 'Día 2'],
+      [3, 'Día 3'],
+    ]);
   });
 });
 

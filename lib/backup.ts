@@ -20,6 +20,7 @@ import {
   setLastAutoBackupAt,
 } from './appSettings';
 import { spaceKey } from './dataSpace';
+import { dateKey } from './utils';
 
 /**
  * Subcarpeta (bajo documentDirectory) donde viven los backups automáticos. Una
@@ -47,8 +48,7 @@ export async function runAutoBackup(
   json: string,
   now: number = Date.now()
 ): Promise<string> {
-  const stamp = new Date(now).toISOString().slice(0, 10);
-  const fileName = `gymbro-backup-${stamp}.json`;
+  const fileName = `gymbro-backup-${dateKey(new Date(now))}.json`;
   const uri = await writeLocalBackup(autoBackupDir(), fileName, json);
   await pruneLocalBackups(autoBackupDir(), MAX_AUTO_BACKUPS);
   setLastAutoBackupAt(now);
@@ -65,9 +65,11 @@ export async function runBackupBeforeReplace(
   json: string,
   now: number = Date.now()
 ): Promise<string> {
-  const iso = new Date(now).toISOString();
-  const time = iso.slice(11, 19).replace(/:/g, '');
-  const fileName = `gymbro-backup-${iso.slice(0, 10)}-${time}.json`;
+  const at = new Date(now);
+  const time = [at.getHours(), at.getMinutes(), at.getSeconds()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('');
+  const fileName = `gymbro-backup-${dateKey(at)}-${time}.json`;
   const uri = await writeLocalBackup(autoBackupDir(), fileName, json);
   await pruneLocalBackups(autoBackupDir(), MAX_AUTO_BACKUPS);
   return uri;

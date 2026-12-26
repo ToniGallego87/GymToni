@@ -81,6 +81,8 @@ Después de modificar cualquiera de estos, verificar que el resto sigue coherent
 - `workoutDays.ts` / `seedData.ts` ↔ tipos
 - `exerciseForm.ts` ↔ `ExerciseEditorModal` ↔ `NewRoutineScreen` / `RoutineDetailScreen`
   (crear una rutina y editar los ejercicios de un día usan el MISMO modelo)
+- `routineShare.ts` ↔ `routineText.ts` (la rutina que se comparte como texto o
+  enlace se tiene que poder volver a importar igual)
 - `weeks.ts` ↔ `HomeScreen` (semanas, rachas y progreso; la pantalla no recalcula)
 
 ---

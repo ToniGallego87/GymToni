@@ -35,9 +35,35 @@
   los source maps). Dependencia nueva, `@sentry/react-native`: hoy un cuelgue
   en el móvil de otro no se sabe. Va recortado: sin sesiones, sin rastro de uso
   y sin emails, ids ni datos de la cuenta en los mensajes.
+- **Una sola clave de día por semana** (`logDayKey` en `lib/weeks.ts`, con
+  test): Inicio, Calendario y Detalle agrupaban por número de día, y retos,
+  logros y progreso por id; con días archivados contaban semanas distintas.
+- **El teclado, en un solo sitio en Android** (`StretchScrollView`, prop
+  `keyboardGap`, y `AppModal`): a pantalla completa `adjustResize` no
+  encoge la ventana.
+- **Piezas nuevas:** `hooks/useToday.ts` (el día de hoy, vivo),
+  `hooks/useBackIntercept.ts` ("atrás" lo atiende la pantalla),
+  `lib/chartDomain.ts` (ejes en números redondos, con test) y
+  `formatParsedSet` / `setListParts` como único formato de series.
+- **Piezas nuevas de la revisión del 2026-12-26:** `RestTimerCard` (el bloque
+  del descanso, fuera de `WorkoutLogScreen`: la pantalla ya no se repinta
+  cada segundo), `DayBlockActions` (duplicar y quitar un día),
+  `hooks/useCurrentWorkout.ts` (el entreno en curso) y `lib/routineText.ts`
+  (rutina pegada como texto, sacada de `exerciseForm`, `routineShare` y
+  `NewRoutineScreen`). Con test: `suggestNextSet`, `isOngoingWorkout`,
+  `renumberDays` y `copyDay`.
+- **Limpieza sin cambios de comportamiento:** la tarjeta del peso pierde su
+  modo carrusel (minigráfica y altura fija, sin uso), `moveRow` sustituye a
+  tres copias del mismo reordenado, y fuera `CardioMonth.sessionCount`, la
+  rama "%" de los retos, el rótulo "Cardio" inalcanzable del Detalle y textos
+  sin uso del diccionario.
 
 ### Nuevas funcionalidades
 
+- **Tema automático:** tercera opción en Configuración; sigue el claro u
+  oscuro del móvil. Quien no lo toque se queda como está.
+- **Del historial de un ejercicio a su entreno:** cada sesión de Progreso por
+  ejercicio abre su Detalle.
 - **Subir de peso cuando toca:** si la vez anterior de ese día todas las
   series llegaron al tope del rango, el panel propone el peso siguiente (el
   salto del ejercicio) con el mínimo del rango y lo dice ("Sube: llegaste al
@@ -48,9 +74,97 @@
   hechas y récords de hoy.
 - **Saltar un ejercicio se deshace:** aviso "Ejercicio saltado · Deshacer",
   como el de borrar una serie.
+- **Corregir una serie en su sitio:** tocarla carga sus valores y el botón pasa
+  a "Guardar 2.ª serie", con "Cancelar" al lado. Antes había que borrarla, y la
+  nueva quedaba la última.
+- **La casilla propone la serie que toca:** si la vez anterior subiste 50 · 60 ·
+  65, tras apuntar 50 propone 60, y "Anterior" marca con cuál compites
+  (`suggestNextSet`). Si toca subir de peso, la misma rampa un escalón más
+  arriba.
+- **El cronómetro avisa al llegar al objetivo** (color y vibración) y sigue
+  contando.
+- **Pegar una rutina escrita de cualquier forma** (`parseRoutineText`): "- Press
+  banca: 4x8 reps", "4 series de 10-12", "3x30 segundos", días con "Día 1:
+  Empuje" o "Lunes", y tablas o listas de una IA. "[4x8 reps]" ya no entra como
+  segundos.
+- **Duplicar un día** al crear o editar una rutina: la copia va al final
+  ("Pierna 2") y sin el historial del original.
 
 ### Correcciones
 
+- **Borrar una rutina con mucho historial, con cuenta:** la nube recibía todos
+  los ids en una sola dirección, fallaba y la rutina reaparecía vacía en el
+  otro móvil. Ahora va por lotes y por páginas (`fetchChildIds`, con test).
+- **"Última sincronización"** ya no apunta la hora de una subida cortada por
+  falta de red.
+- **Tocar el aviso o la barra del descanso** abre el registro de su día: con el
+  de otro abierto se quedaba ese en pantalla, y además cambiaba la rutina
+  activa (`openRestTimerDay`).
+- **El aviso del descanso llegaba hasta minuto y medio tarde** con la pantalla
+  apagada, en Android 14 o posterior (niega la alarma exacta por defecto).
+  Donde se ajusta el descanso (Configuración y el menú ⋮ del registro) sale un
+  botón, "Avisar a su hora", que lleva al permiso; concedido, desaparece
+  (`RestAlertNotice`, `lib/restAlert.ts` y dos funciones en
+  `modules/pip-timer`).
+- **Títulos con la letra encogida al volver de la ventanita del descanso**
+  ("Progreso / semana", tu nombre en Perfil): se quedaban con la medida de la
+  ventanita (`FitText`, `NarrowWindowContext`).
+- **En los ejercicios con barra, el teclado tapaba medio "Añadir serie"**: no
+  contaba la línea de discos.
+- **La barra del descanso, ilegible en el tema claro** (nombre y × oscuros sobre
+  cristal oscuro): ahora en claro, como el botón "Volver".
+- **Entrenar pasada la medianoche** ya no parte el entreno en dos: sigue siendo
+  el de anoche hasta tres horas después de la última serie
+  (`isOngoingWorkout`).
+- **Progreso de ejercicios por tiempo y sin peso:** Récords decía "50 reps" en
+  una plancha y la gráfica abría vacía. Ahora habla en segundos, abre en una
+  medida con datos y ofrece solo las que los tienen. En la lista, su mejor
+  marca.
+- **"Esta fecha parte la semana"** ya no sale por un cardio suelto de por medio
+  (`dateAssignmentConflict`, con test).
+- **Abrir el enlace de una rutina pública con otra delante** mezclaba el plan y
+  los comentarios de las dos.
+- **El mismo ejercicio dos veces en un día:** el primero no veía sus récords.
+- **Duplicar una rutina a medio editar** copia lo que se ve, no lo guardado.
+- **Un día añadido sin título ("Día 3") y movido de sitio** se quedaba con el
+  número viejo como nombre (`renumberDays`, con test).
+- **Calendario, al pasar de Cardio a Fuerza (y al revés):** los "Sem 3"
+  desaparecían y los días entrenados se quedaban con el borde discontinuo de los
+  vacíos. En modo cardio, además, los minutos salían diminutos.
+  (`FitText` se oculta por color mientras mide, no por opacidad: la animación de
+  layout se la dejaba en 0.)
+- **Cambiar de idioma o de tema con la app abierta** dejaba en el anterior la
+  modalidad de cardio, los retos y logros, el último hito de Perfil y los colores
+  de las gráficas, hasta reiniciar. En inglés, además, la gráfica semanal dice
+  "W2" y no "S2", y el mes del Calendario va en mayúscula.
+- **TalkBack en Inicio y Elige la sesión:** decía "5 de 5 días" con el de hoy
+  empezado; ahora añade "el de hoy a medias".
+- **El teclado tapaba lo que escribes en Android:** la nota de la sesión se
+  escribía a ciegas y en los popups quedaban debajo "Guardar" o "Importar".
+  Ahora el campo sube a la vista, "Añadir serie" se ve encima del teclado y los
+  popups suben enteros. En los que empiezan escribiendo (peso, cardio, nombre
+  del ejercicio), el teclado sale solo.
+- **Importar una copia recarga el peso corporal:** quedaba "Sin anotar" hasta
+  reiniciar, y apuntar un peso antes borraba el histórico importado.
+- **Editar perfil sin conexión ya no borra tu nombre:** "Guardar" no se
+  enciende hasta que el perfil carga; si falla, "Reintentar".
+- **El registro guarda siempre lo último:** cambiar solo la fecha se guarda, y
+  un entreno (o cardio) que se queda sin nada se borra al salir en vez de contar
+  como día hecho.
+- **La app se entera de que ha cambiado el día** aunque siga abierta (Inicio,
+  Calendario, Cardio, retos).
+- **Descanso a 0:00 es "Sin descanso":** arrancaba una cuenta de 1 s con
+  vibración y aviso.
+- **Sin conexión se dice:** Comunidad, rutina pública, perfil ajeno y
+  seguidores enseñaban "no hay nada" ante un fallo de red. Ahora "Reintentar",
+  y lo que ya estaba en pantalla se queda.
+- **Barras grises al pasar a tema claro:** la superior y las pestañas se
+  quedaban con la captura del tema oscuro (`ThemeRevealOverlay`,
+  `SharedBlurSource.kt`).
+- **Fechas y cronómetro:** "kcal este mes" es el mes actual, "Entrenando
+  desde" sigue el idioma, las copias llevan la fecha local y el cronómetro de
+  una serie no pierde segundos en segundo plano (tope de una hora).
+- **Pesos exactos en Progreso por ejercicio:** 22,25 salía redondeado.
 - **Importar sin cuenta una copia ajena y luego entrar en una cuenta** ya no
   pierde esos datos en la nube: al pasarlos a la cuenta reciben ids propios, y
   los retos ganados les siguen (`carriedFor` en `lib/spaces.ts`,
@@ -104,8 +218,9 @@
   un salto conocido. Ahora un escalón mayor se reduce al salto de material que
   lo divide (10 → 5, 7,5 → 2,5) y propone 45 (`weightStepFromHistory`, con
   test).
-- **Rutina nueva de un día:** la descripción por defecto decía "Rutina
-  personalizada (1 días)"; ahora "(1 día)". Las ya creadas guardan su texto.
+- **Rutina nueva sin descripción:** ya no se inventa "Rutina personalizada (3
+  días)", que repetía la tarjeta y mentía al añadir un día. Las ya creadas
+  guardan su texto.
 - **Lector de pantalla en Inicio:** la cabecera de cada semana y "Cargar más"
   se leían con los glifos de los iconos dentro ("Semana 8, , 1,8%, ") y sin
   la fila de días; ahora tienen etiqueta propia ("Semana 8, Sube 1,8 %, 3 de
@@ -152,6 +267,51 @@
 
 ### Cambios
 
+- **Rutina pública: el plan y las personas, por delante.** Los días están a la
+  vista (plegados, con "Desplegar todo") y los avisos automáticos de cambios
+  van en su propio bloque: ni se mezclan con los comentarios ni cuentan como
+  tales en Comunidad. La barra dice "Rutina · De la Comunidad" y sin cuenta hay
+  un botón "Iniciar sesión".
+- **Cronómetro:** parar ya apunta los segundos ("Parar" y "Usar 45s" eran dos
+  toques).
+- **Registro:** fuera los puntos ●●○, que repetían "2/3" y "Añadir 3.ª serie".
+- **"Anterior" del Detalle** retrocede hasta la última vez que se hizo ese
+  ejercicio, como en el registro.
+- **El aviso de descanso dice el ejercicio** ("Sigue con Press banca"). Su
+  canal de Android se llama "Temporizador de descanso", y el aviso de pesarte
+  sale por el de recordatorios: se callan por separado.
+- **"Datos y nube", lo primero de Configuración:** quedaba tapado por "Volver".
+- **Letra grande:** en Rutinas, el nombre y el estado pasan a dos líneas, y el
+  Calendario ya no corta los minutos. `FitText` mide con un punto de holgura:
+  un texto que cabía justo al píxel se pintaba en dos líneas ("20 min" → "20").
+- **Series que se leen solas:** "30 s" y "15 reps" en vez de "0x30" y "0x15",
+  con el mismo "×" en toda la app. En dominadas, fondos y flexiones la casilla
+  dice "Lastre · kg".
+- **El descanso en una línea:** la barra tapaba las series recién metidas.
+- **Letra grande del sistema (1,5×):** ya no se cortan las cifras de las
+  tarjetas, las etiquetas del registro, Cardio, Calendario, Retos, Perfil ni las
+  pestañas. Los popups hacen scroll y su pie se ve siempre.
+- **Premios seguidos, en un solo aviso** (`awards.ts`, con test): importar
+  enseñaba ~20 popups; con más de tres sale un resumen con los puntos.
+- **Nueva rutina no se pierde:** salir o importar encima pide confirmación, el
+  error de importar sale en su popup y "Añadir día" dice qué falta.
+- **"Atrás" cierra el menú ⋮** en vez de salir de la pantalla.
+- **Calendario:** hoy vacío se puede tocar y hay botón "Hoy" desde otro mes.
+- **Detalle:** "Plan 3×8-10", "Anterior · 17 dic", "Semana N" en la cabecera y
+  aviso al mover de semana.
+- **Peso corporal:** solo entre 20 y 300 kg (si no, lo dice), se puede borrar
+  un registro y el de antes viene seleccionado para escribir encima.
+- **Registro:** "Cancelar" en Serie extra, pista en la nota vacía y botón del
+  cronómetro de 44 dp.
+- **Rojo solo para lo que borra:** duplicar y copiar van en oro; el cardio dice
+  "Cancelar" (antes "Atrás").
+- **Menos toques:** "Ver días" de una rutina pública los abre todos, y "Ver en
+  Inicio" lleva su texto.
+- **Lector de pantalla:** cada serie es una frase ("Serie 2. 55×10. Anterior:
+  60×10. Peor") y los plegados, contadores y campos dicen cuáles son.
+- **Detalles:** ejes en números redondos, filtros que llenan su caja, fuera
+  "Añadir 0" y "♡ 0", mancuerna en los ejercicios sin GIF, plurales ("1
+  registro") y la tarjeta del peso alineada con las demás.
 - **Accesibilidad:** `Button`, "Volver", la rejilla de iconos, las tarjetas
   del historial, "Cargar más" y la cabecera de semana de Inicio dicen qué son
   y su estado; los avisos se anuncian (región viva); una serie saltada se lee
@@ -168,6 +328,18 @@
   los puntos de la ruleta tienen 40 dp de alto táctil.
 - **Inicio vacío:** el botón de Primeros pasos dice "Traer una rutina de la
   comunidad" (antes "Traer una de la comunidad", que no decía qué).
+- **El % de sesión y de semana pondera por series, no por kilos**
+  (`getComparableWorkoutScores`, con test): cada ejercicio pesa las series de
+  la sesión anterior y aporta su propio %. Al sumar puntuaciones, un press de
+  75 kg valía un 36 % del día y tapaba la subida de los otros seis. Afecta a
+  Inicio, Detalle, Actividad, la gráfica, el póster, el reto "+3 %" y las
+  insignias de semanas mejoradas; el histórico se recalcula solo.
+- **Dominadas, fondos y flexiones se miden con tu peso corporal**
+  (`exerciseLoad`, `data/bodyweightExercises.ts`): entero colgado o en
+  paralelas, 0,65 con los pies apoyados. Subir de 6 a 8,5 kg de lastre es un
+  +3 %, no un +16 %. Se usa el peso vigente en la sesión más reciente para los
+  dos lados; sin peso anotado, los 10 kg virtuales de antes. El 1RM y los
+  récords de Progreso por ejercicio no cambian.
 
 ## Version 0.9.1 - 2026-12-23
 

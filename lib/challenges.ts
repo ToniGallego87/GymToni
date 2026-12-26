@@ -98,7 +98,10 @@ export interface ChallengesInput {
   logs: WorkoutLog[];
   routines: WorkoutRoutine[];
   activeRoutineId?: string;
-  /** Peso corporal (tramos) para estimar kcal, como en Cardio. */
+  /**
+   * Peso corporal (tramos): estima las kcal, como en Cardio, y es la carga de
+   * los ejercicios que levantan el cuerpo.
+   */
   weight?: number | WeightSegment[];
   /** Fecha `YYYY-MM-DD` que se toma como hoy (para tests). */
   today?: string;
@@ -118,13 +121,14 @@ function challenge(
 function strengthChallenges(
   logs: WorkoutLog[],
   routines: WorkoutRoutine[],
-  activeRoutineId: string | undefined
+  activeRoutineId: string | undefined,
+  weight: number | WeightSegment[] | undefined
 ): Challenge[] {
   const routine = routines.find((r) => r.id === activeRoutineId);
   const routineLogs = routine
     ? logs.filter((log) => log.routineId === routine.id && !log.cardioOnly)
     : [];
-  const blocks = groupLogsIntoWeekBlocks(routineLogs, (log) => log.dayId);
+  const blocks = groupLogsIntoWeekBlocks(routineLogs);
   const ordered = orderedBlockNumbers(blocks);
   const block = ordered[ordered.length - 1];
   const weekLogs = block ? blocks[block] || [] : [];
@@ -160,9 +164,10 @@ function strengthChallenges(
   const improvedDays = countImprovedDays(
     weekLogs,
     history,
-    IMPROVE_TARGET_PERCENT
+    IMPROVE_TARGET_PERCENT,
+    weight
   );
-  const records = countPersonalRecords(weekLogs, history);
+  const records = countPersonalRecords(weekLogs, history, weight);
 
   return [
     fullWeek,
@@ -344,7 +349,7 @@ export function computeChallenges({
   today = getToday(),
 }: ChallengesInput): Challenge[] {
   return [
-    ...strengthChallenges(logs, routines, activeRoutineId),
+    ...strengthChallenges(logs, routines, activeRoutineId, weight),
     ...cardioChallenges(logs, weight, today),
   ];
 }
@@ -359,15 +364,13 @@ export function daysLeftInWeek(today: string = getToday()): number {
 }
 
 /**
- * "64 / 100 kcal", "3 / 4 días", "1,8 / 3 %" o "✓" según el reto. En
- * `compact` (hero cards, poco ancho) sin unidad ni espacios: "64/100".
+ * "64 / 100 kcal", "3 / 4 días" o "✓" según el reto. En `compact` (poco ancho)
+ * sin unidad ni espacios: "64/100".
  */
 export function challengeProgressLabel(c: Challenge, compact = false): string {
   if (c.target === 1 && !c.unit) return c.done ? '✓' : '—';
-  const current =
-    c.unit === '%' ? String(c.current).replace('.', ',') : String(c.current);
-  if (compact) return `${current}/${c.target}${c.unit === '%' ? ' %' : ''}`;
-  return `${current} / ${c.target}${c.unit ? ` ${c.unit}` : ''}`;
+  if (compact) return `${c.current}/${c.target}`;
+  return `${c.current} / ${c.target}${c.unit ? ` ${c.unit}` : ''}`;
 }
 
 /**

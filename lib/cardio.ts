@@ -97,7 +97,6 @@ export interface CardioMonth {
   totalKcal: number;
   totalMinutes: number;
   totalKm: number;
-  sessionCount: number;
   improvement: number | null; // % de cambio de kcal vs mes previo
   isCurrent: boolean;
 }
@@ -122,6 +121,49 @@ export function weightForTimestamp(
     else break;
   }
   return weight;
+}
+
+// Peso corporal creíble (kg): fuera de aquí es un error de tecleo ("825" por
+// "82,5"), y uno solo descuadraba las kcal y la gráfica.
+export const MIN_BODY_WEIGHT_KG = 20;
+export const MAX_BODY_WEIGHT_KG = 300;
+
+export const isValidBodyWeight = (kg: number): boolean =>
+  Number.isFinite(kg) && kg >= MIN_BODY_WEIGHT_KG && kg <= MAX_BODY_WEIGHT_KG;
+
+/**
+ * Los tramos con un peso anotado ahora. El mismo DÍA corrige el que hubiera (te
+ * has pesado dos veces, no has cambiado de peso); otro día abre tramo, que es lo
+ * que hace que los cardios ya registrados conserven el peso de entonces. Por
+ * día del calendario y no por 24 h: quien se pesa cada mañana, un poco antes
+ * que ayer, machacaba el de ayer y nunca tenía histórico.
+ */
+export function withBodyWeight(
+  segments: WeightSegment[],
+  weight: number,
+  now: number
+): WeightSegment[] {
+  const last = segments[segments.length - 1];
+  // Primer peso: cubre también todo lo anterior (appliesFrom 0).
+  if (!last) return [{ weight, appliesFrom: 0, setAt: now }];
+  return dateKey(new Date(last.setAt)) === dateKey(new Date(now))
+    ? [...segments.slice(0, -1), { ...last, weight, setAt: now }]
+    : [...segments, { weight, appliesFrom: now, setAt: now }];
+}
+
+/**
+ * Los tramos sin el anotado en `setAt` (un peso mal apuntado): sus días pasan
+ * al anterior o, si era el primero, al que quede el primero.
+ */
+export function withoutBodyWeight(
+  segments: WeightSegment[],
+  setAt: number
+): WeightSegment[] {
+  return segments
+    .filter((segment) => segment.setAt !== setAt)
+    .map((segment, index) =>
+      index === 0 ? { ...segment, appliesFrom: 0 } : segment
+    );
 }
 
 /** "12" o "12-12.6" según coincidan mín y máx. */
@@ -751,7 +793,10 @@ export function mergeDisciplines(
 }
 
 /** Agrupa sesiones de cardio por fecha (ascendente). Un día = una unidad. */
-export function groupSessionsByDay(sessions: CardioSession[]): CardioDay[] {
+export function groupSessionsByDay(
+  sessions: CardioSession[],
+  today: string = getToday()
+): CardioDay[] {
   const byDate = new Map<string, CardioSession[]>();
   for (const session of sessions) {
     const bucket = byDate.get(session.date);
@@ -759,7 +804,6 @@ export function groupSessionsByDay(sessions: CardioSession[]): CardioDay[] {
     else byDate.set(session.date, [session]);
   }
 
-  const today = getToday();
   return Array.from(byDate.keys())
     .sort()
     .map((date) => {
@@ -779,12 +823,13 @@ export function groupSessionsByDay(sessions: CardioSession[]): CardioDay[] {
 /** Todo el cardio registrado agrupado por fecha (ascendente). */
 export function buildCardioDays(
   logs: WorkoutLog[],
-  weight: number | WeightSegment[] = ASSUMED_WEIGHT_KG
+  weight: number | WeightSegment[] = ASSUMED_WEIGHT_KG,
+  today: string = getToday()
 ): CardioDay[] {
   const sessions = logs
     .map((l) => cardioSessionFromLog(l, weight))
     .filter((s): s is CardioSession => s != null);
-  return groupSessionsByDay(sessions);
+  return groupSessionsByDay(sessions, today);
 }
 
 /** Clave de semana ISO 8601 (lunes-domingo) para una fecha YYYY-MM-DD. */
@@ -830,7 +875,8 @@ export function isoWeekRange(dateStr: string): { start: string; end: string } {
  */
 export function buildCardioWeeks(
   logs: WorkoutLog[],
-  weight: number | WeightSegment[] = ASSUMED_WEIGHT_KG
+  weight: number | WeightSegment[] = ASSUMED_WEIGHT_KG,
+  today: string = getToday()
 ): CardioWeek[] {
   const sessions = logs
     .map((l) => cardioSessionFromLog(l, weight))
@@ -846,7 +892,7 @@ export function buildCardioWeeks(
   }
 
   const keys = Array.from(byWeek.keys()).sort();
-  const todayKey = isoWeekKey(getToday());
+  const todayKey = isoWeekKey(today);
 
   let prevKcal: number | null = null;
   return keys.map((key, index) => {
@@ -875,7 +921,7 @@ export function buildCardioWeeks(
     const { start, end } = isoWeekRange(weekSessions[0].date);
     // Una sesión = un día de cardio: si un día tiene fuerza y solo cardio, o
     // varias disciplinas, sigue contando como una.
-    const days = groupSessionsByDay(weekSessions);
+    const days = groupSessionsByDay(weekSessions, today);
 
     return {
       weekNumber: index + 1,
@@ -971,7 +1017,8 @@ export function formatMergedResults(m: MergedCardioEntry): string {
 /** Agrupa las sesiones por mes natural con sus kcal (para la gráfica). */
 export function buildCardioMonths(
   logs: WorkoutLog[],
-  weight: number | WeightSegment[] = ASSUMED_WEIGHT_KG
+  weight: number | WeightSegment[] = ASSUMED_WEIGHT_KG,
+  today: string = getToday()
 ): CardioMonth[] {
   const sessions = logs
     .map((l) => cardioSessionFromLog(l, weight))
@@ -989,7 +1036,7 @@ export function buildCardioMonths(
   const keys = Array.from(byMonth.keys()).sort();
   // Mes de hoy en el huso del móvil (no UTC: el día 1 de madrugada contaría
   // como el mes anterior).
-  const todayKey = getToday().slice(0, 7);
+  const todayKey = today.slice(0, 7);
 
   let prevKcal: number | null = null;
   return keys.map((key) => {
@@ -1019,7 +1066,6 @@ export function buildCardioMonths(
       totalKcal,
       totalMinutes,
       totalKm,
-      sessionCount: monthSessions.length,
       improvement,
       isCurrent: key === todayKey,
     };

@@ -11,6 +11,22 @@ import { getDisplayDayName } from './theme';
  * icono de un día, no.
  */
 
+// Primera línea del comentario. Se guarda en el idioma de quien edita, así que
+// al leerlo se reconocen los dos.
+const HEADER = 'Cambios en la rutina:';
+export const ROUTINE_CHANGE_HEADERS = [HEADER, 'Routine changes:'];
+
+/**
+ * Los cambios que cuenta un comentario automático (el de
+ * `buildRoutineChangeComment`), sin su cabecera. null si lo escribió alguien.
+ */
+export function routineChangeText(body: string): string | null {
+  const [first, ...rest] = body.split('\n');
+  return rest.length && ROUTINE_CHANGE_HEADERS.includes(first)
+    ? rest.join('\n')
+    : null;
+}
+
 const dayTitle = (day: WorkoutDay) => getDisplayDayName(day.name) || day.name;
 
 const scheme = (exercise: WorkoutExercise) =>

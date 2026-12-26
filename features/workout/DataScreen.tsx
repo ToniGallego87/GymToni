@@ -1344,7 +1344,7 @@ export function DataScreen({
             ? lastSync
               ? `${t('Última sincronización')}: ${formatAgo(lastSync)}`
               : t('Aún sin sincronizar')
-            : t('Sin cuenta: tus datos solo están en este móvil')
+            : t('Sin cuenta: solo en este móvil')
         }
         subtitleNumberOfLines={1}
         topInset={insets.top}

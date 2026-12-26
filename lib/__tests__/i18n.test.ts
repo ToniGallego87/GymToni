@@ -45,7 +45,7 @@ describe('decimales en español', () => {
       { weight: 20, reps: 10 },
     ]);
     // Y al volver a pintarse, con coma.
-    expect(formatParsedSet({ weight: 22.5, reps: 10 })).toBe('22,5x10');
+    expect(formatParsedSet({ weight: 22.5, reps: 10 })).toBe('22,5×10');
   });
 });
 
@@ -134,7 +134,12 @@ describe('cobertura del diccionario inglés', () => {
     ]) {
       let match: RegExpExecArray | null;
       while ((match = pattern.exec(source)) !== null) {
-        found.push(match[1].replace(/\\'/g, "'").replace(/\\"/g, '"'));
+        found.push(
+          match[1]
+            .replace(/\\'/g, "'")
+            .replace(/\\"/g, '"')
+            .replace(/\\n/g, '\n')
+        );
       }
     }
     return found;

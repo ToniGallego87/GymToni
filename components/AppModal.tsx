@@ -1,12 +1,14 @@
 import { subscribeTheme } from '@lib/themeStore';
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -71,6 +73,23 @@ export function AppModal({
 }: AppModalProps) {
   const centered = align === 'center';
   const CardWrapper = onOverlayPress ? Pressable : View;
+  const cardRef = useRef<View>(null);
+
+  // Android: `autoFocus` da el foco antes de que exista la ventana del modal y
+  // el teclado no salía (había que tocar el campo). Se le vuelve a dar ya
+  // abierto, y solo si el campo es de este modal.
+  const openKeyboard = () => {
+    const input = TextInput.State.currentlyFocusedInput();
+    if (Platform.OS !== 'android' || !input || !cardRef.current) return;
+    input.measureLayout(
+      cardRef.current,
+      () => {
+        input.blur();
+        setTimeout(() => input.focus(), 50);
+      },
+      () => {}
+    );
+  };
 
   return (
     <Modal
@@ -78,14 +97,12 @@ export function AppModal({
       transparent
       animationType="fade"
       onRequestClose={onRequestClose}
+      onShow={openKeyboard}
     >
-      {/* iOS: la tarjeta sube por encima del teclado (nombre de un día, un
-          ejercicio, un reporte…). En Android ya lo hace `adjustResize`. */}
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior="padding"
-        enabled={Platform.OS === 'ios'}
-      >
+      {/* La tarjeta sube por encima del teclado (nombre de un día, un
+          ejercicio, un reporte…). También en Android: a pantalla completa el
+          sistema ya no encoge la ventana y tapaba los botones del pie. */}
+      <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
         <Pressable
           style={styles.overlay}
           onPress={onOverlayPress}
@@ -98,6 +115,7 @@ export function AppModal({
             `View` normal: un `Pressable` aquí le robaría el gesto de arrastre a
             un `ScrollView` del cuerpo (rompía el scroll del popup de novedades). */}
           <CardWrapper
+            ref={cardRef}
             style={styles.card}
             {...(onOverlayPress ? { onPress: () => {} } : {})}
           >
@@ -133,15 +151,25 @@ export function AppModal({
               </View>
             )}
 
-            {!!message && (
-              <Text
-                style={[styles.message, centered && styles.messageCentered]}
-              >
-                {message}
-              </Text>
-            )}
+            {/* El cuerpo hace scroll solo si no cabe (letra del sistema grande,
+                teclado abierto): el título y los botones del pie se ven siempre.
+                Antes la tarjeta crecía fuera de la pantalla con ellos dentro. */}
+            <ScrollView
+              style={styles.body}
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+              bounces={false}
+            >
+              {!!message && (
+                <Text
+                  style={[styles.message, centered && styles.messageCentered]}
+                >
+                  {message}
+                </Text>
+              )}
 
-            {children}
+              {children}
+            </ScrollView>
 
             {!!footer && <View style={styles.footer}>{footer}</View>}
           </CardWrapper>
@@ -153,12 +181,14 @@ export function AppModal({
 
 const makeStyles = () =>
   StyleSheet.create({
+    // El velo va aquí y no en `overlay`: con el teclado subiendo, `overlay`
+    // se encoge y la franja de debajo se quedaba sin oscurecer.
     keyboard: {
       flex: 1,
+      backgroundColor: theme.colors.overlay,
     },
     overlay: {
       flex: 1,
-      backgroundColor: theme.colors.overlay,
       justifyContent: 'center',
       alignItems: 'center',
       padding: theme.spacing.md,
@@ -169,9 +199,15 @@ const makeStyles = () =>
       padding: theme.spacing.lg,
       width: '100%',
       maxWidth: 340,
+      // Nunca más alta que la pantalla: lo que sobra lo desplaza el cuerpo.
+      flexShrink: 1,
       borderWidth: 1,
       borderColor: theme.colors.border,
       ...theme.shadow.card,
+    },
+    body: {
+      flexGrow: 0,
+      flexShrink: 1,
     },
     windowTitle: {
       position: 'absolute',

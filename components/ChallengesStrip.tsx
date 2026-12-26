@@ -52,16 +52,29 @@ export function ChallengesStrip({ challenges, onPress }: ChallengesStripProps) {
       </View>
 
       <View style={styles.summary}>
-        <Text style={styles.eyebrow} numberOfLines={1}>
+        <Text
+          style={styles.eyebrow}
+          numberOfLines={2}
+          maxFontSizeMultiplier={1.2}
+        >
           {title}
         </Text>
         {/* El dato: los superados grandes, el total y la palabra pequeños. */}
         <View style={styles.countRow}>
-          <Text style={[styles.countDone, allDone && styles.countDoneAll]}>
+          <Text
+            style={[styles.countDone, allDone && styles.countDoneAll]}
+            maxFontSizeMultiplier={1.2}
+          >
             {done}
           </Text>
-          <Text style={styles.countTotal}>/{total}</Text>
-          <Text style={styles.countWord} numberOfLines={1}>
+          <Text style={styles.countTotal} maxFontSizeMultiplier={1.2}>
+            /{total}
+          </Text>
+          <Text
+            style={styles.countWord}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+          >
             {t('completados')}
           </Text>
         </View>

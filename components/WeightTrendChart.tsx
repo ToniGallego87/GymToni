@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { theme } from '@lib/theme';
+import { niceDomain } from '@lib/chartDomain';
 import { dateLocale, fmtNum } from '@lib/i18n';
 
 export interface WeightTrendPoint {
@@ -40,8 +41,10 @@ export function WeightTrendChart({ points }: WeightTrendChartProps) {
   const minVal = Math.min(...weights);
   const span = maxVal - minVal;
   const margin = span > 0 ? span * 0.25 : 1;
-  const domainMin = minVal - margin;
-  const domainMax = maxVal + margin;
+  const { min: domainMin, max: domainMax } = niceDomain({
+    min: minVal - margin,
+    max: maxVal + margin,
+  });
 
   const firstAt = points[0].at;
   const lastAt = points[points.length - 1].at;

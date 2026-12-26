@@ -214,10 +214,15 @@ export function DaySelectorScreen({
                   ? { dayId: todayDay.id, progress: todayProgress }
                   : undefined
               }
-              accessibilityLabel={t('{n} de {total} días', {
-                n: trained.size,
-                total: days.length,
-              })}
+              accessibilityLabel={
+                t('{n} de {total} días', {
+                  n: trained.size,
+                  total: days.length,
+                }) +
+                (todayDay && todayProgress != null && todayProgress < 1
+                  ? `, ${t('el de hoy a medias')}`
+                  : '')
+              }
             />
           </View>
         )}

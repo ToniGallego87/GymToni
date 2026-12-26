@@ -10,7 +10,6 @@ import {
   TextInput,
   Pressable,
   LayoutChangeEvent,
-  PanResponder,
   Platform,
 } from 'react-native';
 import Animated, {
@@ -41,6 +40,7 @@ const Notifications: typeof import('expo-notifications') | null =
 import {
   ChallengesModal,
   ConfirmModal,
+  RestTimerCard,
   RestTimerModal,
   DatePickerModal,
   DayAccentIcon,
@@ -62,17 +62,11 @@ import {
   FitText,
   WeekDateConfirmModal,
 } from '../../components';
-import { GlassBlur } from '../../components/GlassBlur';
-import {
-  GLASS_BACK_BUTTON_BORDER,
-  GLASS_BACK_BUTTON_OVERLAY,
-  GLASS_BACK_BUTTON_TEXT,
-  GLASS_REST_TIMER_BG,
-} from '../../components/glassTokens';
 import {
   dateAssignmentConflict,
   groupLogsIntoWeekBlocks,
   isDeloadBlock,
+  logDayKey,
   orderedBlockNumbers,
   takenStrengthDates,
 } from '@lib/weeks';
@@ -86,6 +80,7 @@ import {
 } from '@lib/cardio';
 import {
   MAX_SET_REPS,
+  MAX_SET_SECONDS,
   MAX_SET_WEIGHT_KG,
   formatSeriesString,
   isSkippedSet,
@@ -96,7 +91,6 @@ import {
   combineDateWithTime,
   findDayInRoutines,
   findRoutineOfDay,
-  formatRestTime,
   formatWorkoutDuration,
   generateId,
   getLogTimestamp,
@@ -117,7 +111,10 @@ import { theme, getTrainingAccent, getDisplayDayName } from '@lib/theme';
 import { localizeDecimals, t } from '@lib/i18n';
 import {
   buildImprovementFromStrengthScores,
+  exerciseLoad,
+  exerciseRefOf,
   getTotalSetsStrengthScore,
+  isBodyweightExercise,
   sessionDurationMinutes,
   shiftExerciseTimestamps,
 } from '@lib/progress';
@@ -138,17 +135,19 @@ import {
   getRecordSetIndexes,
   weightStepFromHistory,
 } from '@lib/exerciseProgress';
+import { REST_TIMER_VIBRATION } from '@lib/haptics';
 import {
-  extendRestTimer,
   getRestDuration,
   REST_TIMER_CHANNEL_ID,
   startRestTimer,
   stopRestTimer,
-  useRestSecondsLeft,
   useRestTimer,
 } from '@lib/restTimerStore';
-import { useRestFillStyle } from '@lib/restFill';
-import { setOpenWorkoutLog } from '@lib/openWorkout';
+import {
+  findLogToContinue,
+  isOngoingWorkout,
+  setOpenWorkoutLog,
+} from '@lib/openWorkout';
 import { useBodyWeight } from '@lib/bodyWeight';
 import { challengeProgressLabel, computeChallenges } from '@lib/challenges';
 
@@ -175,25 +174,16 @@ interface WorkoutLogScreenProps {
 // Pausa tras la última tecla antes de guardar la nota de un ejercicio.
 const NOTE_SAVE_DELAY_MS = 600;
 
-// Lado de la × que salta el descanso. El icono ES el botón (disco lleno con el
-// aspa recortada), así que el tamaño del dibujo y el del control coinciden.
-// Grande: se pulsa con el pulgar y con las manos ocupadas, y es la única forma
-// de quitarse el bloque de encima.
-const TIMER_CLOSE_SIZE = 34;
-// Cuánto puede subir el bloque desde su sitio (pegado a "Volver") arrastrándolo:
-// hasta el borde inferior de la barra de título, nunca por encima. El tope real
-// se calcula con la altura medida del bloque; esto es solo el aire que se le
-// deja a la barra.
-const TIMER_DRAG_TOP_GAP = 10;
-// Desplazamiento mínimo para que un arrastre sea un arrastre y no un toque en
-// el "+30s" o en la ×.
-const TIMER_DRAG_SLOP = 6;
 // Espera antes de bajar al panel o al remate: el tiempo de que el panel nuevo
 // se pinte e informe de su posición.
 const SCROLL_SETTLE_MS = 120;
 // Padding lateral del scroll. La tira de casillas lo recibe para sangrar hasta
 // el borde de la pantalla y arrancar alineada con el panel.
 const SCROLL_SIDE_PADDING = 16;
+// Alto de los pies − | +, de la línea de discos y del botón "Añadir serie", con
+// su aire: lo que se deja ver por debajo de la casilla al abrir el teclado
+// (Android).
+const KEYBOARD_GAP_TO_ADD_BUTTON = 156;
 // Claves del panel del ejercicio elegido y de la tarjeta "Entreno completado"
 // entre las posiciones de tarjetas.
 const PANEL_KEY = '__panel__';
@@ -273,22 +263,19 @@ export function WorkoutLogScreen({
     return day;
   });
 
-  // Función para obtener el último log de hoy para este día
-  const getLatestTodayLog = () => {
-    const today = getToday();
-    const logsForDayToday = state.logs.filter(
-      (l) => l.dayId === selectedDay.id && l.date === today
-    );
-    if (logsForDayToday.length === 0) return null;
-
-    // Retornar el más reciente (createdAt más alto)
-    return logsForDayToday.reduce((latest, current) =>
-      current.createdAt > latest.createdAt ? current : latest
-    );
-  };
-
-  // Obtener el log existente: si se pasa log, usarlo; sino el último de hoy
-  const existingLog = log || (initialDate ? null : getLatestTodayLog());
+  // El entreno que se abre, decidido al entrar: el que se corrige, el que está en
+  // curso (el de hoy, o el de anoche si se cruzó la medianoche entrenando) o
+  // ninguno. No se vuelve a decidir: a las 00:00 el de "hoy" dejaba de serlo y
+  // la pantalla cambiaba de fecha y de entreno a media sesión.
+  const [initialLog] = useState(
+    () =>
+      log ??
+      (initialDate
+        ? null
+        : findLogToContinue(state.logs, selectedDay.id, {
+            onlyToday: startsNewWeek,
+          }))
+  );
 
   // Identidad de ESTA sesión, fijada al montar y ya inmutable: el log que se
   // edita, el entreno de hoy que se continúa, o uno nuevo.
@@ -301,7 +288,10 @@ export function WorkoutLogScreen({
   // bloque nuevo en `lib/weeks.ts`, así que el entreno salía clonado "en la
   // semana siguiente". Con id fijo el autoguardado siempre actualiza el mismo
   // log y no hay nada que borrar.
-  const [sessionLogId] = useState(() => existingLog?.id ?? generateId());
+  const [sessionLogId] = useState(() => initialLog?.id ?? generateId());
+  // El mismo entreno, tal como está guardado ahora.
+  const existingLog =
+    log ?? state.logs.find((l) => l.id === sessionLogId) ?? null;
   // Lo mismo por ejercicio: el id de cada apunte (y de él, el de cada serie,
   // ver lib/db/mappers.ts) se fija la primera vez y no cambia en la sesión. Con
   // uno nuevo por autoguardado, cada serie dejaba en la nube todas las filas
@@ -359,8 +349,9 @@ export function WorkoutLogScreen({
   );
 
   // Fecha del entreno: se puede registrar un día olvidado o reasignar uno
-  // guardado a otro día. Arranca en la del log editado (o hoy al crear).
-  const originalDate = log?.date ?? existingLog?.date ?? getToday();
+  // guardado a otro día. Arranca en la del log editado (o hoy al crear), y no
+  // cambia aunque llegue la medianoche con la pantalla abierta.
+  const [originalDate] = useState(() => initialLog?.date ?? getToday());
   const [selectedDate, setSelectedDate] = useState(initialDate ?? originalDate);
   const [showDatePicker, setShowDatePicker] = useState(false);
   // Fecha pendiente de confirmar porque parte una semana existente ('split') o
@@ -375,9 +366,13 @@ export function WorkoutLogScreen({
   // Editando una sesión que NO es de hoy: rellenar o corregir un entreno de otro
   // día no es entrenar, así que no se lanza la cuenta atrás de descanso (ni su
   // notificación). Editar el log de hoy sí mantiene el temporizador.
-  const isEditingPastLog =
-    (!!log && (log.date ?? getToday()) !== getToday()) ||
-    (!!initialDate && initialDate !== getToday());
+  // Se decide al abrir: a las 00:00 la sesión en curso no pasa a ser "de otro
+  // día".
+  const [isEditingPastLog] = useState(
+    () =>
+      (!!log && !isOngoingWorkout(log)) ||
+      (!!initialDate && initialDate !== getToday())
+  );
 
   // Ejercicios ADICIONALES de la sesión (lib/extraExercises): los añade el "+"
   // de la ruleta y no son del día. También en un ref: el guardado que sigue a
@@ -397,17 +392,6 @@ export function WorkoutLogScreen({
   ];
   // Adicional que se está creando en el popup (el mismo de la rutina).
   const [extraDraft, setExtraDraft] = useState<ExerciseForm | null>(null);
-
-  // Cargar datos iniciales del log existente si existe
-  const initialExerciseSets = sessionExercises.reduce(
-    (acc, ex) => ({
-      ...acc,
-      [ex.id]: loggedSetsOf(
-        existingLog?.exercises.find((e: ExerciseLog) => e.exerciseId === ex.id)
-      ),
-    }),
-    {} as Record<string, ParsedSet[]>
-  );
 
   // Notas VIEJAS de este entreno (una por ejercicio y semana, hasta 0.9). Ya no
   // se escriben, pero se conservan al reguardar el entreno: son las que se
@@ -431,9 +415,18 @@ export function WorkoutLogScreen({
     ? cardioEntryDataOf(existingLog?.cardio)
     : [];
 
-  // Estado para almacenar las series agregadas por cada ejercicio
-  const [exerciseSets, setExerciseSets] =
-    useState<Record<string, ParsedSet[]>>(initialExerciseSets);
+  // Las series de cada ejercicio; al abrir, las del entreno guardado.
+  const [exerciseSets, setExerciseSets] = useState<Record<string, ParsedSet[]>>(
+    () =>
+      Object.fromEntries(
+        sessionExercises.map((ex) => [
+          ex.id,
+          loggedSetsOf(
+            existingLog?.exercises.find((e) => e.exerciseId === ex.id)
+          ),
+        ])
+      )
+  );
   // Las series vivas, para el "Deshacer" de un borrado: su aviso se creó en un
   // render anterior y no ve lo que haya pasado después.
   const exerciseSetsRef = useRef(exerciseSets);
@@ -454,6 +447,8 @@ export function WorkoutLogScreen({
   // tecla). Esto es lo último guardado, para no repetir.
   const savedSessionNoteRef = useRef((existingLog?.notes ?? '').trim());
   const flushSessionNoteRef = useRef<() => void>(() => {});
+  // Al salir, el entreno que se quedó sin nada (ver `discardEmptySession`).
+  const discardEmptySessionRef = useRef<() => void>(() => {});
   // La nota solo ocupa sitio si ya hay algo escrito; si no, se pide con el
   // botón del pie, el mismo en fuerza y en cardio (antes, en fuerza, solo
   // estaba en el ⋯ de la barra, junto al temporizador, y no se encontraba).
@@ -547,6 +542,7 @@ export function WorkoutLogScreen({
       subscription.remove();
       flushExerciseNotesRef.current();
       flushSessionNoteRef.current();
+      discardEmptySessionRef.current();
     };
   }, []);
   const handleExerciseNoteChange = (
@@ -577,10 +573,7 @@ export function WorkoutLogScreen({
         l.id !== sessionLogId &&
         !(l.dayId === selectedDay.id && l.date === selectedDate)
     );
-    const blocks = groupLogsIntoWeekBlocks(
-      others,
-      (l) => findDayInRoutines(state.routines, l.dayId)?.dayNumber
-    );
+    const blocks = groupLogsIntoWeekBlocks(others);
     const ordered = orderedBlockNumbers(blocks);
     const lastBlock = ordered.length ? blocks[ordered[ordered.length - 1]] : [];
     const lastDays = new Set(lastBlock.map((l) => l.dayId));
@@ -591,9 +584,7 @@ export function WorkoutLogScreen({
     // Marcar descarga solo tiene sentido en la semana en curso (la más reciente),
     // no al editar semanas antiguas: si esta sesión es anterior a la última semana
     // ya registrada, no es la actual y no debe ofrecer marcar/quitar descarga.
-    const sessionTs = log
-      ? getLogTimestamp(log)
-      : existingLog
+    const sessionTs = existingLog
       ? getLogTimestamp(existingLog)
       : new Date(`${selectedDate}T23:59:59`).getTime();
     const lastBlockTs = lastBlock.length
@@ -611,8 +602,7 @@ export function WorkoutLogScreen({
   // semana ya de descarga se hereda; al iniciar semana nueva arranca en falso
   // (se marca desde el menú ⋯).
   const [isDeloadSession, setIsDeloadSession] = useState<boolean>(
-    () =>
-      log?.isDeload ?? existingLog?.isDeload ?? deloadWeekInfo.weekAlreadyDeload
+    () => existingLog?.isDeload ?? deloadWeekInfo.weekAlreadyDeload
   );
   // Marcar o quitar descarga siempre pide confirmación (afecta a objetivos de
   // series y peso propuesto, y al marcar con datos metidos los borra).
@@ -645,7 +635,6 @@ export function WorkoutLogScreen({
   // —que desmonta la pantalla— lo mataba junto con su aviso: mirar el
   // Calendario entre serie y serie dejaba el descanso en nada.
   const restTimer = useRestTimer();
-  const timerSeconds = useRestSecondsLeft();
   // Solo se pinta en ESTA sesión el descanso que se lanzó desde ella; si viene
   // de otro día (se dejó corriendo y se abrió otro registro), lo enseña la
   // barra flotante y aquí no se mezcla.
@@ -662,59 +651,9 @@ export function WorkoutLogScreen({
   // entrar y salir del registro. Aquí conserva su contenido completo.
   const floatingTimerBottom =
     floatingBackBottom + FLOATING_BACK_BUTTON_HEIGHT + 10;
-  const showFloatingTimer = !!activeTimerId && timerSeconds > 0;
-
-  // ── Subir y bajar el bloque del descanso ──────────────────────────────────
-  //
-  // El descanso se posa encima de la lista y tapa justo el ejercicio que estás
-  // metiendo. Se puede apartar arrastrándolo en vertical, pero solo dentro del
-  // hueco libre: nunca por debajo de su sitio (encima de "Volver") ni por
-  // encima del borde inferior de la barra de título. Se recorta en cada render
-  // (`timerLift`) porque el tope depende de la altura medida del bloque, que se
-  // conoce después del primer pintado.
-  const [timerLiftRaw, setTimerLiftRaw] = useState(0);
-  const [timerHeight, setTimerHeight] = useState(0);
-  const timerMaxLift = Math.max(
-    0,
-    windowHeight -
-      topBarHeight -
-      TIMER_DRAG_TOP_GAP -
-      timerHeight -
-      floatingTimerBottom
-  );
-  const timerLift = Math.min(timerLiftRaw, timerMaxLift);
+  // Cuánto se ha apartado el bloque (se arrastra en vertical): el siguiente
+  // descanso sale donde se dejó este.
   const timerLiftRef = useRef(0);
-  timerLiftRef.current = timerLift;
-  const timerMaxLiftRef = useRef(0);
-  timerMaxLiftRef.current = timerMaxLift;
-  const timerDragStart = useRef(0);
-  // PanResponder (RN de serie) y no `react-native-gesture-handler`: el pan
-  // casero con RNGH ya se colgó en MIUI (ver CONVENTIONS.md) y aquí no hay que
-  // competir con ningún scroll horizontal. Solo se queda el gesto si el dedo
-  // se mueve en vertical más que el umbral, así que la × y el "+30s" siguen
-  // recibiendo sus toques.
-  const timerPan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_evt, gesture) =>
-        Math.abs(gesture.dy) > TIMER_DRAG_SLOP &&
-        Math.abs(gesture.dy) > Math.abs(gesture.dx),
-      onPanResponderGrant: () => {
-        timerDragStart.current = timerLiftRef.current;
-      },
-      onPanResponderMove: (_evt, gesture) => {
-        const next = Math.min(
-          timerMaxLiftRef.current,
-          Math.max(0, timerDragStart.current - gesture.dy)
-        );
-        setTimerLiftRaw(next);
-      },
-    })
-  ).current;
-  // Relleno del bloque: lo YA consumido del descanso, de izquierda a derecha.
-  // La mecánica vive en `lib/restFill`, compartida con la barra flotante y la
-  // ventanita PiP: el mismo descanso se rellena igual en las tres caras.
-  const timerFillStyle = useRestFillStyle(showFloatingTimer);
   const dayAccent = getTrainingAccent({
     emoji: selectedDay.emoji,
     name: selectedDay.name,
@@ -736,7 +675,8 @@ export function WorkoutLogScreen({
     // sin saber que existe el descanso, el diálogo del sistema se deniega.
     // Ahora llega justo cuando el aviso "ha terminado el descanso" va a tener
     // sentido. Es asíncrono y no bloquea el arranque de la cuenta atrás.
-    void ensureNotificationPermission();
+    // Sin descanso (0) no hay aviso que dar, así que tampoco se pide.
+    if (durationSeconds > 0) void ensureNotificationPermission();
     startRestTimer({
       seconds: durationSeconds,
       exerciseId,
@@ -746,8 +686,6 @@ export function WorkoutLogScreen({
       routineId: getRoutineIdForDay(),
     });
   };
-
-  const extendTimerBy = (extraSeconds: number) => extendRestTimer(extraSeconds);
 
   // Pide el permiso una sola vez por sesión de pantalla (el sistema recuerda
   // la respuesta; esto solo evita repetir la consulta en cada serie).
@@ -790,9 +728,9 @@ export function WorkoutLogScreen({
           await Notifications.setNotificationChannelAsync(
             REST_TIMER_CHANNEL_ID,
             {
-              name: 'Rest Timer',
+              name: t('Temporizador de descanso'),
               importance: Notifications.AndroidImportance.MAX,
-              vibrationPattern: [0, 300, 150, 300, 150, 300],
+              vibrationPattern: REST_TIMER_VIBRATION,
               lightColor: theme.colors.primary,
               lockscreenVisibility:
                 Notifications.AndroidNotificationVisibility.PUBLIC,
@@ -826,6 +764,8 @@ export function WorkoutLogScreen({
           max: MAX_SET_WEIGHT_KG,
           reps: MAX_SET_REPS,
         });
+      case 'too-long':
+        return t('Demasiado tiempo (máx. {n} s)', { n: MAX_SET_SECONDS });
       case 'format':
         return t('Valor no válido: usa solo números');
       case 'empty':
@@ -875,12 +815,20 @@ export function WorkoutLogScreen({
     ? getLogTimestamp(existingLog)
     : combineDateWithTime(selectedDate, sessionCreatedAt);
 
+  // Peso corporal: estima las kcal del cardio y puntúa las dominadas, los
+  // fondos… (`exerciseLoad`).
+  const bodyWeight = useBodyWeight();
+
   // Todas las series previas de cada ejercicio de la sesión, por su identidad
   // (como Progreso por ejercicio): el récord atraviesa rutinas y nombres.
   const previousSetsByExercise = useMemo(() => {
-    const keys = new Map(
-      selectedDay.exercises.map((ex) => [resolveExerciseKey(ex), ex.id])
-    );
+    // Varios ids por identidad: el mismo ejercicio puede ir dos veces en el día
+    // (series pesadas y, al final, ligeras).
+    const idsByKey = new Map<string, string[]>();
+    selectedDay.exercises.forEach((ex) => {
+      const key = resolveExerciseKey(ex);
+      idsByKey.set(key, [...(idsByKey.get(key) ?? []), ex.id]);
+    });
     const byId: Record<string, ParsedSet[]> = {};
     state.logs.forEach((l) => {
       if (l.id === sessionLogId || getLogTimestamp(l) >= sessionTimestamp) {
@@ -888,9 +836,9 @@ export function WorkoutLogScreen({
       }
       l.exercises.forEach((ex) => {
         if (isExtraExerciseLog(ex)) return;
-        const id = keys.get(exerciseLogKey(ex, resolveExerciseKey));
-        if (!id) return;
-        (byId[id] ??= []).push(...loggedSetsOf(ex));
+        idsByKey
+          .get(exerciseLogKey(ex, resolveExerciseKey))
+          ?.forEach((id) => (byId[id] ??= []).push(...loggedSetsOf(ex)));
       });
     });
     return byId;
@@ -1002,6 +950,7 @@ export function WorkoutLogScreen({
       !isExtraExerciseId(exerciseId) &&
       !updated[exerciseId].some(isSkippedSet)
         ? buildExerciseImprovement(
+            exerciseId,
             updated[exerciseId],
             getComparableExerciseLog(exerciseId)
           )
@@ -1103,6 +1052,26 @@ export function WorkoutLogScreen({
       setExerciseSets(restored);
       autoSaveRef.current(restored);
     });
+  };
+
+  // Corrige una serie en su sitio (tocando su burbuja). No es una serie nueva:
+  // ni descanso, ni aviso, ni pasar al siguiente.
+  const handleUpdateSet = (
+    exerciseId: string,
+    index: number,
+    set: ParsedSet
+  ) => {
+    const current = exerciseSets[exerciseId] || [];
+    // Una que se había saltado y al final se hace: su hora es la de ahora.
+    if (!isEditingPastLog && current[index] && isSkippedSet(current[index])) {
+      exerciseStampRef.current[exerciseId] = Date.now();
+    }
+    const updated = {
+      ...exerciseSets,
+      [exerciseId]: current.map((s, i) => (i === index ? set : s)),
+    };
+    setExerciseSets(updated);
+    autoSaveWorkout(updated);
   };
 
   // Aviso "… · Deshacer" de un borrado. Algo más corto que el de por defecto
@@ -1239,6 +1208,7 @@ export function WorkoutLogScreen({
     getPreviousExerciseRuns(exerciseId).find(hasUsableWeight) || null;
 
   const buildExerciseImprovement = (
+    exerciseId: string,
     currentSets: ParsedSet[],
     previousLog: ExerciseLog | null
   ): { isImproved: boolean; percent: number } | null => {
@@ -1247,9 +1217,18 @@ export function WorkoutLogScreen({
     // que no se ha hecho salía en −100% en vez de quedarse sin dato.
     if (!currentSets.some((set) => set.reps > 0)) return null;
 
-    const currentScore = getTotalSetsStrengthScore(currentSets);
+    const load = exerciseLoad(
+      [
+        sessionExercises.find((ex) => ex.id === exerciseId),
+        exerciseRefOf(previousLog),
+      ],
+      bodyWeight,
+      sessionTimestamp
+    );
+    const currentScore = getTotalSetsStrengthScore(currentSets, load);
     const previousScore = getTotalSetsStrengthScore(
-      previousLog.parsedSets || []
+      previousLog.parsedSets || [],
+      load
     );
     const improvement = buildImprovementFromStrengthScores(
       currentScore,
@@ -1380,10 +1359,7 @@ export function WorkoutLogScreen({
       // Marca de "este entreno abre semana" (la pone y la quita mover el día
       // entre semanas desde el detalle, ver lib/weeks.ts): se conserva tanto al
       // editar como al continuar el entreno de hoy.
-      startsNewWeek:
-        log?.startsNewWeek ??
-        existingLog?.startsNewWeek ??
-        (startsNewWeek || undefined),
+      startsNewWeek: existingLog?.startsNewWeek ?? (startsNewWeek || undefined),
       cardioOnly: log?.cardioOnly ?? (cardioOnly || undefined),
       // Semana de descarga: se marca este día para que el bloque entero cuente
       // como descarga (ver isDeloadBlock).
@@ -1449,7 +1425,7 @@ export function WorkoutLogScreen({
     setIsDeloadSession(next);
     // Persistir solo si ya existe un log (creado por el autoguardado o editado):
     // en una sesión nueva y vacía basta con el estado, se guardará al añadir.
-    if (log || existingLog || hasInsertedData) {
+    if (existingLog || hasInsertedData) {
       autoSaveWorkout(sets, next);
     }
   };
@@ -1465,8 +1441,7 @@ export function WorkoutLogScreen({
   // seguro. Las notas de los ejercicios van aparte, a la rutina.
   const hasSessionToSave = () =>
     !!(
-      log ||
-      existingLog ||
+      sessionLogExistsRef.current ||
       hasInsertedData ||
       cardioEntries.length ||
       sessionNote.trim()
@@ -1482,6 +1457,37 @@ export function WorkoutLogScreen({
     // cuenta y añadir exerciseSets aquí duplicaría el guardado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardioEntries]);
+  // Y la fecha: cambiada DESPUÉS de meter las series solo se veía en la barra, y
+  // el entreno seguía guardado en el día de antes.
+  const dateMountedRef = useRef(false);
+  useEffect(() => {
+    if (!dateMountedRef.current) {
+      dateMountedRef.current = true;
+      return;
+    }
+    if (hasSessionToSave()) autoSaveWorkout(exerciseSets);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate]);
+  // Un entreno empezado hoy del que se han borrado todas las series no se queda
+  // guardado vacío: contaba como día entrenado. Al salir y no al borrar, para
+  // que "Deshacer" (o seguir con otra serie) siga siendo el mismo. No toca un
+  // entreno abierto para corregirlo, ni el que aún dice algo: cardio, nota,
+  // descarga o un ejercicio adicional recién puesto.
+  discardEmptySessionRef.current = () => {
+    if (log || !sessionLogExistsRef.current) return;
+    if (
+      hasInsertedData ||
+      cardioEntries.length ||
+      sessionNote.trim() ||
+      isDeloadSession ||
+      extraExercisesRef.current.length ||
+      Object.keys(legacyExerciseNotes).length
+    ) {
+      return;
+    }
+    sessionLogExistsRef.current = false;
+    dispatch({ type: 'DELETE_WORKOUT_LOG', payload: sessionLogId });
+  };
   // La nota de la sesión, con pausa (ver `savedSessionNoteRef`).
   flushSessionNoteRef.current = () => {
     if (sessionNote.trim() === savedSessionNoteRef.current) return;
@@ -1540,23 +1546,19 @@ export function WorkoutLogScreen({
       .join(' · ');
   };
 
-  // Clave de día (dayNumber) para agrupar semanas, igual que Inicio.
-  const dayNumberForLog = (l: WorkoutLog): number | undefined =>
-    findDayInRoutines(state.routines, l.dayId)?.dayNumber;
-
   // ¿Poner el entreno en `date` descoloca las semanas? (ver
   // `dateAssignmentConflict`, el mismo aviso que da el Detalle).
   const dateConflict = (date: string): 'split' | 'lone' | null => {
     const routineId = getRoutineIdForDay();
     const movedLog: WorkoutLog = {
-      ...(log || existingLog || ({ id: sessionLogId } as WorkoutLog)),
+      ...(existingLog ?? ({ id: sessionLogId } as WorkoutLog)),
       dayId: selectedDay.id,
     };
     return dateAssignmentConflict(
       state.logs.filter((l) => l.routineId === routineId),
       movedLog,
       combineDateWithTime(date, log?.createdAt || Date.now()),
-      dayNumberForLog,
+      logDayKey,
       state.routines.find((r) => r.id === routineId)?.days.length ?? 0
     );
   };
@@ -1674,7 +1676,6 @@ export function WorkoutLogScreen({
   // cardio bajo lo apuntado):
   // los de antes (sin ella) contra los de ahora. Si la sesión abre semana, la
   // ventana es otra y lo de antes cuenta como cero.
-  const bodyWeight = useBodyWeight();
   // Cardio: lo de la última vez en cada disciplina (sugerido al elegirla) y el
   // peso con el que se estiman las kcal del popup.
   const lastCardioEntries = useMemo(
@@ -1832,15 +1833,6 @@ export function WorkoutLogScreen({
     return () => clearTimeout(timer);
   }, [sessionNoteFocusRequest]);
 
-  // Contenido del temporizador de descanso (cuenta atrás + acciones). Antes se
-  // inyectaba dentro de la tarjeta del ejercicio (o debajo, si ya estaba
-  // completa), así que se movía por la lista y desaparecía al hacer scroll;
-  // ahora va en un bloque flotante que se posa sobre ella (`floatingTimer`).
-  // Una sola fila centrada: asa de arrastre, cuenta atrás y "+30s", con la × de
-  // cerrar —grande— en la esquina del bloque, y encima un rótulo pequeño que
-  // dice qué se espera (siguiente serie o siguiente ejercicio). Lo que queda de
-  // descanso lo pinta el RELLENO de la tarjeta, que la cruza de izquierda a
-  // derecha.
   // ¿El descanso es antes de otra serie del mismo ejercicio o antes del
   // siguiente? Lo dice si el ejercicio que lo lanzó ya tiene todas sus series.
   const restExercise = sessionExercises.find((ex) => ex.id === activeTimerId);
@@ -1848,75 +1840,6 @@ export function WorkoutLogScreen({
   const restBeforeNextExercise =
     restTarget > 0 &&
     planSetCount(exerciseSets[activeTimerId ?? '']) >= restTarget;
-
-  const renderRestTimerContent = () => (
-    <>
-      {/* Asa de arrastre: el bloque se aparta arrastrándolo en vertical, y
-          sin ella nada lo decía (AGENTS: nada escondido tras un
-          gesto). Barra "grabber" como la de las hojas inferiores: el icono
-          de 18 px apenas se veía. Solo pinta: el gesto es de todo el bloque. */}
-      <View style={styles.timerHandle} pointerEvents="none">
-        <View style={styles.timerHandleBar} />
-      </View>
-      {/* Qué se está esperando: sin él, el bloque era un número suelto. */}
-      <Text style={styles.timerCaption} numberOfLines={1}>
-        {restBeforeNextExercise
-          ? t('Tiempo hasta el siguiente ejercicio')
-          : t('Tiempo hasta la siguiente serie')}
-      </Text>
-      {/* Cerrar el descanso: en la esquina del bloque, como la × que cierra
-          cualquier cosa. Fuera de la fila para no robarle sitio al reloj. */}
-      <Pressable
-        style={({ pressed }) => [
-          styles.timerCloseButton,
-          pressed && styles.timerActionButtonPressed,
-        ]}
-        onPress={() => {
-          void stopTimer();
-        }}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={t('Saltar descanso')}
-      >
-        {/* Disco lleno con la × recortada, EXACTAMENTE la de las series
-            metidas (misma tinta `white`): misma marca de "quitar esto" en toda
-            la tarjeta. */}
-        <MaterialCommunityIcons
-          name="close-circle"
-          size={TIMER_CLOSE_SIZE}
-          color={GLASS_BACK_BUTTON_TEXT}
-        />
-      </Pressable>
-      <View style={styles.timerRow}>
-        <Text style={styles.timerText} maxFontSizeMultiplier={1.2}>
-          {formatRestTime(timerSeconds)}
-        </Text>
-        {/* Acción VISIBLE (nada escondido tras un gesto): alargar el descanso.
-            En oro, el color de lo que se pulsa: es el único control del bloque
-            con el que se hace algo (la × solo cierra). */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.timerActionButton,
-            pressed && styles.timerActionButtonPressed,
-          ]}
-          onPress={() => {
-            void extendTimerBy(30);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t('Añadir 30 segundos')}
-        >
-          <MaterialCommunityIcons
-            name="plus"
-            size={18}
-            color={theme.colors.onGold}
-          />
-          <Text style={styles.timerActionText} numberOfLines={1}>
-            30s
-          </Text>
-        </Pressable>
-      </View>
-    </>
-  );
 
   return (
     <View style={styles.container}>
@@ -1941,6 +1864,9 @@ export function WorkoutLogScreen({
         // flechas) llega al botón: sin esto, el primero solo cerraba el
         // teclado y había que volver a pulsar.
         keyboardShouldPersistTaps="handled"
+        // De la casilla del peso al final del botón "Añadir serie": que se vea
+        // por encima del teclado (en iPhone va pegado a él).
+        keyboardGap={KEYBOARD_GAP_TO_ADD_BUTTON}
       >
         {/* La vista entra YA (barra, fondo, volver) y las tarjetas un frame
             después: ver `contentReady`. */}
@@ -1995,6 +1921,7 @@ export function WorkoutLogScreen({
                           !isDeloadSession &&
                           !isExtraExerciseId(id)
                             ? buildExerciseImprovement(
+                                id,
                                 sets,
                                 getComparableExerciseLog(id)
                               )
@@ -2027,6 +1954,7 @@ export function WorkoutLogScreen({
                 const comparableLog = getComparableExerciseLog(exercise.id);
                 const currentSets = exerciseSets[exercise.id] || [];
                 const improvement = buildExerciseImprovement(
+                  exercise.id,
                   currentSets,
                   comparableLog
                 );
@@ -2065,6 +1993,7 @@ export function WorkoutLogScreen({
                         barbell={isBarbellEquipment(
                           getCatalogExercise(exercise.catalogId)?.equipment
                         )}
+                        bodyweight={isBodyweightExercise(exercise)}
                         addedSets={currentSets}
                         recordSetIndexes={recordSetsOf(
                           exercise.id,
@@ -2088,6 +2017,9 @@ export function WorkoutLogScreen({
                         }
                         onRemoveSet={(index) =>
                           handleRemoveSet(exercise.id, index)
+                        }
+                        onUpdateSet={(index, set) =>
+                          handleUpdateSet(exercise.id, index, set)
                         }
                         onFinishExercise={() =>
                           handleFinishExercise(exercise.id)
@@ -2450,32 +2382,17 @@ export function WorkoutLogScreen({
       {/* Descanso en curso de ESTE día, flotando sobre la lista justo encima
           de "Volver". Fuera del registro lo releva la barra de la raíz, en el
           mismo sitio. */}
-      {showFloatingTimer && (
-        <View
-          style={[
-            styles.floatingTimer,
-            { bottom: floatingTimerBottom + timerLift },
-          ]}
-          onLayout={(e) => setTimerHeight(e.nativeEvent.layout.height)}
-          {...timerPan.panHandlers}
-        >
-          {/* Cristal oscuro como "Volver", pero más denso (ver
-              GLASS_REST_TIMER_BG): deja intuir la lista sin competir con la
-              cuenta atrás. */}
-          <GlassBlur tint={GLASS_REST_TIMER_BG} style={styles.timerBlur} />
-          <View style={styles.timerGlassOverlay} pointerEvents="none" />
-          {/* El paso del descanso se pinta como un relleno que cruza la
-              tarjeta de IZQUIERDA a DERECHA (llena = se acabó), en vez de la
-              rueda de antes: se lee de reojo sin buscar un anillo pequeño, y no
-              se confunde con el cronómetro del ejercicio, que son dígitos lisos
-              dentro de la tarjeta. Avanza de forma continua, no a saltos de un
-              segundo. */}
-          <Animated.View
-            style={[styles.timerFill, timerFillStyle]}
-            pointerEvents="none"
-          />
-          <View style={styles.timerContainer}>{renderRestTimerContent()}</View>
-        </View>
+      {!!activeTimerId && (
+        <RestTimerCard
+          caption={
+            restBeforeNextExercise
+              ? t('Hasta el siguiente ejercicio')
+              : t('Hasta la siguiente serie')
+          }
+          bottom={floatingTimerBottom}
+          topBarHeight={topBarHeight}
+          liftRef={timerLiftRef}
+        />
       )}
 
       {toast && (
@@ -2685,132 +2602,6 @@ const makeStyles = () =>
     },
     buttonPressed: {
       opacity: 0.85,
-    },
-    // Mismo patrón que las burbujas de serie (`serieTag` de ExerciseInputField):
-    // relleno del acento al 18% y tinta del acento. Sin sombra: un fondo
-    // translúcido con `elevation` pinta en Android un rectángulo de esquinas
-    // vivas dentro del redondeo (ver checklist de frontend-design.md).
-    // Cristal translúcido con blur, piel de "Volver" pero más denso
-    // (GLASS_REST_TIMER_BG). Sin `elevation`: un fondo con transparencias y
-    // elevación pinta en Android un rectángulo de esquinas vivas dentro del
-    // redondeo (ver frontend-design.md).
-    floatingTimer: {
-      position: 'absolute',
-      left: 16,
-      right: 16,
-      borderRadius: theme.borderRadius.lg,
-      backgroundColor: GLASS_REST_TIMER_BG,
-      borderWidth: 1,
-      borderColor: GLASS_BACK_BUTTON_BORDER,
-      overflow: 'hidden',
-    },
-    timerBlur: {
-      ...StyleSheet.absoluteFillObject,
-    },
-    timerGlassOverlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_BACK_BUTTON_OVERLAY,
-    },
-    // Rótulo del bloque: qué se espera (siguiente serie o ejercicio).
-    timerCaption: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: GLASS_BACK_BUTTON_TEXT,
-      opacity: 0.8,
-      textAlign: 'center',
-      lineHeight: 16,
-      marginBottom: 4,
-      // Deja libre la × de la esquina.
-      paddingHorizontal: 34,
-    },
-    // Lo consumido del descanso: crece de izquierda a derecha hasta llenar la
-    // tarjeta cuando se acaba. Va pegado al borde izquierdo, detrás del
-    // contenido.
-    timerFill: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      bottom: 0,
-      // Tinta clara del cristal: en día `accentLine` es gris y no se vería
-      // sobre el cristal oscuro.
-      backgroundColor: GLASS_BACK_BUTTON_TEXT + '3D',
-    },
-    timerContainer: {
-      borderRadius: theme.borderRadius.lg,
-      // Arriba, hueco para el asa de arrastre.
-      paddingTop: 20,
-      paddingBottom: 12,
-      paddingHorizontal: 14,
-      justifyContent: 'center',
-    },
-    timerHandle: {
-      position: 'absolute',
-      top: 7,
-      left: 0,
-      right: 0,
-      alignItems: 'center',
-    },
-    timerHandleBar: {
-      width: 44,
-      height: 5,
-      borderRadius: 3,
-      backgroundColor: GLASS_BACK_BUTTON_TEXT,
-      opacity: 0.55,
-    },
-    // Fila única del descanso, centrada en el bloque. El hueco lateral es
-    // simétrico (no solo a la derecha) para que el centrado sea el real y de
-    // paso el contenido nunca llegue a la × de la esquina.
-    timerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'stretch',
-      justifyContent: 'center',
-      gap: 14,
-      // Hueco simétrico para que el centrado sea el real y el contenido nunca
-      // llegue a la × de la esquina, que ahora es más grande.
-      paddingHorizontal: 34,
-    },
-    // Cuenta atrás: ahora es el protagonista del bloque (la rueda ya no está;
-    // el paso del tiempo lo pinta el relleno de la tarjeta).
-    timerText: {
-      fontSize: 34,
-      fontWeight: '800',
-      color: GLASS_BACK_BUTTON_TEXT,
-      fontVariant: ['tabular-nums'],
-    },
-    // "+30s" en oro macizo: es lo ÚNICO que se pulsa dentro del bloque (el
-    // descanso corre solo), así que lleva el color de las acciones y destaca
-    // sobre el relleno gris del acento.
-    timerActionButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 3,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: theme.borderRadius.pill,
-      backgroundColor: theme.colors.primaryFill,
-    },
-    // Cerrar el descanso: aspa en la esquina superior derecha del bloque. Sin
-    // borde ni fondo propios (la forma la pone el icono `close-circle`); su
-    // `hitSlop` le da el área de toque que el dibujo no tiene.
-    timerCloseButton: {
-      position: 'absolute',
-      top: 6,
-      right: 6,
-      zIndex: 1,
-      width: TIMER_CLOSE_SIZE,
-      height: TIMER_CLOSE_SIZE,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    timerActionButtonPressed: {
-      opacity: 0.6,
-    },
-    timerActionText: {
-      fontSize: 16,
-      fontWeight: '800',
-      color: theme.colors.onGold,
     },
     topBarTitleRow: {
       flexDirection: 'row',

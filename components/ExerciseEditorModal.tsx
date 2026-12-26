@@ -311,6 +311,8 @@ export function ExerciseEditorModal({
                   onPress={() => adjustSets(-1)}
                   disabled={sets <= MIN_SETS}
                   hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: sets <= MIN_SETS }}
                   accessibilityLabel={t('Menos series')}
                 >
                   <MaterialCommunityIcons
@@ -319,7 +321,15 @@ export function ExerciseEditorModal({
                     color={theme.colors.text}
                   />
                 </Pressable>
-                <Text style={styles.stepperValue}>{sets}</Text>
+                <Text
+                  style={styles.stepperValue}
+                  accessibilityLabel={
+                    sets === 1 ? t('1 serie') : t('{n} series', { n: sets })
+                  }
+                  accessibilityLiveRegion="polite"
+                >
+                  {sets}
+                </Text>
                 <Pressable
                   style={({ pressed }) => [
                     styles.stepperButton,
@@ -329,6 +339,8 @@ export function ExerciseEditorModal({
                   onPress={() => adjustSets(1)}
                   disabled={sets >= MAX_SETS}
                   hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: sets >= MAX_SETS }}
                   accessibilityLabel={t('Más series')}
                 >
                   <MaterialCommunityIcons

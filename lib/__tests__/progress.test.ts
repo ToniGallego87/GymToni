@@ -1,15 +1,21 @@
 import {
   buildWorkoutImprovement,
+  exerciseLoad,
+  getSetPerformanceScore,
   getEstimatedOneRepMax,
   getTotalSetsStrengthScore,
   buildImprovementFromStrengthScores,
   BODYWEIGHT_VIRTUAL_LOAD,
   FIRST_TIME_IMPROVEMENT_PERCENT,
+  isBodyweightExercise,
   sessionDurationMinutes,
   shiftExerciseTimestamps,
   workoutDurationMinutes,
 } from '../progress';
 import { formatWorkoutDuration } from '../utils';
+import { BODYWEIGHT_SHARE } from '../../data/bodyweightExercises';
+import { getCatalogExercise } from '../../data/exerciseCatalog';
+import { canonicalCatalogId } from '../exerciseIdentity';
 import { ParsedSet, WorkoutLog } from '../../types';
 
 describe('getEstimatedOneRepMax (Epley)', () => {
@@ -216,6 +222,294 @@ describe('buildWorkoutImprovement', () => {
   });
 });
 
+describe('ponderación por series', () => {
+  type Sets = [number, number][];
+  const makeLog = (
+    id: string,
+    exercises: { name: string; catalogId?: string; sets: Sets }[]
+  ): WorkoutLog => ({
+    id,
+    routineId: 'r1',
+    dayId: 'd1',
+    date: '2026-12-24',
+    createdAt: 1000,
+    updatedAt: 1000,
+    exercises: exercises.map(({ name, catalogId, sets }, index) => ({
+      id: `${id}-${index}`,
+      exerciseId: name,
+      exerciseName: name,
+      catalogId,
+      order: index,
+      rawInput: '',
+      parsedSets: sets.map(([weight, reps]) => ({ weight, reps })),
+      timestamp: 1000,
+    })),
+  });
+
+  // Caso real (24-12-2026): seis ejercicios suben y solo el press baja, pero
+  // al sumar kilos el press valía un 36 % y el día salía en +0,9 %.
+  const previous = makeLog('p', [
+    {
+      name: 'Press inclinado',
+      sets: [
+        [75, 10],
+        [75, 9],
+        [75, 8],
+      ],
+    },
+    {
+      name: 'Dominada',
+      catalogId: '0652',
+      sets: [
+        [6, 7],
+        [6, 6],
+        [6, 5],
+      ],
+    },
+    {
+      name: 'Press hombro',
+      sets: [
+        [45, 10],
+        [50, 10],
+      ],
+    },
+    {
+      name: 'Remo',
+      sets: [
+        [50, 12],
+        [55, 10],
+      ],
+    },
+    {
+      name: 'Apertura inversa',
+      sets: [
+        [17.5, 15],
+        [17.5, 13],
+      ],
+    },
+    {
+      name: 'Curl bayesian',
+      sets: [
+        [13.5, 12],
+        [15, 11],
+      ],
+    },
+    {
+      name: 'Fondos',
+      catalogId: '1755',
+      sets: [
+        [12, 12],
+        [12, 10],
+      ],
+    },
+  ]);
+  const current = makeLog('c', [
+    {
+      name: 'Press inclinado',
+      sets: [
+        [75, 10],
+        [75, 7],
+        [75, 6],
+      ],
+    },
+    {
+      name: 'Dominada',
+      catalogId: '0652',
+      sets: [
+        [6, 8],
+        [6, 7],
+        [6, 5],
+      ],
+    },
+    {
+      name: 'Press hombro',
+      sets: [
+        [50, 10],
+        [52.5, 10],
+      ],
+    },
+    {
+      name: 'Remo',
+      sets: [
+        [50, 12],
+        [55, 12],
+      ],
+    },
+    {
+      name: 'Apertura inversa',
+      sets: [
+        [17.5, 15],
+        [17.5, 14],
+      ],
+    },
+    {
+      name: 'Curl bayesian',
+      sets: [
+        [15, 12],
+        [15, 11],
+      ],
+    },
+    {
+      name: 'Fondos',
+      catalogId: '1755',
+      sets: [
+        [12, 12],
+        [12, 12],
+      ],
+    },
+  ]);
+
+  it('el caso real sale en +1,7 %, con y sin peso corporal', () => {
+    expect(buildWorkoutImprovement(current, previous)?.percent).toBeCloseTo(
+      1.68,
+      1
+    );
+    expect(buildWorkoutImprovement(current, previous, 75)?.percent).toBeCloseTo(
+      1.68,
+      1
+    );
+  });
+
+  it('los kilos no dan más peso: solo las series', () => {
+    const before = makeLog('a', [
+      {
+        name: 'Prensa',
+        sets: [
+          [200, 10],
+          [200, 10],
+        ],
+      },
+      {
+        name: 'Curl',
+        sets: [
+          [10, 10],
+          [10, 10],
+        ],
+      },
+    ]);
+    const swap = (prensa: number, curl: number) =>
+      buildWorkoutImprovement(
+        makeLog('b', [
+          {
+            name: 'Prensa',
+            sets: [
+              [200, prensa],
+              [200, prensa],
+            ],
+          },
+          {
+            name: 'Curl',
+            sets: [
+              [10, curl],
+              [10, curl],
+            ],
+          },
+        ]),
+        before
+      )?.percent;
+    // La misma mejora en reps cuenta igual venga de quien venga.
+    expect(swap(12, 10)).toBeCloseTo(swap(10, 12)!, 8);
+  });
+
+  it('más series dan más peso, y saltarse una no se lo quita', () => {
+    const before = makeLog('a', [
+      {
+        name: 'Press',
+        sets: [
+          [60, 10],
+          [60, 10],
+          [60, 10],
+        ],
+      },
+      { name: 'Curl', sets: [[10, 10]] },
+    ]);
+    const after = makeLog('b', [
+      {
+        name: 'Press',
+        sets: [
+          [60, 10],
+          [60, 10],
+          [-1, -1],
+        ],
+      },
+      { name: 'Curl', sets: [[10, 10]] },
+    ]);
+    // Press −33,3 % con peso 3 de 4 → −25 %.
+    const result = buildWorkoutImprovement(after, before);
+    expect(result?.isImproved).toBe(false);
+    expect(result?.percent).toBeCloseTo(25, 5);
+  });
+
+  it('repetir la sesión es 0 % exacto, no una mejora', () => {
+    expect(buildWorkoutImprovement(previous, previous, 73.4)).toEqual({
+      isImproved: false,
+      percent: 0,
+    });
+  });
+});
+
+describe('exerciseLoad (peso corporal)', () => {
+  const pullUp = { name: 'Dominada', catalogId: '0652' };
+
+  it('dominadas y fondos usan el peso corporal; las flexiones, una parte', () => {
+    expect(exerciseLoad([pullUp], 75, 0)).toBe(75);
+    expect(exerciseLoad([{ name: 'x', catalogId: '1755' }], 75, 0)).toBe(75);
+    expect(exerciseLoad([{ name: 'x', catalogId: '0662' }], 80, 0)).toBeCloseTo(
+      52,
+      5
+    );
+  });
+
+  it('sin peso anotado, o en los demás, la carga virtual', () => {
+    expect(exerciseLoad([pullUp], [], 0)).toBe(BODYWEIGHT_VIRTUAL_LOAD);
+    expect(exerciseLoad([pullUp], undefined, 0)).toBe(BODYWEIGHT_VIRTUAL_LOAD);
+    expect(exerciseLoad([{ name: 'Press banca' }], 75, 0)).toBe(
+      BODYWEIGHT_VIRTUAL_LOAD
+    );
+  });
+
+  it('usa el peso que se tenía en la fecha de la sesión', () => {
+    const history = [
+      { weight: 70, appliesFrom: 0, setAt: 0 },
+      { weight: 75, appliesFrom: 1000, setAt: 1000 },
+    ];
+    expect(exerciseLoad([pullUp], history, 500)).toBe(70);
+    expect(exerciseLoad([pullUp], history, 2000)).toBe(75);
+  });
+
+  it('sin catálogo se reconoce por el nombre, salvo asistidos y máquinas', () => {
+    const load = (name: string) => exerciseLoad([{ name }], 100, 0);
+    expect(load('Dominadas lastradas')).toBe(100);
+    expect(load('Fondos en paralelas')).toBe(100);
+    expect(load('Pull-ups')).toBe(100);
+    expect(load('Flexiones')).toBe(65);
+    expect(load('Fondos en banco')).toBe(65);
+    expect(load('Dominadas asistidas')).toBe(BODYWEIGHT_VIRTUAL_LOAD);
+    expect(load('Fondos en máquina')).toBe(BODYWEIGHT_VIRTUAL_LOAD);
+    expect(load('Flexión lateral con mancuerna')).toBe(BODYWEIGHT_VIRTUAL_LOAD);
+  });
+
+  it('basta con que un lado lleve el ejercicio del catálogo', () => {
+    expect(exerciseLoad([{ name: 'Barra fija' }, pullUp], 75, 0)).toBe(75);
+  });
+
+  it('subir lastre se mide sobre el cuerpo: 6 → 8,5 kg es un +3 %', () => {
+    const load = exerciseLoad([pullUp], 75, 0);
+    const result = buildImprovementFromStrengthScores(
+      getSetPerformanceScore({ weight: 8.5, reps: 7 }, load),
+      getSetPerformanceScore({ weight: 6, reps: 7 }, load)
+    );
+    expect(result?.percent).toBeCloseTo(3.09, 1);
+  });
+
+  it('la tabla solo tiene ejercicios del catálogo, y el principal de cada uno', () => {
+    Object.keys(BODYWEIGHT_SHARE).forEach((id) => {
+      expect(getCatalogExercise(id)).toBeDefined();
+      expect(canonicalCatalogId(id)).toBe(id);
+    });
+  });
+});
+
 describe('workoutDurationMinutes', () => {
   const start = 1_700_000_000_000;
   const logWith = (stamps: number[]): WorkoutLog => ({
@@ -305,5 +599,14 @@ describe('formatWorkoutDuration', () => {
     expect(formatWorkoutDuration(60)).toEqual({ value: '1:00', unit: 'h' });
     expect(formatWorkoutDuration(85)).toEqual({ value: '1:25', unit: 'h' });
     expect(formatWorkoutDuration(125)).toEqual({ value: '2:05', unit: 'h' });
+  });
+});
+
+describe('isBodyweightExercise', () => {
+  it('dominadas y fondos levantan el cuerpo; lo asistido y el press, no', () => {
+    expect(isBodyweightExercise({ name: 'Dominadas' })).toBe(true);
+    expect(isBodyweightExercise({ name: 'Fondos en paralelas' })).toBe(true);
+    expect(isBodyweightExercise({ name: 'Dominadas asistidas' })).toBe(false);
+    expect(isBodyweightExercise({ name: 'Press banca' })).toBe(false);
   });
 });

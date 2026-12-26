@@ -415,13 +415,13 @@ function EvolutionLink({
 function TileSets({ exercise }: { exercise: ExerciseTile }) {
   return (
     <Text style={styles.sets} numberOfLines={1}>
-      {exercise.targetSets || '-'}x{exercise.targetReps || '-'}
+      {exercise.targetSets || '-'}×{exercise.targetReps || '-'}
     </Text>
   );
 }
 
-// Sin GIF asignado: el punto de color del día ocupa el mismo hueco para que
-// los nombres queden a la misma altura.
+// Sin GIF asignado: una mancuerna tenue en el mismo hueco, para que los nombres
+// queden a la misma altura. Un punto suelto en una caja vacía parecía un fallo.
 function GifPlaceholder({
   accent,
   compact,
@@ -434,7 +434,12 @@ function GifPlaceholder({
   return (
     <View style={[styles.gifPlaceholder, compact && styles.thumbCompact]}>
       {badge}
-      <View style={[styles.dot, { backgroundColor: accent }]} />
+      <MaterialCommunityIcons
+        name="dumbbell"
+        size={compact ? 22 : 30}
+        color={accent}
+        style={styles.placeholderIcon}
+      />
     </View>
   );
 }
@@ -1372,10 +1377,8 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
+    placeholderIcon: {
+      opacity: 0.45,
     },
     nameBox: {
       width: '100%',

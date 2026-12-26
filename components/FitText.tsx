@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import {
   NativeSyntheticEvent,
   StyleSheet,
@@ -7,6 +7,7 @@ import {
   TextProps,
 } from 'react-native';
 import { breaksWord, startTextFit, stepTextFit } from '@lib/textFit';
+import { NarrowWindowContext } from './FullSizeLayoutLock';
 
 // Interlineado al encoger dentro de una caja de alto fijo (`maxHeight`): con
 // menos letra cabe una línea más en la misma caja.
@@ -60,10 +61,19 @@ export function FitText({
 
   const [fit, setFit] = useState(() => startTextFit(baseSize, minSize));
   const [measuredKey, setMeasuredKey] = useState(layoutKey);
-  if (measuredKey !== layoutKey) {
+  // Al entrar y al salir de la ventanita del descanso también se mide de nuevo:
+  // si no, los títulos volvían de ella con la letra al mínimo.
+  const narrow = useContext(NarrowWindowContext);
+  const [measuredNarrow, setMeasuredNarrow] = useState(narrow);
+  if (measuredKey !== layoutKey || measuredNarrow !== narrow) {
     setMeasuredKey(layoutKey);
+    setMeasuredNarrow(narrow);
     setFit(startTextFit(baseSize, minSize));
   }
+  // Mientras mide va transparente por COLOR y no por `opacity`: si nace dentro
+  // de una animación de layout (`animateLayout`), Android anima la opacidad
+  // hasta la que tenía al nacer, 0, y lo dejaba invisible para siempre ("Sem 3"
+  // desaparecía del Calendario al pasar de Cardio a Fuerza).
   // Una vez pintado, las re-medidas no lo vuelven a ocultar (no parpadea).
   const shown = useRef(false);
   if (fit.done) shown.current = true;
@@ -95,8 +105,9 @@ export function FitText({
         {
           fontSize: fit.size,
           lineHeight: shrunkLineHeight,
-          opacity: shown.current ? flat.opacity ?? 1 : 0,
         },
+        !fit.done && styles.probing,
+        !shown.current && styles.measuring,
       ]}
       // Ni al mínimo cabe: entonces sí se corta, para no romper la tarjeta.
       numberOfLines={fit.done && fit.size <= fit.min ? maxLines : undefined}
@@ -106,3 +117,11 @@ export function FitText({
     </Text>
   );
 }
+
+const styles = StyleSheet.create({
+  measuring: { color: 'transparent' },
+  // Se prueba con un punto menos de ancho del que habrá: un texto que cabía justo
+  // al píxel se medía en una línea y Android lo pintaba en dos ("20 min" → "20").
+  // Con borde y no con relleno, para no pisar el del `style`.
+  probing: { borderRightWidth: 1, borderColor: 'transparent' },
+});

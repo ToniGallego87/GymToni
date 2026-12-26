@@ -256,7 +256,10 @@ export function UserProfileScreen({
   // se pinta ni se guarda (lib/socialCache.ts).
   const viewerId = user?.id ?? null;
 
+  // No llegó nada que enseñar: ni de la red ni de la copia guardada.
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
+    setLoadFailed(false);
     // Con datos ya en pantalla (de la caché) el refresco es silencioso: poner
     // `loading` otra vez devolvería los esqueletos sobre datos buenos. Si en
     // memoria no hay nada, se intenta la copia de disco antes de rendirse.
@@ -331,7 +334,8 @@ export function UserProfileScreen({
         setLoadingMeta(false);
       }
     } catch (e) {
-      notify(cloudErrorMessage(e), 'error');
+      if (stored) notify(cloudErrorMessage(e), 'error');
+      else setLoadFailed(true);
     } finally {
       setLoading(false);
       setLoadingMeta(false);
@@ -368,9 +372,13 @@ export function UserProfileScreen({
         viewerId
       );
     } catch {
-      setActivity([]);
-      setActivityMore(false);
-      setActivityCounts(null);
+      // Sin red se queda la copia guardada: vaciarla quitaba de golpe una
+      // actividad que ya se estaba leyendo.
+      if (!stored?.activity.length) {
+        setActivity([]);
+        setActivityMore(false);
+        setActivityCounts(null);
+      }
     } finally {
       setLoadingActivity(false);
     }
@@ -719,6 +727,20 @@ export function UserProfileScreen({
 
             {loading ? (
               <Text style={styles.muted}>{t('Cargando…')}</Text>
+            ) : loadFailed ? (
+              <>
+                <Text style={styles.muted}>
+                  {t('No se ha podido cargar este perfil.')}
+                </Text>
+                <Button
+                  title={t('Reintentar')}
+                  onPress={() => {
+                    load();
+                    loadActivity();
+                  }}
+                  variant="secondary"
+                />
+              </>
             ) : routines.length === 0 ? (
               <Text style={styles.muted}>
                 {t('Este usuario no tiene rutinas públicas.')}

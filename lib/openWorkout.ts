@@ -1,7 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../types';
 import { isCardioOnlyLog } from './cardio';
-import { findDayInRoutines, getToday, logDateKey } from './utils';
+import {
+  dateKey,
+  findDayInRoutines,
+  getLogTimestamp,
+  getToday,
+  logDateKey,
+} from './utils';
 
 /**
  * El entreno que se está registrando AHORA y aún no ha terminado. Retos e
@@ -38,6 +44,65 @@ export function setOpenWorkoutLog(id: string | null): void {
 /** Id del entreno en curso (sin terminar), reactivo. */
 export function useOpenWorkoutLog(): string | null {
   return useSyncExternalStore(subscribe, getOpenWorkoutLog, getOpenWorkoutLog);
+}
+
+// Cuánto sigue en curso, sin tocarlo, un entreno que cruzó la medianoche.
+const LATE_NIGHT_GRACE_MS = 3 * 60 * 60 * 1000;
+
+/** Última serie apuntada (o el inicio, si aún no hay ninguna). */
+function lastActivityAt(log: WorkoutLog): number {
+  return Math.max(
+    getLogTimestamp(log),
+    ...log.exercises.map((ex) => ex.timestamp || 0)
+  );
+}
+
+/** Cuándo deja de estar en curso un entreno de anoche. */
+export function lateNightEndsAt(log: WorkoutLog): number {
+  return lastActivityAt(log) + LATE_NIGHT_GRACE_MS;
+}
+
+function dayBefore(key: string): string {
+  const [year, month, day] = key.split('-').map(Number);
+  return dateKey(new Date(year, month - 1, day - 1));
+}
+
+/**
+ * ¿Es el entreno en curso? El de hoy y también el de anoche, mientras no pasen
+ * tres horas desde su última serie: quien entrena de 23:30 a 0:30 hace UN
+ * entreno, y a las 00:00 la app le empezaba otro. Se mira la hora de las series
+ * y no `updatedAt`: corregir por la mañana el entreno de ayer no lo reabre.
+ */
+export function isOngoingWorkout(
+  log: WorkoutLog,
+  today: string = getToday(),
+  now: number = Date.now()
+): boolean {
+  const date = logDateKey(log);
+  if (date === today) return true;
+  if (isCardioOnlyLog(log) || date !== dayBefore(today)) return false;
+  return now >= lastActivityAt(log) && now < lateNightEndsAt(log);
+}
+
+/**
+ * El entreno que se retoma al abrir un día en el registro: el más reciente de
+ * ese día que siga en curso, o null (se empieza uno). Con `onlyToday` (se abre
+ * semana nueva a propósito) el de anoche no se retoma.
+ */
+export function findLogToContinue(
+  logs: WorkoutLog[],
+  dayId: string,
+  { onlyToday = false }: { onlyToday?: boolean } = {},
+  today: string = getToday(),
+  now: number = Date.now()
+): WorkoutLog | null {
+  return logs.reduce<WorkoutLog | null>((latest, log) => {
+    if (log.dayId !== dayId || !isOngoingWorkout(log, today, now)) {
+      return latest;
+    }
+    if (onlyToday && logDateKey(log) !== today) return latest;
+    return !latest || log.createdAt > latest.createdAt ? log : latest;
+  }, null);
 }
 
 /**
@@ -98,10 +163,11 @@ let cache: {
 
 /**
  * Los logs que cuentan para retos e insignias: sin el entreno abierto en el
- * registro y sin el de HOY si está a medias. Salir del registro con un solo
- * ejercicio hecho soltaba el entreno y "Semana completa" saltaba por un día
- * empezado. Un día a medias cuenta al completarse o cuando deja de ser hoy
- * (la misma regla que Inicio aplica a la semana y la racha).
+ * registro y sin el que está en curso a medias (`isOngoingWorkout`). Salir del
+ * registro con un solo ejercicio hecho soltaba el entreno y "Semana completa"
+ * saltaba por un día empezado. Un día a medias cuenta al completarse o cuando
+ * deja de estar en curso (la misma regla que Inicio aplica a la semana y la
+ * racha).
  */
 export function logsForAwards(
   logs: WorkoutLog[],
@@ -121,7 +187,7 @@ export function logsForAwards(
   const excluded = (log: WorkoutLog) =>
     log.id === id ||
     (!isCardioOnlyLog(log) &&
-      logDateKey(log) === today &&
+      isOngoingWorkout(log, today) &&
       !isStrengthLogComplete(log, routines));
   const result = logs.some(excluded) ? logs.filter((l) => !excluded(l)) : logs;
   cache = { logs, id, routines, today, result };

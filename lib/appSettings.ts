@@ -13,6 +13,8 @@
 import { spaceKey, type SpaceOwner } from './dataSpace';
 
 export type ThemeMode = 'dark' | 'light';
+/** Lo que se elige en Configuración; 'auto' sigue al tema del móvil. */
+export type ThemePreference = ThemeMode | 'auto';
 export type Language = 'es' | 'en';
 
 const THEME_KEY = 'themeMode';
@@ -87,13 +89,27 @@ function writeSetting(key: string, value: string): void {
   } catch {}
 }
 
-export function getStoredThemeMode(): ThemeMode {
-  return readSetting(THEME_KEY) === 'light' ? 'light' : 'dark';
+export function getStoredThemePreference(): ThemePreference {
+  const stored = readSetting(THEME_KEY);
+  return stored === 'light' || stored === 'auto' ? stored : 'dark';
 }
 
-export function setStoredThemeMode(mode: ThemeMode): void {
-  writeSetting(THEME_KEY, mode);
+export function setStoredThemePreference(preference: ThemePreference): void {
+  writeSetting(THEME_KEY, preference);
 }
+
+/** El tema del móvil ahora mismo; oscuro si no se puede saber. */
+export function getSystemThemeMode(): ThemeMode {
+  try {
+    const { Appearance } = require('react-native');
+    return Appearance.getColorScheme() === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export const resolveThemeMode = (preference: ThemePreference): ThemeMode =>
+  preference === 'auto' ? getSystemThemeMode() : preference;
 
 export function getStoredLanguage(): Language {
   return readSetting(LANGUAGE_KEY) === 'en' ? 'en' : 'es';

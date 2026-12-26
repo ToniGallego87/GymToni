@@ -186,6 +186,10 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 5,
+      // Se reparten el hueco que sobre: con dos o tres opciones cortas el raíl
+      // era un botón pequeño en medio de una caja vacía.
+      flexGrow: 1,
+      minHeight: 40,
       paddingVertical: 9,
       paddingHorizontal: 9,
       borderRadius: theme.borderRadius.sm,

@@ -15,15 +15,17 @@ import { useWorkout } from '@hooks/useWorkout';
 import { useDeferredReady } from '@hooks/useDeferredReady';
 import { useAccountLevel } from '@hooks/useAccountLevel';
 import { useOnTabLeave } from '@hooks/useTabFocus';
+import { useCurrentWorkout } from '@hooks/useCurrentWorkout';
+import { useToday } from '@hooks/useToday';
 import { WorkoutDay, WorkoutRoutine, WorkoutLog } from '../../types';
-import { getDisplayDayName, theme } from '@lib/theme';
+import { getDisplayDayName, theme, useThemeVersion } from '@lib/theme';
 import { dayNameText, weekTitleText } from '@lib/textStyles';
-import { localizeDecimals, t } from '@lib/i18n';
+import { fmtNum, localizeDecimals, t, useLanguageVersion } from '@lib/i18n';
+import { useBodyWeight } from '@lib/bodyWeight';
 import { buildWorkoutImprovement, ImprovementResult } from '@lib/progress';
 import {
   findDayInRoutines,
   getLogTimestamp,
-  getToday,
   logDateKey,
   weekdayDayMonth,
 } from '@lib/utils';
@@ -160,7 +162,7 @@ function buildProgressChart(points: WeekProgressPoint[]): {
     return {
       key: `week-${point.week}`,
       value: point.improvement,
-      label: `S${point.week}`,
+      label: t('S{n}', { n: point.week }),
       valueLabel: `${point.improvement > 0 ? '+' : ''}${Math.round(
         point.improvement
       )}%`,
@@ -309,10 +311,9 @@ export function HomeScreen({
   // ignorar ese log MIENTRAS esté a medias: un día empezado y sin terminar no
   // debe sumar en el % de semana ni en la gráfica hasta que se complete o
   // deje de ser "hoy" (ver `completionLogs`/`completionGroupedByBlock` más abajo).
-  const todayLog = useMemo(() => {
-    const todayKey = getToday();
-    return displayedRoutineLogs.find((log) => logDateKey(log) === todayKey);
-  }, [displayedRoutineLogs]);
+  // "Hoy" incluye el de anoche a medias si se entrenó pasada la medianoche.
+  const todayKey = useToday();
+  const todayLog = useCurrentWorkout(displayedRoutineLogs, state.routines);
 
   // Fracción (0..1) de ejercicios completados del log de hoy; null sin log.
   // Alimenta el estado del día y el anillo que se va llenando en la semana.
@@ -351,15 +352,24 @@ export function HomeScreen({
     [state.logs, todayWorkoutStatus, todayLog]
   );
 
+  // Peso corporal: con él se puntúan las dominadas, los fondos… (lib/progress).
+  const bodyWeight = useBodyWeight();
+
   // Cómputo caro (puntuación de fuerza por entreno): diferido hasta `ready` para
   // no bloquear la primera pintura. Solo alimenta secciones diferidas (tarjeta de
   // progreso, gráfica, logros), no el hero.
   const weeklyProgress = useMemo(
     () =>
       ready
-        ? buildWeekProgress(completionStateLogs, displayedRoutineId, activeDays)
+        ? buildWeekProgress(
+            completionStateLogs,
+            displayedRoutineId,
+            activeDays,
+            undefined,
+            bodyWeight
+          )
         : [],
-    [ready, activeDays, completionStateLogs, displayedRoutineId]
+    [ready, activeDays, completionStateLogs, displayedRoutineId, bodyWeight]
   );
   const chartWidth = getChartWidth(windowWidth);
   const hasNoRoutines = activeDays.length === 0;
@@ -368,8 +378,8 @@ export function HomeScreen({
   // siempre a "Elige la sesión" para responder algo que la app ya sabe. Misma
   // fuente que esa pantalla, que lo marca en su lista.
   const { nextDay: suggestedDay } = useMemo(
-    () => currentWeekDayState(displayedRoutine, state.logs),
-    [displayedRoutine, state.logs]
+    () => currentWeekDayState(displayedRoutine, state.logs, todayKey),
+    [displayedRoutine, state.logs, todayKey]
   );
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { scrollBottomPadding: homeScrollBottomPadding } =
@@ -501,14 +511,12 @@ export function HomeScreen({
   const getLogImprovement = (currentLog: WorkoutLog) =>
     buildWorkoutImprovement(
       currentLog,
-      getPreviousFilledLogForSameDay(currentLog)
+      getPreviousFilledLogForSameDay(currentLog),
+      bodyWeight
     );
 
   const { groupedByBlock, blocks, currentWeekBlock } = useMemo(() => {
-    const groupedByBlock = groupLogsIntoWeekBlocks(
-      displayedRoutineLogs,
-      (log) => getDay(log.dayId)?.dayNumber
-    );
+    const groupedByBlock = groupLogsIntoWeekBlocks(displayedRoutineLogs);
     // De la semana más reciente a la más antigua: así se listan en Inicio.
     const blocks = orderedBlockNumbers(groupedByBlock).reverse();
     return { groupedByBlock, blocks, currentWeekBlock: blocks[0] };
@@ -522,11 +530,7 @@ export function HomeScreen({
   // afectar al ÚLTIMO bloque (es el más reciente por fecha), así que los
   // números de bloque coinciden con `groupedByBlock` para todo lo anterior.
   const completionGroupedByBlock = useMemo(
-    () =>
-      groupLogsIntoWeekBlocks(
-        completionLogs,
-        (log) => getDay(log.dayId)?.dayNumber
-      ),
+    () => groupLogsIntoWeekBlocks(completionLogs),
     [completionLogs]
   );
 
@@ -547,11 +551,12 @@ export function HomeScreen({
         : getWeekImprovement(
             completionGroupedByBlock[block] || [],
             logsBeforeBlock(completionGroupedByBlock, block),
-            activeDays
+            activeDays,
+            bodyWeight
           );
     });
     return result;
-  }, [groupedByBlock, completionGroupedByBlock, activeDays]);
+  }, [groupedByBlock, completionGroupedByBlock, activeDays, bodyWeight]);
 
   // Semana en curso completada: todos los días de la rutina activa entrenados en
   // el bloque más reciente. Es la condición que convierte la tarjeta principal en
@@ -570,9 +575,8 @@ export function HomeScreen({
   // siguiente la tarjeta vuelve a "Empezar entrenamiento" para iniciar la siguiente.
   const isCurrentWeekCompletedToday = useMemo(() => {
     if (!isCurrentWeekCompleted) return false;
-    const todayKey = getToday();
     return currentWeekLogsBlock.some((log) => logDateKey(log) === todayKey);
-  }, [isCurrentWeekCompleted, currentWeekLogsBlock]);
+  }, [isCurrentWeekCompleted, currentWeekLogsBlock, todayKey]);
 
   // Logros de una semana concreta. Reconstruye racha y serie de progreso tal
   // como estaban al cerrar esa semana, así que sirve igual para la semana en
@@ -596,6 +600,7 @@ export function HomeScreen({
       progressSeries: weeklyProgress
         .filter((point) => point.week <= block)
         .map((point) => ({ week: point.week, improvement: point.improvement })),
+      bodyWeight,
     });
     // Retos, logros y nivel de esa semana (lib/weekExtras).
     return displayedRoutine
@@ -637,10 +642,17 @@ export function HomeScreen({
             completionStateLogs,
             displayedRoutineId,
             activeDays,
-            chartDayFilter
+            chartDayFilter,
+            bodyWeight
           )
         : null,
-    [chartDayFilter, completionStateLogs, displayedRoutineId, activeDays]
+    [
+      chartDayFilter,
+      completionStateLogs,
+      displayedRoutineId,
+      activeDays,
+      bodyWeight,
+    ]
   );
   // El filtro solo vale mientras su día tenga barras. Si las pierde (se borra
   // o se mueve su único entreno posterior a la base, o el día sale de la
@@ -665,6 +677,10 @@ export function HomeScreen({
   // Mirarlo cuesta una pasada por el historial por día, así que solo se hace
   // con la gráfica abierta (el filtro solo se ve ahí); el día elegido reutiliza
   // la suya.
+  // El filtro y la gráfica guardan textos y colores ya resueltos: se rehacen al
+  // cambiar idioma o tema.
+  const languageVersion = useLanguageVersion();
+  const themeVersion = useThemeVersion();
   const dayFilterOptions: SegmentedOption<string | undefined>[] = useMemo(
     () => [
       { id: undefined, label: t('Semana completa'), icon: 'calendar-week' },
@@ -679,7 +695,8 @@ export function HomeScreen({
                     completionStateLogs,
                     displayedRoutineId,
                     activeDays,
-                    day.id
+                    day.id,
+                    bodyWeight
                   )
             ).length > 0
         )
@@ -689,6 +706,7 @@ export function HomeScreen({
           gymIcon: resolveDayIcon(day.emoji, day.name),
         })),
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       showWeeklyProgressChart,
       activeDays,
@@ -696,12 +714,15 @@ export function HomeScreen({
       selectedDayProgress,
       completionStateLogs,
       displayedRoutineId,
+      bodyWeight,
+      languageVersion,
     ]
   );
 
   const progressChart = useMemo(
     () => buildProgressChart(filteredWeeklyProgress),
-    [filteredWeeklyProgress]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredWeeklyProgress, themeVersion, languageVersion]
   );
 
   // ¿Se puede desplegar la gráfica de progreso? Primera semana de la rutina:
@@ -848,13 +869,14 @@ export function HomeScreen({
     weekdayDayMonth(logDateKey(log));
 
   // Una sola forma de responder "¿es de hoy?" en toda la pantalla: la clave
-  // de día del log contra la de hoy (ambas locales, `logDateKey`/`getToday`).
+  // de día del log contra la de hoy (ambas locales, `logDateKey`/`useToday`).
   // Antes los logs sin `date` se comparaban por su fecha FORMATEADA, así que
   // convivían dos criterios y de madrugada podían no coincidir: la tarjeta se
   // marcaba como de hoy (con su ⋯ y su borde dorado) mientras la hero ya lo
   // contaba como de ayer. Y es la marca que decide si tocarla EDITA el entreno.
+  // El de anoche que sigue en curso (`useCurrentWorkout`) también cuenta.
   const isLogFromToday = (log: WorkoutLog): boolean =>
-    logDateKey(log) === getToday();
+    logDateKey(log) === todayKey || log.id === todayLog?.id;
 
   // El ⋯ de la tarjeta del entreno de HOY abre un menú anclado (los días
   // pasados van directos al Detalle). Solo lleva lo que el toque en la tarjeta
@@ -1115,7 +1137,7 @@ export function HomeScreen({
                   points={progressChart.bars}
                   domain={progressChart.domain}
                   width={chartWidth}
-                  formatYTick={(value) => `${Math.round(value)}%`}
+                  formatYTick={(value) => `${fmtNum(value)}%`}
                   signed
                 />
                 <SegmentedFilter
@@ -1186,6 +1208,13 @@ export function HomeScreen({
                     activeDays
                   );
                 const canToggleDeload = isCurrentWeek && !weekCompleted;
+                // ¿El entreno de hoy, a medias, es de esta semana?
+                const todayInProgress =
+                  isCurrentWeek &&
+                  todayWorkoutStatus === 'in-progress' &&
+                  !!todayLog &&
+                  weekLogs.find((l: WorkoutLog) => l.dayId === todayLog.dayId)
+                    ?.id === todayLog.id;
 
                 return (
                   // Sin `Animated.View layout`: un padre con animación de layout
@@ -1228,7 +1257,10 @@ export function HomeScreen({
                           ? t('{n} de {total} días', {
                               n: weekLogs.length,
                               total: activeDays.length,
-                            })
+                            }) +
+                            (todayInProgress
+                              ? `, ${t('el de hoy a medias')}`
+                              : '')
                           : weekCompleted
                           ? t('Semana completa: {n} días', {
                               n: weekLogs.length,
@@ -1249,6 +1281,9 @@ export function HomeScreen({
                             styles.weekTitle,
                             { color: theme.colors.white },
                           ]}
+                          // Comparte fila con el % y los días de la semana: con
+                          // la letra del sistema grande se montaban.
+                          maxFontSizeMultiplier={1.15}
                         >
                           {t('Semana')} {block}
                         </Text>
@@ -1297,11 +1332,7 @@ export function HomeScreen({
                             // va llenando con los ejercicios completados. Solo
                             // se cierra al completarlos (o al pasar el día).
                             inProgress={
-                              todayWorkoutStatus === 'in-progress' &&
-                              todayLog &&
-                              weekLogs.find(
-                                (l: WorkoutLog) => l.dayId === todayLog.dayId
-                              )?.id === todayLog.id
+                              todayInProgress && todayLog
                                 ? {
                                     dayId: todayLog.dayId,
                                     progress: todayExerciseProgress ?? 0,
@@ -1732,7 +1763,7 @@ export function HomeScreen({
         confirmVariant="primary"
         onCancel={() => setMissingDayInfo(undefined)}
         onConfirm={() => {
-          const date = missingDayInfo?.weekDate ?? getToday();
+          const date = missingDayInfo?.weekDate ?? todayKey;
           setMissingDayInfo(undefined);
           onOpenCalendarAt?.(date);
         }}
@@ -1923,11 +1954,13 @@ const makeStyles = () =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      gap: 8,
       ...theme.shadow.soft,
     },
     weekTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexShrink: 1,
       gap: 10,
     },
     // Título "Semana N": estilo display compartido con Cardio (lib/textStyles).
@@ -2004,6 +2037,9 @@ const makeStyles = () =>
       marginTop: 10,
       borderWidth: 1,
       borderColor: theme.colors.border,
+      // Explícito: el hueco (a trazos) pasa a sesión al entrenarlo, y Android
+      // no quita el trazo solo.
+      borderStyle: 'solid',
       justifyContent: 'center',
       overflow: 'hidden',
       ...theme.shadow.soft,

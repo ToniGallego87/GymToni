@@ -71,9 +71,11 @@ export function CatalogTagFilters({
   ];
 
   // Con una zona de verdad (no "Sin clasificar") se abre el resto. Una fila
-  // con una sola opción no filtra nada: no se pinta.
+  // con una sola opción no filtra nada: no se pinta (tampoco la de zonas, con
+  // todos los ejercicios sin clasificar o en la misma).
   const zoneChosen =
     !zoneOnly && !!value.category && value.category !== UNCLASSIFIED;
+  if (!value.category && categoryOptions.length <= 2) return null;
 
   return (
     <View style={[styles.container, style]}>

@@ -31,8 +31,8 @@ La construcción de la APK release está documentada en [COMMANDS.md](COMMANDS.m
 
 ### Comandos y agentes de Claude
 
-Los comandos (`/roadmap`, `/revisar-codigo`, `/revisar-vista`, `/revision-app`)
-y los agentes (`close-version`, `revisor-codigo`) viven en `GymToni/.claude/`.
+Los comandos (`/roadmap`, `/revisar-codigo`, `/revisar-vista`, `/revision-app`,
+`/close-version`) y los agentes (`close-version`, `revisor-codigo`) viven en `GymToni/.claude/`.
 Si se trabaja abriendo la carpeta que contiene el repo (`Projects/`), esa carpeta
 los ve mediante dos enlaces de carpeta. En un ordenador nuevo, desde `Projects/`
 (cmd):
@@ -59,8 +59,9 @@ dejan de funcionar sin ningún error en la app:
   - "Confirm signup": `Tu código es: <strong>{{ .Token }}</strong>`
   - "Reset Password": `Tu código es: <strong>{{ .Token }}</strong>`
 - **Borrado definitivo de cuentas**: sin esto, una cuenta con el borrado pedido
-  se queda oculta para siempre y no se cumple lo que promete la app. 0. SQL Editor: ejecutar entero `supabase/social-schema.sql` (la columna y las
-  policies no están solo en la sección "Borrado de cuenta").
+  se queda oculta para siempre y no se cumple lo que promete la app. Antes,
+  ejecutar entero `supabase/social-schema.sql` en el SQL Editor (la columna y
+  las policies no están solo en la sección "Borrado de cuenta").
   1. Edge Functions → Secrets: crear `PURGE_SECRET` con un valor aleatorio largo.
   2. Edge Functions → desplegar `supabase/functions/purge-deleted-accounts/index.ts`
      (editor del panel, con ese mismo nombre) con **"Verify JWT" desactivado**:
@@ -79,7 +80,7 @@ dejan de funcionar sin ningún error en la app:
          body := '{}'::jsonb,
          timeout_milliseconds := 60000
        );
-     $);
+     $$);
      ```
   5. Probarla al desplegar, sin esperar 30 días: crear una cuenta de prueba, pedir
      el borrado desde la app, retrasar la marca en el SQL Editor
@@ -158,6 +159,12 @@ GymToni/
 │   ├── FitText.tsx           ← Texto que baja de letra lo justo para caber sin cortarse ni partir palabras (nombres de día, de ejercicio, de rutina…)
 │   ├── ExerciseInputField.tsx← Registro serie a serie (60x8 → ➕)
 │   ├── ExerciseEditorModal.tsx ← Popup de edición de un ejercicio (crear rutina, editar día y adicional del registro)
+│   ├── ExercisePickerModal.tsx / CatalogTagFilters.tsx / GifViewerModal.tsx ← Catálogo de ejercicios: buscar, filtrar y ver el GIF
+│   ├── ExerciseResultDisplay.tsx ← Un ejercicio en el Detalle: plan, series y "Anterior"
+│   ├── DayBlockActions.tsx   ← Duplicar y quitar un día (Nueva rutina y ficha en edición)
+│   ├── RestTimerCard.tsx / RestTimerBar.tsx ← Descanso en curso: bloque del registro y barra en el resto de pantallas
+│   ├── RestAlertNotice.tsx   ← "Avisar a su hora": pide la alarma exacta donde se ajusta el descanso (lib/restAlert.ts)
+│   ├── PublicRoutineCard.tsx ← Rutina de Comunidad en las listas
 │   ├── ExerciseTileGrid.tsx  ← Casillas de ejercicios: ruleta del registro (con su fila de puntos) y cuadrícula de la ficha de rutina
 │   ├── CardioInputField.tsx  ← Registro de cardio por disciplina
 │   ├── GymIcon.tsx / DayAccentIcon.tsx ← Iconos de grupo muscular por día
@@ -197,6 +204,9 @@ GymToni/
 │   ├── useLastSync.ts        ← Hora de la última sincronización, al día con el sync de fondo
 │   ├── useMyProfile.ts       ← Perfil público propio (copia local + refresco); `hasProfileFilled`
 │   ├── useAccountLevel.ts    ← Retos vigentes + nivel; `useRecordAccountLevel` (solo la raíz) apunta los superados y sube el nivel al perfil
+│   ├── useToday.ts           ← El día de hoy; cambia a medianoche y al volver a la app
+│   ├── useCurrentWorkout.ts  ← El entreno en curso: el de hoy o el de anoche sin terminar
+│   ├── useBackIntercept.ts   ← "Atrás" de Android atendido por la pantalla
 │   └── useDeferredReady.ts   ← Difiere el contenido pesado de una pantalla un frame
 ├── lib/                      ← Lógica compartida (ver ARCHITECTURE.md)
 │   ├── theme.ts              ← Colores, degradados, tipografía, spacing
@@ -209,7 +219,9 @@ GymToni/
 │       cardio.ts, achievements.ts (póster semanal), badges.ts (logros de Perfil),
 │       challenges.ts (retos semanales), level.ts (nivel permanente de la cuenta),
 │       awards.ts (cola de premios: reto / logro / nivel),
-│       plates.ts (discos por lado de la barra)…
+│       plates.ts (discos por lado de la barra),
+│       routineText.ts (rutina pegada como texto → días),
+│       chartDomain.ts (ejes de gráfica en números redondos)…
 ├── lib/__tests__/            ← Tests Jest de la lógica pura
 ├── types/index.ts            ← Tipos centralizados
 ├── data/
@@ -222,7 +234,7 @@ GymToni/
 │   └── functions/            ← Edge Functions (Deno, con service_role; fuera del type-check)
 │       └── purge-deleted-accounts/ ← Borrado definitivo de las cuentas con el plazo vencido (tarea diaria)
 ├── modules/                  ← Módulos nativos locales (autolinked por Expo)
-│   ├── pip-timer/            ← Ventana flotante del descanso (PiP de Android)
+│   ├── pip-timer/            ← Ventana flotante del descanso (PiP de Android) y permiso de alarma exacta
 │   ├── splash-theme/         ← Espejo del tema para el splash nativo (claro u oscuro)
 │   ├── glass-blur/           ← Cristal esmerilado de las barras (UNA captura desenfocada por frame, compartida)
 │   └── video-encoder/        ← Vídeo de logros (fotogramas → MP4)
@@ -238,8 +250,8 @@ GymToni/
   una pieza (la cifra y, en su pie, − | +) que llegan rellenos con lo sugerido,
   y el botón ancho "Añadir serie", fijo bajo los campos en todas las series y
   rotulado con la que entra ("Añadir 3.ª serie"); las burbujas de lo ya metido
-  van debajo. Cada serie metida lleva su × para borrarla (no hay "borrar
-  última"), y "Saltar resto / Saltar ejercicio" cierra el ejercicio desde el ⋯
+  van debajo. Tocar una la corrige en su sitio y su × la borra (no hay "borrar
+  última"); y "Saltar resto / Saltar ejercicio" cierra el ejercicio desde el ⋯
   de su cabecera. Con el objetivo cumplido los campos se van y "Serie extra"
   los vuelve a sacar para una serie de más, que se guarda marcada
   (`ParsedSet.extra`, `log_sets.is_extra`, "55x10\*" en el texto) y no puntúa
@@ -250,6 +262,11 @@ GymToni/
   `raw_input` de antes es legado: se sigue escribiendo, sacado de las entradas,
   para los móviles sin actualizar, y al leer manda si un móvil viejo lo editó
   (`reconcileCardioEntries`).
+- **Rutina como texto** ("Crear a partir de texto plano"): un día por cabecera
+  ("Día 1: Empuje", "Lunes") o por bloque, y un ejercicio por línea en
+  cualquier formato (`lib/routineText.ts`; los casos, en su test). El propio
+  de la app, el que se comparte, es `Pierna [#piernas]` y
+  `Press banca [4x6-8] {#0025}` (icono del día y ejercicio del catálogo).
 - **Notas del ejercicio**: desde el ⋯ del panel del ejercicio, escritas en el
   propio panel; en la ruleta, la casilla con nota lleva su icono. Son de la
   RUTINA y el ejercicio (`ExerciseNote`, tabla `exercise_notes`, local y en la
@@ -259,8 +276,7 @@ GymToni/
   fecha (`lib/exerciseNotes.ts`).
 - **Nota de la sesión**: el contexto del día ("gym lleno, cambié banca por
   mancuernas"), al pie del registro. Mientras no haya nada escrito se pide
-  desde el ⋯ de la barra en fuerza y con un botón al pie en cardio (cuya barra
-  no lleva ⋯); se autoguarda, y el Detalle la pinta bajo la
+  con un botón al pie, en fuerza y en cardio; se autoguarda, y el Detalle la pinta bajo la
   tira de resumen. Campo `notes` de `WorkoutLog` (columna `notes` en
   `workout_logs`, local y en la nube).
 

@@ -1,7 +1,9 @@
 import {
   buildRoutineChangeComment,
   describeRoutineChanges,
+  routineChangeText,
 } from '../routineChanges';
+import { setLanguage } from '../i18n';
 import { WorkoutDay, WorkoutRoutine } from '../../types';
 
 const day = (
@@ -171,5 +173,27 @@ describe('buildRoutineChangeComment', () => {
     expect(comment.length).toBeLessThanOrEqual(500);
     const shown = comment.split('\n').filter((l) => l.startsWith('• ')).length;
     expect(comment.split('\n').pop()).toBe(`…y ${40 - shown} cambios más`);
+  });
+});
+
+describe('routineChangeText', () => {
+  const edited = { ...routine, name: 'Fuerza 2' };
+
+  afterEach(() => setLanguage('es'));
+
+  it('reconoce el aviso automático en los dos idiomas, sin su cabecera', () => {
+    for (const language of ['es', 'en'] as const) {
+      setLanguage(language);
+      const body = buildRoutineChangeComment(routine, edited, 500) as string;
+      expect(routineChangeText(body)).toBe(
+        body.split('\n').slice(1).join('\n')
+      );
+    }
+  });
+
+  it('lo que escribe una persona no lo es', () => {
+    expect(routineChangeText('Muy buena rutina')).toBeNull();
+    expect(routineChangeText('Cambios en la rutina: ¿para cuándo?')).toBeNull();
+    expect(routineChangeText('Cambios en la rutina:')).toBeNull();
   });
 });

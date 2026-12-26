@@ -15,17 +15,17 @@ import { useWorkout } from '@hooks/useWorkout';
 import { useDeferredReady } from '@hooks/useDeferredReady';
 import { useAccountLevel } from '@hooks/useAccountLevel';
 import { useOnTabLeave } from '@hooks/useTabFocus';
+import { useToday } from '@hooks/useToday';
 import {
   dateKey,
   findDayInRoutines,
-  getToday,
   shortDayMonth,
   weekdayDayMonth,
 } from '@lib/utils';
 import { animateLayout } from '@lib/layoutAnimation';
-import { theme } from '@lib/theme';
+import { theme, useThemeVersion } from '@lib/theme';
 import { weekTitleText } from '@lib/textStyles';
-import { t, dateLocale, fmtNum } from '@lib/i18n';
+import { t, dateLocale, fmtNum, useLanguageVersion } from '@lib/i18n';
 import {
   buildCardioDays,
   buildCardioWeeks,
@@ -137,14 +137,22 @@ function WeekDisciplineDots({ items }: { items: WeekDisciplineCount[] }) {
             />
             {item.days > 1 && (
               <View style={styles.weekDotBadge}>
-                <Text style={styles.weekDotBadgeText}>×{item.days}</Text>
+                <Text
+                  style={styles.weekDotBadgeText}
+                  // Insignia de medida fija: más grande, el número se salía.
+                  maxFontSizeMultiplier={1}
+                >
+                  ×{item.days}
+                </Text>
               </View>
             )}
           </View>
         ))}
       {width > 0 && hidden > 0 && (
         <View style={styles.weekDot}>
-          <Text style={styles.weekDotMore}>+{hidden}</Text>
+          <Text style={styles.weekDotMore} maxFontSizeMultiplier={1}>
+            +{hidden}
+          </Text>
         </View>
       )}
     </View>
@@ -324,9 +332,15 @@ export function CardioScreen({
       .catch(() => {});
   }, []);
 
+  const todayKey = useToday();
+  // Las sesiones llevan el nombre de la modalidad ya traducido, y la gráfica
+  // sus colores: al cambiar idioma o tema hay que rehacerlas.
+  const languageVersion = useLanguageVersion();
+  const themeVersion = useThemeVersion();
   const weeks = useMemo(
-    () => buildCardioWeeks(state.logs, weightHistory),
-    [state.logs, weightHistory]
+    () => buildCardioWeeks(state.logs, weightHistory, todayKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.logs, weightHistory, todayKey, languageVersion]
   );
   // Subtítulo de la barra: las sesiones de la semana natural en curso.
   const weekSessionCount = weeks.find((w) => w.isCurrent)?.sessionCount ?? 0;
@@ -368,19 +382,19 @@ export function CardioScreen({
     if (primary) handleSessionPress(primary.id);
   };
   const months = useMemo(
-    () => buildCardioMonths(state.logs, weightHistory),
-    [state.logs, weightHistory]
+    () => buildCardioMonths(state.logs, weightHistory, todayKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.logs, weightHistory, todayKey, languageVersion]
   );
   // Más recientes primero.
   const orderedWeeks = useMemo(() => weeks.slice().reverse(), [weeks]);
 
-  const todayKey = getToday();
-
   // Referencias diarias de kcal de la hero (mismo día de la semana pasada,
   // media y mejor día).
   const days = useMemo(
-    () => buildCardioDays(state.logs, weightHistory),
-    [state.logs, weightHistory]
+    () => buildCardioDays(state.logs, weightHistory, todayKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.logs, weightHistory, todayKey, languageVersion]
   );
   // Lo de hoy, si ya hay cardio: la hero lo dice en vez de "Insertar cardio"
   // ("Hoy" de rótulo, la cifra de titular y "+ Añadir" para que se vea que
@@ -436,10 +450,28 @@ export function CardioScreen({
   const latestMonth = months[months.length - 1];
   const metric = CHART_METRICS[metricIdx];
   const latestMonthValue = latestMonth ? metric.get(latestMonth) : null;
+  // El último mes CON cardio puede no ser este: se dice cuál es.
+  const latestMonthCaption =
+    !latestMonth || latestMonth.isCurrent
+      ? t('este mes')
+      : t('en {month}', {
+          month: new Date(
+            latestMonth.year,
+            latestMonth.month,
+            1
+          ).toLocaleDateString(dateLocale, {
+            month: 'long',
+            year:
+              String(latestMonth.year) === todayKey.slice(0, 4)
+                ? undefined
+                : 'numeric',
+          }),
+        });
   // Diferido hasta `ready`: solo alimenta la gráfica (diferida y colapsada).
   const metricChart = useMemo(
     () => (ready ? buildMetricChart(months, metric) : null),
-    [ready, months, metric]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ready, months, metric, themeVersion]
   );
 
   // Lista: 5 semanas más recientes (incluida la actual); "Cargar más" añade 5.
@@ -547,20 +579,20 @@ export function CardioScreen({
             }}
             right={
               latestMonthValue != null ? (
-                // La cifra es la del MES en curso, no un total ni una media: se
-                // dice debajo, como el "desde la semana 1" de Fuerza. Sin el
+                // La cifra es la de UN mes, no un total ni una media: se dice
+                // cuál debajo, como el "desde la semana 1" de Fuerza. Sin el
                 // rótulo parecía el acumulado de todo el cardio registrado.
                 <ChartCardStat
                   text={`${metric.fmt(latestMonthValue)} ${metric.unit}`}
-                  caption={t('este mes')}
+                  caption={latestMonthCaption}
                 />
               ) : null
             }
             detailLabel={
               latestMonthValue != null
-                ? `${metric.fmt(latestMonthValue)} ${metric.unit} ${t(
-                    'este mes'
-                  )}`
+                ? `${metric.fmt(latestMonthValue)} ${
+                    metric.unit
+                  } ${latestMonthCaption}`
                 : undefined
             }
           >

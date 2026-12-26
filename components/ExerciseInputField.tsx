@@ -21,15 +21,24 @@ import { theme } from '@lib/theme';
 import { language, localizeDecimals, parseTypedNumber, t } from '@lib/i18n';
 import {
   MAX_SET_REPS,
+  MAX_SET_SECONDS,
   MAX_SET_WEIGHT_KG,
+  SET_SEPARATOR,
+  formatParsedSet,
   isSkippedSet,
+  isTimeBasedReps,
   loggedSetsOf,
   planSetCount as countPlanSets,
+  setListParts,
 } from '@lib/parsers';
 import { getImprovementColor } from '@lib/utils';
 import { haptics } from '@lib/haptics';
 import { EXERCISE_NOTE_MAX_LENGTH } from '@lib/exerciseNotes';
-import { doubleProgressionSuggestion } from '@lib/exerciseProgress';
+import {
+  DELOAD_WEIGHT_FACTOR,
+  doubleProgressionSuggestion,
+  suggestNextSet,
+} from '@lib/exerciseProgress';
 import { BAR_KG, groupPlates, platesPerSide } from '@lib/plates';
 import { GradientFill } from './GradientFill';
 import { TrendDelta } from './TrendDelta';
@@ -50,6 +59,9 @@ const SERIE_REMOVE_SIZE = 16;
 // Medidas de un campo (rótulo, hueco y la caja de la cifra): con ellas se centra
 // el "×" a la altura de las cifras, no de las flechas de debajo.
 const INPUT_LABEL_HEIGHT = 16;
+// Su alto es fijo (el "×" se centra con él): con la letra del sistema grande el
+// rótulo se cortaba por debajo.
+const INPUT_LABEL_MAX_FONT_SCALE = 1.2;
 const INPUT_FIELD_GAP = 7;
 const INPUT_HEIGHT = 56;
 const TIMES_GLYPH_LINE = 28;
@@ -60,15 +72,16 @@ const NOTE_ACTION_SIZE = 26;
 
 // Motivo por el que "Añadir serie" no se pudo completar, para que el padre
 // muestre el aviso correcto en vez de un "rellena los datos" genérico.
-export type InvalidAddReason = 'empty' | 'format' | 'negative' | 'too-large';
+export type InvalidAddReason =
+  | 'empty'
+  | 'format'
+  | 'negative'
+  | 'too-large'
+  | 'too-long';
 
 // Redondea a cuarto de kilo: el peso sugerido en descarga queda siempre en un
 // valor entero o con decimales .25/.5/.75 (nada de 63,8 kg imposibles de poner).
 const roundToQuarter = (n: number): number => Math.round(n * 4) / 4;
-
-// Factor del peso recomendado en descarga: ~75% (punto medio del 70-80%) del
-// peso de la semana anterior.
-const DELOAD_WEIGHT_FACTOR = 0.75;
 
 // La serie que entraría al pulsar "Añadir" (lo tecleado o, si no, lo sugerido),
 // o por qué no se puede añadir.
@@ -93,6 +106,8 @@ interface ExerciseInputFieldProps {
   // "Borrar última serie": cualquier serie mal metida se quita desde su propio
   // registro, sin arrastrar las de después.
   onRemoveSet: (index: number) => void;
+  // Corrige la serie del índice dado (tocar su burbuja), sin moverla de sitio.
+  onUpdateSet: (index: number, set: ParsedSet) => void;
   onFinishExercise: () => void;
   // Nota del ejercicio EN LA RUTINA: la misma cada vez que se entrena (ver
   // lib/exerciseNotes.ts). Se escribe en la propia tarjeta y se autoguarda;
@@ -136,6 +151,9 @@ interface ExerciseInputFieldProps {
   // Ejercicio del catálogo con barra: bajo las casillas, los discos por lado
   // del peso que enseñan (lib/plates.ts).
   barbell?: boolean;
+  // Levanta el cuerpo (dominadas, fondos, flexiones): los kilos son el lastre y
+  // la casilla lo dice, para que un 0 no parezca que falta algo.
+  bodyweight?: boolean;
 }
 
 /** Casillas del panel sin añadir; null = sin tocar (enseña lo sugerido). */
@@ -157,6 +175,7 @@ export function ExerciseInputField({
   onAddSet,
   onInvalidAdd,
   onRemoveSet,
+  onUpdateSet,
   onFinishExercise,
   onNotesChange,
   notes,
@@ -173,6 +192,7 @@ export function ExerciseInputField({
   draft,
   onDraftChange,
   barbell = false,
+  bodyweight = false,
 }: ExerciseInputFieldProps) {
   // Lo TECLEADO en cada casilla; null = sin tocar, y entonces la casilla enseña
   // el valor sugerido como texto de verdad (no como pista gris): lo que se ve es
@@ -184,9 +204,20 @@ export function ExerciseInputField({
   const [repsValue, setRepsValue] = useState<string | null>(
     draft?.reps ?? null
   );
+  // Serie que se está corrigiendo (tocando su burbuja): las casillas enseñan sus
+  // valores. Lo que hubiera tecleado para la siguiente se guarda aparte y
+  // vuelve al terminar.
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const draftBeforeEditRef = useRef<ExerciseInputDraft | null>(null);
+  const editingSet =
+    editingIndex === null ? undefined : addedSets[editingIndex];
+  const isEditing = !!editingSet;
+
   const onDraftChangeRef = useRef(onDraftChange);
   onDraftChangeRef.current = onDraftChange;
   useEffect(() => {
+    // Corrigiendo, lo de las casillas es de otra serie: no es el borrador.
+    if (draftBeforeEditRef.current) return;
     onDraftChangeRef.current?.({ weight: weightValue, reps: repsValue });
   }, [weightValue, repsValue]);
   // "Siguiente" en el teclado del peso salta a las reps.
@@ -306,6 +337,7 @@ export function ExerciseInputField({
   // queda a la vista solo, para no esconder la cuenta.
   const [showStopwatch, setShowStopwatch] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerStartedAtRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -318,9 +350,7 @@ export function ExerciseInputField({
   // cronómetro ya abierto: en un isométrico cronometrar ES registrar la serie.
   // No decide si HAY cronómetro: el ⋯ lo ofrece siempre, así que una plancha
   // escrita "3x30" (sin la "s") también se cronometra.
-  const isTimeBased = !!(
-    target?.reps && /\d+\s*(s\b|seg|sec|min)/i.test(target.reps)
-  );
+  const isTimeBased = isTimeBasedReps(target?.reps);
 
   // El panel del cronómetro está a la vista si el ejercicio es por tiempo, si
   // se ha abierto desde el ⋯, si está corriendo o si dejó una medida aún sin
@@ -328,12 +358,19 @@ export function ExerciseInputField({
   const stopwatchVisible =
     isTimeBased || showStopwatch || timerRunning || timerSeconds > 0;
 
+  // Cuenta desde la hora de arranque, no sumando un segundo por latido: con la
+  // pantalla apagada los latidos se paran y una plancha de 60 s marcaba 20.
+  const elapsedSeconds = () =>
+    Math.floor((Date.now() - timerStartedAtRef.current) / 1000);
   const startTimer = () => {
+    timerStartedAtRef.current = Date.now();
     setTimerSeconds(0);
     setTimerRunning(true);
-    timerRef.current = setInterval(() => {
-      setTimerSeconds((prev) => prev + 1);
-    }, 1000);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(
+      () => setTimerSeconds(elapsedSeconds()),
+      250
+    );
   };
 
   const stopTimer = () => {
@@ -342,10 +379,16 @@ export function ExerciseInputField({
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+    // Por tiempo, los segundos SON la serie: van solos a su casilla. En los
+    // demás ("Cronometrar" desde el ⋯) la casilla son reps y se pide aparte.
+    const seconds = elapsedSeconds();
+    if (isTimeBased && seconds > 0) {
+      setTimerSeconds(seconds);
+      setRepsValue(String(seconds));
+    }
   };
 
   const useTimerAsReps = () => {
-    stopTimer();
     setRepsValue(String(timerSeconds));
     setTimerSeconds(0);
   };
@@ -364,14 +407,17 @@ export function ExerciseInputField({
   // Serie de MÁS con el objetivo ya cumplido (una de descarga, una porque iba
   // bien): las casillas vuelven a salir solo si se piden desde "Serie extra".
   const [extraSetOpen, setExtraSetOpen] = useState(false);
-  const showInputs = !isMaxSetsReached || extraSetOpen;
+  const showInputs = !isMaxSetsReached || extraSetOpen || isEditing;
   // Rótulo del botón de añadir: la serie que ENTRA, en ordinal ("Añadir 3.ª
   // serie") y "última" al llegar al objetivo. Lo hecho lo cuenta la casilla de
   // la ruleta ("2/3"). Sin objetivo, o por encima de él, la acción a secas. Con
-  // objetivo de UNA serie, "última" desde el principio.
+  // objetivo de UNA serie, "última" desde el principio. Corrigiendo una ya
+  // metida, el mismo botón la guarda.
   const nextSet = planSetCount + 1;
   const addSetLabel =
-    !target?.sets || isMaxSetsReached
+    editingIndex !== null && isEditing
+      ? t('Guardar {ord} serie', { ord: ordinal(editingIndex + 1) })
+      : !target?.sets || isMaxSetsReached
       ? t('Añadir serie')
       : nextSet >= target.sets
       ? t('Añadir última serie')
@@ -381,9 +427,6 @@ export function ExerciseInputField({
   // así que el mismo botón va también pegado encima del teclado.
   const accessoryId = useId();
   const keyboardAccessory = Platform.OS === 'ios' ? accessoryId : undefined;
-
-  // Puntos de progreso (●●○): solo en curso y con objetivo de varias series.
-  const showSetDots = !isMaxSetsReached && !!target?.sets && target.sets > 1;
 
   // Al completarse (todas las series hechas) la tarjeta se tiñe de verde para
   // marcarla como terminada.
@@ -425,9 +468,22 @@ export function ExerciseInputField({
       : null;
   // Solo mientras no hay series de hoy: luego manda la última metida.
   const progressionShown = !!progression && !lastDoneSet();
+  // Con series de hoy, la forma de la vez anterior: si entonces se subió (o se
+  // bajó) de peso en la que toca, se propone ese salto. Una extra repite la
+  // última.
+  const nextStep =
+    isMaxSetsReached && !isEditing
+      ? null
+      : suggestNextSet(
+          previousSets,
+          addedSets,
+          deload,
+          progression ? weightStep : 0
+        );
 
   const getWeightPlaceholder = () => {
     const last = lastDoneSet();
+    if (nextStep) return String(nextStep.weight);
     if (last) return String(last.weight);
     if (progression) return String(progression.weight);
     const prev = suggestionFirstSet()?.weight ?? null;
@@ -454,11 +510,18 @@ export function ExerciseInputField({
     return reps >= Math.min(...nums) && reps <= Math.max(...nums);
   };
 
-  // Rango objetivo para el rótulo de la casilla ("REPETICIONES · 8-10").
-  const targetReps = target?.reps?.trim() || null;
+  // Rango objetivo para el rótulo de la casilla ("REPETICIONES · 8-10"). Por
+  // tiempo, sin su "s": el rótulo ya dice "SEGUNDOS".
+  const targetReps =
+    (isTimeBased
+      ? target?.reps?.replace(/(d)s*s(eg)?.?/gi, '$1')
+      : target?.reps
+    )?.trim() || null;
 
   const getRepPlaceholder = () => {
     const last = lastDoneSet();
+    if (nextStep && (!suggestTargetReps || fitsTargetReps(nextStep.reps)))
+      return String(nextStep.reps);
     if (last) return String(last.reps);
     if (progression) return String(progression.reps);
     const targetMaxRep = getTargetMaxRep();
@@ -497,6 +560,15 @@ export function ExerciseInputField({
     });
   })();
 
+  // Por tiempo, el objetivo del cronómetro es lo que enseña la casilla: al
+  // llegar avisa (vibra una vez y se pone en verde) y sigue contando.
+  const timerTarget =
+    isTimeBased && timerRunning ? parseTypedNumber(shownReps()) || 0 : 0;
+  const timerTargetReached = timerTarget > 0 && timerSeconds >= timerTarget;
+  useEffect(() => {
+    if (timerTargetReached) haptics.targetReached();
+  }, [timerTargetReached]);
+
   // La serie que entraría ahora: exactamente lo que enseñan las casillas.
   const readPendingSet = (): PendingSet => {
     const weightStr = shownWeight().trim();
@@ -508,7 +580,15 @@ export function ExerciseInputField({
 
     if (isNaN(weight) || isNaN(reps)) return { ok: false, reason: 'format' };
     if (weight < 0 || reps < 0) return { ok: false, reason: 'negative' };
-    if (weight > MAX_SET_WEIGHT_KG || reps > MAX_SET_REPS) {
+    // Cronometrado (o por tiempo) son segundos, con su propio tope: una
+    // plancha de 120 s se rechazaba por "demasiadas repeticiones".
+    if (stopwatchVisible && reps > MAX_SET_SECONDS) {
+      return { ok: false, reason: 'too-long' };
+    }
+    if (
+      weight > MAX_SET_WEIGHT_KG ||
+      (!stopwatchVisible && reps > MAX_SET_REPS)
+    ) {
       return { ok: false, reason: 'too-large' };
     }
     // Campo vacío y sin serie anterior ni objetivo del que tirar como
@@ -517,10 +597,41 @@ export function ExerciseInputField({
     return { ok: true, set: { weight, reps } };
   };
 
+  const startEdit = (index: number) => {
+    const set = addedSets[index];
+    if (!draftBeforeEditRef.current) {
+      draftBeforeEditRef.current = { weight: weightValue, reps: repsValue };
+    }
+    setEditingIndex(index);
+    // Una saltada ("—") no tiene valores: se propone lo de siempre.
+    const skipped = isSkippedSet(set);
+    setWeightValue(skipped ? null : localizeDecimals(String(set.weight)));
+    setRepsValue(skipped ? null : String(set.reps));
+  };
+
+  const endEdit = () => {
+    const before = draftBeforeEditRef.current;
+    draftBeforeEditRef.current = null;
+    setEditingIndex(null);
+    setWeightValue(before?.weight ?? null);
+    setRepsValue(before?.reps ?? null);
+    Keyboard.dismiss();
+  };
+
   const handleAddSet = () => {
     const pending = readPendingSet();
     if (!pending.ok) {
       onInvalidAdd?.(pending.reason);
+      return;
+    }
+
+    if (editingIndex !== null && editingSet) {
+      onUpdateSet(
+        editingIndex,
+        editingSet.extra ? { ...pending.set, extra: true } : pending.set
+      );
+      haptics.addSet();
+      endEdit();
       return;
     }
 
@@ -532,6 +643,8 @@ export function ExerciseInputField({
     // Las casillas vuelven a lo sugerido, que ahora es la serie recién metida.
     setWeightValue(null);
     setRepsValue(null);
+    // Ya apuntada: el cronómetro queda a cero para la siguiente.
+    if (!timerRunning) setTimerSeconds(0);
     // La serie extra es una: para otra, otra vez "Serie extra".
     if (isMaxSetsReached) setExtraSetOpen(false);
     Keyboard.dismiss();
@@ -549,7 +662,7 @@ export function ExerciseInputField({
       accessibilityLabel={addSetLabel}
     >
       <MaterialCommunityIcons
-        name="plus-circle"
+        name={isEditing ? 'check-circle' : 'plus-circle'}
         size={22}
         color={theme.colors.onGold}
       />
@@ -557,27 +670,28 @@ export function ExerciseInputField({
     </Pressable>
   );
 
-  // La línea de contexto: las series de la sesión anterior o, si su texto no
-  // se deja leer como series, el texto tal cual.
-  const getReferenceSetsSummary = () => {
-    if (previousSets.length) {
-      // Coma decimal como en las casillas. El espacio duro antes del "·"
-      // hace que, si no cabe en una línea, se corte siempre entre series.
-      return previousSets
-        .map((s) =>
-          isSkippedSet(s)
-            ? '—'
-            : `${s.extra ? '+' : ''}${localizeDecimals(String(s.weight))}×${
-                s.reps
-              }`
-        )
-        .join('\u00A0· ');
-    }
+  // La línea de contexto, por piezas: las series de la sesión anterior o, si su
+  // texto no se deja leer como series, el texto tal cual.
+  const getReferenceParts = (): string[] => {
+    if (previousSets.length) return setListParts(previousSets, isTimeBased);
     if (previousLog?.rawInput?.trim() && previousLog.rawInput !== '-') {
-      return previousLog.rawInput;
+      return [previousLog.rawInput];
     }
-    return '';
+    return [];
   };
+
+  // La serie de la vez anterior con la que se compite ahora (la que toca o la
+  // que se corrige), contando solo las del plan. −1 si no hay con quién.
+  const rivalSetIndex = (() => {
+    if (!showInputs || previousSets.length < 2 || editingSet?.extra) return -1;
+    if (isMaxSetsReached && !isEditing) return -1;
+    const position =
+      editingIndex !== null && isEditing
+        ? countPlanSets(addedSets.slice(0, editingIndex))
+        : planSetCount;
+    let seen = 0;
+    return previousSets.findIndex((s) => !s.extra && seen++ === position);
+  })();
 
   const renderImprovementBadge = () => {
     // En descarga no hay porcentaje ni comparación con la semana anterior.
@@ -606,9 +720,9 @@ export function ExerciseInputField({
     );
   };
 
-  // Las burbujas de las series metidas, cada una con su × de borrar, y detrás
-  // el recuento (●●○) sobre el objetivo. La extra, con contorno discontinuo y
-  // "+": está apuntada pero no puntúa.
+  // Las burbujas de las series metidas: tocarla (su lápiz) la corrige y su × la
+  // borra. La extra, con contorno discontinuo y "+": está apuntada pero no
+  // puntúa.
   const renderSeriesRow = () => {
     if (!hasAddedSets) return null;
     return (
@@ -616,6 +730,8 @@ export function ExerciseInputField({
         {addedSets.map((set, idx) => {
           const isRecord = !!recordSetIndexes?.has(idx);
           const isExtraSet = !!set.extra && !isRecord;
+          const setText = formatParsedSet(set, isTimeBased);
+          const ink = isRecord ? theme.colors.background : cardAccent;
           return (
             <Animated.View
               key={idx}
@@ -624,12 +740,14 @@ export function ExerciseInputField({
               layout={layoutTransition}
               style={styles.serieTagWrap}
             >
-              <View
-                style={[
+              <Pressable
+                onPress={() =>
+                  idx === editingIndex ? endEdit() : startEdit(idx)
+                }
+                style={({ pressed }) => [
                   styles.serieTag,
-                  isRecord && styles.serieTagRecord,
                   // Récord en blanco (tinta invertida), no en dorado: el
-                  // dorado de la app marca lo pulsable y la burbuja no lo es.
+                  // dorado es el botón de añadir, justo encima.
                   isExtraSet
                     ? [styles.serieTagExtra, { borderColor: cardAccent }]
                     : {
@@ -637,42 +755,30 @@ export function ExerciseInputField({
                           ? theme.colors.white
                           : cardAccent + '2E',
                       },
+                  idx === editingIndex && styles.serieTagEditing,
+                  pressed && styles.buttonPressed,
                 ]}
-                accessible
+                accessibilityRole="button"
+                accessibilityState={{ selected: idx === editingIndex }}
                 accessibilityLabel={
                   isSkippedSet(set)
                     ? t('Serie saltada')
                     : isRecord
-                    ? `${localizeDecimals(`${set.weight}×${set.reps}`)}. ${t(
-                        'Récord personal'
-                      )}`
+                    ? `${setText}. ${t('Récord personal')}`
                     : isExtraSet
-                    ? `${localizeDecimals(`${set.weight}×${set.reps}`)}. ${t(
-                        'Serie extra'
-                      )}`
-                    : undefined
+                    ? `${setText}. ${t('Serie extra')}`
+                    : setText
                 }
+                accessibilityHint={t('Corregir la serie')}
               >
+                <MaterialCommunityIcons name="pencil" size={11} color={ink} />
                 {isRecord && (
-                  <MaterialCommunityIcons
-                    name="trophy"
-                    size={13}
-                    color={theme.colors.background}
-                  />
+                  <MaterialCommunityIcons name="trophy" size={13} color={ink} />
                 )}
-                <Text
-                  style={[
-                    styles.serieTagText,
-                    { color: isRecord ? theme.colors.background : cardAccent },
-                  ]}
-                >
-                  {isSkippedSet(set)
-                    ? '—'
-                    : `${isExtraSet ? '+' : ''}${localizeDecimals(
-                        `${set.weight}×${set.reps}`
-                      )}`}
+                <Text style={[styles.serieTagText, { color: ink }]}>
+                  {isExtraSet ? `+${setText}` : setText}
                 </Text>
-              </View>
+              </Pressable>
               {/* Borrado por registro: la × quita ESA serie. Va DENTRO de la
                 burbuja, en su esquina superior derecha (el dato se lee de
                 izquierda a derecha, así que la acción cierra por el final y no
@@ -684,9 +790,12 @@ export function ExerciseInputField({
                 ]}
                 onPress={() => {
                   haptics.removeSet();
+                  // Los índices cambian: corrigiendo una, se deja de corregir.
+                  if (isEditing) endEdit();
                   onRemoveSet(idx);
                 }}
-                hitSlop={10}
+                // Hacia el número, menos: tocarlo corrige la serie.
+                hitSlop={{ top: 10, right: 10, bottom: 12, left: 5 }}
                 accessibilityRole="button"
                 accessibilityLabel={t('Borrar serie {n}', { n: idx + 1 })}
               >
@@ -708,31 +817,12 @@ export function ExerciseInputField({
             </Animated.View>
           );
         })}
-        {showSetDots && target?.sets && (
-          <View
-            style={styles.setDots}
-            accessible
-            accessibilityLabel={t('{a} de {b} series hechas', {
-              a: planSetCount,
-              b: target.sets,
-            })}
-          >
-            {Array.from({ length: target.sets }, (_, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.setDot,
-                  { borderColor: cardAccent },
-                  i < planSetCount && { backgroundColor: cardAccent },
-                ]}
-              />
-            ))}
-          </View>
-        )}
         {renderImprovementBadge()}
       </View>
     );
   };
+
+  const weightLabel = bodyweight ? t('Lastre · kg') : t('Peso · kg');
 
   // Acciones del ejercicio (saltar, nota, cronómetro). En la cabecera y no
   // bajo el CTA: son raras.
@@ -761,7 +851,8 @@ export function ExerciseInputField({
   // junto al ⋯, sin caja propia: es contexto, no una pieza que se toca. El
   // objetivo no va aquí: las series las dicen la casilla y el botón, y el rango
   // de repeticiones va en el rótulo de su campo.
-  const referenceSummary = getReferenceSetsSummary();
+  const referenceParts = getReferenceParts();
+  const hasReference = referenceParts.length > 0;
   const contextBlock = (
     <Animated.View
       entering={fadeIn}
@@ -785,7 +876,7 @@ export function ExerciseInputField({
             {t('Peso sugerido más ligero')}
           </Text>
         </View>
-      ) : referenceSummary ? (
+      ) : hasReference ? (
         <View style={styles.contextItem}>
           <MaterialCommunityIcons
             name="history"
@@ -794,14 +885,33 @@ export function ExerciseInputField({
           />
           <Text style={styles.contextLabel}>{t('Anterior')}</Text>
           {/* Con 3+ series o pesos con decimales no cabe en una línea: pasa
-              a dos y, solo si ni así, encoge la letra. */}
+              a dos y, solo si ni así, encoge la letra. La serie con la que
+              se compite ahora, en tinta fuerte; las demás se apartan. */}
           <Text
-            style={styles.contextValue}
+            style={[
+              styles.contextValue,
+              rivalSetIndex >= 0 && styles.contextValueQuiet,
+            ]}
             numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
           >
-            {referenceSummary}
+            {referenceParts.map((part, i) => (
+              <React.Fragment key={i}>
+                {i > 0 ? SET_SEPARATOR : ''}
+                {/* Con estilo SIEMPRE, también la que se aparta: Android no le
+                    quita el color a un texto anidado que se queda sin él. */}
+                <Text
+                  style={
+                    rivalSetIndex < 0 || i === rivalSetIndex
+                      ? styles.contextValueCurrent
+                      : styles.contextValueQuiet
+                  }
+                >
+                  {part}
+                </Text>
+              </React.Fragment>
+            ))}
           </Text>
         </View>
       ) : (
@@ -836,7 +946,7 @@ export function ExerciseInputField({
       ) : null}
       {/* Referencia de otra rutina u otro día: se dice de cuál, para que no
           se lea como la vez anterior de este día. */}
-      {!deload && referenceSummary && referenceSource ? (
+      {!deload && hasReference && referenceSource ? (
         <View style={styles.referenceSource}>
           <MaterialCommunityIcons
             name="swap-horizontal"
@@ -935,6 +1045,9 @@ export function ExerciseInputField({
                   setNoteFocused(false);
                   if (!notes?.trim()) setNoteOpen(false);
                 }}
+                // Vacía, dice para qué sirve: sin pista era una línea invisible.
+                placeholder={t('Ej: banco a 30°, agarre ancho…')}
+                placeholderTextColor={theme.colors.textMuted}
                 accessibilityLabel={t('Nota del ejercicio')}
                 multiline
                 textAlignVertical="top"
@@ -995,7 +1108,15 @@ export function ExerciseInputField({
                   tocarla la selecciona entera, así que teclear la sustituye. */}
               <View style={styles.inputRow}>
                 <View style={styles.inputField}>
-                  <Text style={styles.inputLabel}>{t('Peso · kg')}</Text>
+                  <Text
+                    style={styles.inputLabel}
+                    maxFontSizeMultiplier={INPUT_LABEL_MAX_FONT_SCALE}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {weightLabel}
+                  </Text>
                   <View style={styles.fieldBox}>
                     <TextInput
                       style={styles.bigInput}
@@ -1015,7 +1136,7 @@ export function ExerciseInputField({
                       onSubmitEditing={() => repsInputRef.current?.focus()}
                       maxLength={6}
                       inputAccessoryViewID={keyboardAccessory}
-                      accessibilityLabel={t('Peso · kg')}
+                      accessibilityLabel={weightLabel}
                     />
                     {stepper(stepWeight, t('Bajar peso'), t('Subir peso'))}
                   </View>
@@ -1029,6 +1150,7 @@ export function ExerciseInputField({
                       peso; si aun así no cabe (un rango largo), encoge. */}
                   <Text
                     style={styles.inputLabel}
+                    maxFontSizeMultiplier={INPUT_LABEL_MAX_FONT_SCALE}
                     numberOfLines={1}
                     adjustsFontSizeToFit
                     minimumFontScale={0.7}
@@ -1082,6 +1204,30 @@ export function ExerciseInputField({
                   app y se pulsa sin mirar, con una mano. Dice la serie que entra
                   ("Añadir 3.ª serie"); el dato ya está en las casillas. */}
               {addButton}
+              {/* La serie extra y la corrección se abren a mano: que también se
+                  puedan cerrar sin guardar nada. */}
+              {(isMaxSetsReached || isEditing) && (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.extraSetButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => {
+                    if (isEditing) {
+                      endEdit();
+                      return;
+                    }
+                    setExtraSetOpen(false);
+                    setWeightValue(null);
+                    setRepsValue(null);
+                    Keyboard.dismiss();
+                  }}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.extraSetText}>{t('Cancelar')}</Text>
+                </Pressable>
+              )}
               {!!keyboardAccessory && (
                 <InputAccessoryView nativeID={keyboardAccessory}>
                   <View style={styles.keyboardBar}>{addButton}</View>
@@ -1119,6 +1265,7 @@ export function ExerciseInputField({
                   pressed && styles.buttonPressed,
                 ]}
                 onPress={() => setExtraSetOpen(true)}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel={t('Serie extra')}
               >
@@ -1167,10 +1314,22 @@ export function ExerciseInputField({
                     color={theme.colors.onDanger}
                   />
                 </Pressable>
-                <Text style={styles.stopwatchDisplay}>
+                <Text
+                  style={[
+                    styles.stopwatchDisplay,
+                    timerTargetReached && styles.stopwatchDisplayReached,
+                  ]}
+                >
                   {formatTimerDisplay(timerSeconds)}
                 </Text>
-                {timerSeconds > 0 && !timerRunning && (
+                {/* Hasta cuándo aguantar: el objetivo, junto a la cuenta. */}
+                {timerTarget > 0 && (
+                  <Text style={styles.stopwatchTarget}>
+                    {t('hasta {n} s', { n: timerTarget })}
+                  </Text>
+                )}
+                {/* Por tiempo no hace falta: parar ya lo apunta. */}
+                {!isTimeBased && timerSeconds > 0 && !timerRunning && (
                   <Pressable
                     style={({ pressed }) => [
                       styles.stopwatchUse,
@@ -1367,19 +1526,6 @@ const makeStyles = () =>
       alignItems: 'center',
       gap: 6,
     },
-    // Recuento de series hechas sobre el objetivo, tras las burbujas.
-    setDots: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      marginLeft: 6,
-    },
-    setDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      borderWidth: 1.5,
-    },
     // Envoltorio de cada burbuja: solo da el marco de posición a la ×, que va
     // absoluta DENTRO de sus límites (fuera, con offsets negativos, Android la
     // recorta).
@@ -1398,19 +1544,27 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    // Con la × dentro, el dato se aparta de ella por la derecha.
+    // Lápiz, trofeo (si es récord) y dato, en fila. Con la × dentro, el dato se
+    // aparta de ella por la derecha.
     serieTag: {
-      paddingLeft: 13,
+      flexDirection: 'row',
+      gap: 5,
+      paddingLeft: 11,
       paddingRight: 22,
-      paddingVertical: 9,
+      paddingVertical: 10,
       borderRadius: 12,
       minWidth: 56,
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    // Récord: trofeo delante del dato, en la misma burbuja.
-    serieTagRecord: {
-      flexDirection: 'row',
-      gap: 4,
+    // La que se está corrigiendo: con el contorno de lo elegido.
+    serieTagEditing: {
+      borderWidth: 2,
+      borderStyle: 'solid',
+      borderColor: theme.colors.primaryLine,
+      paddingLeft: 9,
+      paddingRight: 20,
+      paddingVertical: 8,
     },
     // Serie extra: sin relleno y con contorno discontinuo del acento (el
     // `borderColor` lo pone quien la pinta): apuntada, pero aparte del plan.
@@ -1418,9 +1572,9 @@ const makeStyles = () =>
     serieTagExtra: {
       borderWidth: 1.5,
       borderStyle: 'dashed',
-      paddingLeft: 11.5,
+      paddingLeft: 9.5,
       paddingRight: 20.5,
-      paddingVertical: 7.5,
+      paddingVertical: 8.5,
     },
     serieTagText: {
       fontWeight: '800',
@@ -1467,6 +1621,12 @@ const makeStyles = () =>
       fontWeight: '700',
       fontVariant: ['tabular-nums'],
       flex: 1,
+    },
+    contextValueQuiet: {
+      color: theme.colors.textSecondary,
+    },
+    contextValueCurrent: {
+      color: theme.colors.text,
     },
     // Primera vez con el ejercicio: frase, no rótulo + dato.
     contextFirstTime: {
@@ -1671,6 +1831,7 @@ const makeStyles = () =>
     extraSetButton: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: 6,
       minHeight: 40,
       paddingHorizontal: 14,
@@ -1692,9 +1853,9 @@ const makeStyles = () =>
       gap: 12,
     },
     stopwatchToggle: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1706,6 +1867,16 @@ const makeStyles = () =>
       fontWeight: '800',
       color: theme.colors.text,
       letterSpacing: 2,
+      fontVariant: ['tabular-nums'],
+    },
+    stopwatchDisplayReached: {
+      color: theme.colors.success,
+    },
+    stopwatchTarget: {
+      flexShrink: 1,
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
     stopwatchUse: {

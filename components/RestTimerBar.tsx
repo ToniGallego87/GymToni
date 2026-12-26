@@ -16,6 +16,7 @@ import {
   GLASS_BACK_BUTTON_BG,
   GLASS_BACK_BUTTON_BORDER,
   GLASS_BACK_BUTTON_OVERLAY,
+  GLASS_BACK_BUTTON_TEXT,
 } from './glassTokens';
 import { GlassBlur } from './GlassBlur';
 
@@ -85,7 +86,7 @@ export function RestTimerBar({ onPress, bottom }: RestTimerBarProps) {
         <MaterialCommunityIcons
           name="close-circle"
           size={20}
-          color={theme.colors.white}
+          color={GLASS_BACK_BUTTON_TEXT}
         />
       </Pressable>
     </Pressable>
@@ -138,7 +139,7 @@ const makeStyles = () =>
       minWidth: 0,
       fontSize: 13,
       fontWeight: '700',
-      color: theme.colors.white,
+      color: GLASS_BACK_BUTTON_TEXT,
       lineHeight: 17,
     },
     skip: {

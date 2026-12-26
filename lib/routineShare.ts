@@ -72,33 +72,7 @@ interface RoutinePayload {
   d: { t: string; e: string[]; i?: string }[];
 }
 
-// Etiqueta de icono al final de la línea de título en el texto plano, p. ej.
-// "Día de brazo [#biceps]". Se extrae al importar y se oculta del título.
-const ICON_TAG_REGEX = /\s*\[#([a-z]+)\]\s*$/i;
-
-// Separa la etiqueta de icono del título de un día en texto plano.
-export function stripIconTag(titleLine: string): {
-  title: string;
-  icon?: GymIconName;
-} {
-  const match = titleLine.match(ICON_TAG_REGEX);
-  const tag = match?.[1]?.toLowerCase();
-  if (match && isGymIconName(tag)) {
-    return {
-      title: clampDayTitle(titleLine.replace(ICON_TAG_REGEX, '')),
-      icon: tag,
-    };
-  }
-  return { title: clampDayTitle(titleLine) };
-}
-
-// El título importado no pasa por el campo del formulario (que ya lo limita):
-// mismo tope aquí, o un texto pegado de un chat dejaba días imposibles de subir.
-function clampDayTitle(title: string): string {
-  return truncateText(title.trim(), DAY_TITLE_MAX_LENGTH);
-}
-
-// Línea de ejercicio en el formato que entiende NewRoutineScreen: "Nombre [SxR]".
+// Línea de ejercicio en el formato propio de lib/routineText.ts: "Nombre [SxR]".
 // Si el ejercicio tiene un GIF fijado (catalogId), se añade la etiqueta "{#id}"
 // al final para que la asignación viaje con la rutina (texto plano y QR).
 function exerciseToLine(exercise: WorkoutExercise): string {
@@ -110,9 +84,9 @@ function exerciseToLine(exercise: WorkoutExercise): string {
 }
 
 // Rutina en texto plano, en el mismo formato que entiende "Crear a partir de
-// texto plano" (buildDaysFromRoutineText en NewRoutineScreen): un día por bloque
-// separado por línea en blanco; la primera línea es el nombre del día y debajo,
-// un ejercicio por línea ("Nombre [SxR]"). Round-trip exacto con la importación.
+// texto plano" (`parseRoutineText`): un día por bloque separado por línea en
+// blanco; la primera línea es el nombre del día con su icono ("Pierna [#piernas]")
+// y debajo, un ejercicio por línea ("Nombre [SxR]"). Ida y vuelta exacta.
 export function buildRoutineShareText(routine: WorkoutRoutine): string {
   return routine.days
     .map((day) => {
@@ -158,7 +132,7 @@ export function parseRoutineShareLink(url: string): SharedRoutine | null {
       // Lo que pasa de una rutina no se procesa: un enlace puede traer cualquier cosa.
       .slice(0, MAX_ROUTINE_DAYS)
       .map((day) => ({
-        title: clampDayTitle(day.t),
+        title: truncateText(day.t.trim(), DAY_TITLE_MAX_LENGTH),
         exercisesText: day.e
           .filter((line) => typeof line === 'string')
           .join('\n'),

@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Avatar,
   Button,
-  Collapsible,
   ConfirmModal,
   DayAccentIcon,
   ExerciseTileGrid,
@@ -30,6 +29,7 @@ import {
   ReportModal,
   RoutineIntensityPill,
   SaveRoutineButton,
+  SectionLegend,
   seriesExplanation,
   daysExplanation,
   StatBubble,
@@ -79,6 +79,7 @@ import {
   RoutineComment,
 } from '@lib/cloud/social';
 import { hideId, loadHiddenIds } from '@lib/moderation';
+import { routineChangeText } from '@lib/routineChanges';
 import {
   COMMENT_READS_EPOCH,
   commentsSince,
@@ -145,22 +146,23 @@ export function PublicRoutineScreen({
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // El error es que ya no existe (no hay nada que reintentar).
+  const [gone, setGone] = useState(false);
   const [saving, setSaving] = useState(false);
   // Likes de la rutina (nº y si le diste tú), como en la tarjeta del tablón.
   const [likeInfo, setLikeInfo] = useState<{ likes: number; liked: boolean }>({
     likes: 0,
     liked: false,
   });
-  // La lista de días nace OCULTA tras "Ver días de ejercicio": lo que se viene
-  // a decidir aquí es "¿me la quedo?", y la cabecera con intensidad, días y
-  // series ya lo dice; el plan se despliega solo cuando interesa mirarlo.
-  const [daysOpen, setDaysOpen] = useState(false);
-  // Días desplegados dentro de la lista. Cada día nace PLEGADO, igual que en la
-  // ficha de una rutina propia: de un vistazo se ve cuántos días trae y cuántos
-  // ejercicios cada uno, en vez de un rollo de 30 ejercicios.
+  // Días desplegados. Nacen plegados, como en la ficha de una rutina propia:
+  // cada uno dice qué es y cuántos ejercicios trae, y "Desplegar todo" los abre
+  // de una vez.
   const [expandedDayIds, setExpandedDayIds] = useState<Set<string>>(
     () => new Set()
   );
+  // "Cambios de la rutina": null = sin tocar, y entonces se abre solo si trae
+  // algo sin leer.
+  const [changesToggled, setChangesToggled] = useState<boolean | null>(null);
   // Hilo de comentarios de la rutina. Se pide aparte del plan: que la rutina se
   // vea no puede depender de que el hilo cargue (ni al revés).
   const [comments, setComments] = useState<RoutineComment[]>([]);
@@ -168,6 +170,7 @@ export function PublicRoutineScreen({
     Map<string, ProfileLite>
   >(() => new Map());
   const [loadingComments, setLoadingComments] = useState(true);
+  const [commentsFailed, setCommentsFailed] = useState(false);
   // Sin leer al abrir: salen en amarillo esta vez y ya quedan leídos.
   const [newCommentIds, setNewCommentIds] = useState<Set<string>>(
     () => new Set()
@@ -217,12 +220,14 @@ export function PublicRoutineScreen({
       setLoading(true);
     }
     setError(null);
+    setGone(false);
     try {
       // Con el autor fijado (si se sabe): un id reutilizado tras borrar una
       // cuenta no enseña la rutina de otra persona como si fuera la de esta.
       const fetched = await fetchPublicRoutine(routineId, ownerId);
       if (!fetched) {
         setError(t('Esta rutina ya no está disponible'));
+        setGone(true);
         return;
       }
       setRoutine(fetched);
@@ -230,7 +235,16 @@ export function PublicRoutineScreen({
       // marcada con la cuenta, como todas (lib/socialCache.ts).
       writeSocialCache(`routine_${routineId}`, fetched, viewerId);
     } catch (e) {
-      setError(cloudErrorMessage(e));
+      // Con la copia delante, un fallo de red es un aviso: antes el error
+      // tapaba el plan que ya se estaba leyendo.
+      if (stored) {
+        setToast({
+          message: t('No se ha podido actualizar. Ves lo último guardado.'),
+          type: 'error',
+        });
+      } else {
+        setError(cloudErrorMessage(e));
+      }
     } finally {
       setLoading(false);
     }
@@ -417,16 +431,20 @@ export function PublicRoutineScreen({
   // para todo el hilo, no una por comentario).
   const loadComments = useCallback(async () => {
     setLoadingComments(true);
+    setCommentsFailed(false);
     try {
       const rows = await getRoutineComments(routineId);
       await noteCommentsRead(rows);
       setComments(rows);
-      const authors = await getProfilesByIds(rows.map((c) => c.user_id));
-      setCommentAuthors(authors);
+      // Sin las fichas de quién escribe, el hilo se lee igual.
+      const authors = await getProfilesByIds(rows.map((c) => c.user_id)).catch(
+        () => null
+      );
+      if (authors) setCommentAuthors(authors);
     } catch {
-      // Sin red o sin la tabla creada todavía: el hilo se queda vacío, pero la
-      // rutina se sigue viendo entera.
-      setComments([]);
+      // Sin red: se dice (y se puede reintentar). Un "todavía no hay
+      // comentarios" sería mentira. La rutina se sigue viendo entera.
+      setCommentsFailed(true);
     } finally {
       setLoadingComments(false);
     }
@@ -532,6 +550,13 @@ export function PublicRoutineScreen({
     }
   };
 
+  const allDaysOpen =
+    !!routine?.days.length &&
+    routine.days.every((day) => expandedDayIds.has(day.id));
+  const toggleAllDays = () =>
+    setExpandedDayIds(
+      new Set(allDaysOpen ? [] : routine?.days.map((day) => day.id))
+    );
   const toggleDay = (dayId: string) =>
     setExpandedDayIds((previous) => {
       const next = new Set(previous);
@@ -547,17 +572,31 @@ export function PublicRoutineScreen({
     (comment) =>
       !hiddenIds.has(comment.id) && !blockedUsers.has(comment.user_id)
   );
+  // Los avisos que deja la app al editar la rutina ("Cambios en la rutina: …")
+  // van aparte: seis seguidos enterraban lo que dice la gente.
+  const changeTextOf = (comment: RoutineComment): string | null =>
+    comment.user_id === ownerId ? routineChangeText(comment.body) : null;
+  const changes = visibleComments.filter((c) => changeTextOf(c) !== null);
+  const conversation = visibleComments.filter((c) => changeTextOf(c) === null);
+  const changesOpen =
+    changesToggled ?? changes.some((c) => newCommentIds.has(c.id));
 
-  // Abrir en los comentarios nuevos: al primero sin leer o, si ya no queda
-  // ninguno, al hilo. Con el plan aún cargando la posición no es la buena.
-  const firstNewCommentId = visibleComments.find((c) => newCommentIds.has(c.id))
+  // Abrir en los comentarios nuevos: al primero sin leer del hilo, si lo nuevo
+  // son cambios a su bloque y, si ya no queda nada, al hilo. Con el plan aún
+  // cargando la posición no es la buena.
+  const firstNewCommentId = conversation.find((c) => newCommentIds.has(c.id))
     ?.id;
+  const onlyChangesAreNew =
+    !firstNewCommentId && changes.some((c) => newCommentIds.has(c.id));
+  const changesTopRef = useRef<number | null>(null);
   const scrollRef = useRef<Animated.ScrollView>(null);
   const commentsTopRef = useRef<number | null>(null);
   const firstNewTopRef = useRef<number | null>(null);
   const focusPendingRef = useRef(!!focusNewComments);
   const scrollToNewComments = () => {
-    const blockTop = commentsTopRef.current;
+    const blockTop = onlyChangesAreNew
+      ? changesTopRef.current
+      : commentsTopRef.current;
     const rowTop = firstNewCommentId ? firstNewTopRef.current : 0;
     if (
       !focusPendingRef.current ||
@@ -577,7 +616,12 @@ export function PublicRoutineScreen({
       animated: true,
     });
   };
-  useEffect(scrollToNewComments, [loading, loadingComments, firstNewCommentId]);
+  useEffect(scrollToNewComments, [
+    loading,
+    loadingComments,
+    firstNewCommentId,
+    onlyChangesAreNew,
+  ]);
 
   const savedRoutine = findSavedRoutine(state.routines, routineId);
   const saved = !!savedRoutine;
@@ -593,6 +637,51 @@ export function PublicRoutineScreen({
     dispatch({ type: 'DELETE_ROUTINE', payload: savedRoutine.id });
     setToast({ message: t('Quitada de tus rutinas'), type: 'success' });
   };
+
+  // Una sola acción por comentario: si puedes borrarlo (es tuyo o es tu
+  // rutina), la papelera; si no, reportarlo.
+  const commentAction = (comment: RoutineComment) =>
+    canDeleteComment(comment) ? (
+      <Pressable
+        style={({ pressed }) => [
+          styles.commentDelete,
+          pressed && styles.pressed,
+        ]}
+        onPress={() => setCommentToDeleteId(comment.id)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t('Eliminar comentario')}
+      >
+        <MaterialCommunityIcons
+          name="trash-can-outline"
+          size={18}
+          color={theme.colors.textSecondary}
+        />
+      </Pressable>
+    ) : (
+      <Pressable
+        style={({ pressed }) => [
+          styles.commentDelete,
+          pressed && styles.pressed,
+        ]}
+        onPress={() =>
+          setReportTarget({
+            type: 'comment',
+            id: comment.id,
+            what: t('este comentario'),
+          })
+        }
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t('Reportar comentario')}
+      >
+        <MaterialCommunityIcons
+          name="flag-outline"
+          size={18}
+          color={theme.colors.textMuted}
+        />
+      </Pressable>
+    );
 
   const totalSets = routine ? countRoutineSets(routine) : 0;
   const level = routineIntensity(totalSets);
@@ -705,35 +794,6 @@ export function PublicRoutineScreen({
               )}
             </View>
           )}
-          {/* Peldaño que despliega/pliega la lista de días (con la animación
-              de altura de las semanas de Inicio). */}
-          {!!routine && (
-            <Pressable
-              style={({ pressed }) => [
-                styles.daysToggle,
-                pressed && styles.pressed,
-              ]}
-              onPress={() => setDaysOpen((open) => !open)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: daysOpen }}
-              accessibilityLabel={
-                daysOpen
-                  ? t('Ocultar días de ejercicio')
-                  : t('Ver días de ejercicio')
-              }
-            >
-              <MaterialCommunityIcons
-                name={daysOpen ? 'chevron-up' : 'chevron-down'}
-                size={20}
-                color={theme.colors.primary}
-              />
-              <Text style={styles.daysToggleText}>
-                {daysOpen
-                  ? t('Ocultar días de ejercicio')
-                  : t('Ver días de ejercicio')}
-              </Text>
-            </Pressable>
-          )}
         </View>
 
         {loading ? (
@@ -745,14 +805,31 @@ export function PublicRoutineScreen({
           <View style={styles.errorCard}>
             <GradientFill accent={theme.colors.error} />
             <Text style={styles.muted}>{error}</Text>
-            <Button
-              title={t('Reintentar')}
-              onPress={load}
-              variant="secondary"
-            />
+            {!gone && (
+              <Button
+                title={t('Reintentar')}
+                onPress={load}
+                variant="secondary"
+              />
+            )}
           </View>
         ) : (
-          <Collapsible open={daysOpen}>
+          <>
+            <SectionLegend
+              title={t('Días')}
+              right={
+                <Pressable
+                  style={({ pressed }) => pressed && styles.pressed}
+                  onPress={toggleAllDays}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.linkText}>
+                    {allDaysOpen ? t('Plegar todo') : t('Desplegar todo')}
+                  </Text>
+                </Pressable>
+              }
+            />
             <View style={styles.daysList}>
               {routine?.days.map((day) => {
                 const accent = getTrainingAccent(day);
@@ -773,9 +850,16 @@ export function PublicRoutineScreen({
                       ]}
                       onPress={() => toggleDay(day.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={
-                        expanded ? t('Plegar día') : t('Desplegar día')
-                      }
+                      // Qué día y cuánto trae; plegado o no lo dice el estado.
+                      accessibilityLabel={[
+                        `${t('Día')} ${day.dayNumber}`,
+                        getDisplayDayName(day.name),
+                        count === 1
+                          ? t('1 ejercicio')
+                          : t('{n} ejercicios', { n: count }),
+                      ]
+                        .filter(Boolean)
+                        .join('. ')}
                       accessibilityState={{ expanded }}
                     >
                       <View style={styles.dayHeaderLeft}>
@@ -844,9 +928,9 @@ export function PublicRoutineScreen({
                         ]}
                         onPress={() => toggleDay(day.id)}
                         accessibilityRole="button"
-                        accessibilityLabel={
-                          expanded ? t('Plegar día') : t('Desplegar día')
-                        }
+                        accessibilityLabel={`${t('Plegar día')} ${
+                          day.dayNumber
+                        }`}
                       >
                         <LinearGradient
                           colors={theme.gradients.heroStep}
@@ -867,7 +951,64 @@ export function PublicRoutineScreen({
                 );
               })}
             </View>
-          </Collapsible>
+          </>
+        )}
+
+        {/* Lo que ha ido cambiando el autor, junto al plan y plegado: es
+            contexto, no conversación. */}
+        {!error && changes.length > 0 && (
+          <View
+            style={styles.commentsBlock}
+            onLayout={(e) => {
+              changesTopRef.current = e.nativeEvent.layout.y;
+              scrollToNewComments();
+            }}
+          >
+            <Pressable
+              style={({ pressed }) => [
+                styles.commentsHeader,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => setChangesToggled(!changesOpen)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: changesOpen }}
+            >
+              <MaterialCommunityIcons
+                name="history"
+                size={18}
+                color={theme.colors.text}
+              />
+              <Text style={[styles.commentsTitle, styles.changesTitle]}>
+                {t('Cambios de la rutina ({n})', { n: changes.length })}
+              </Text>
+              <MaterialCommunityIcons
+                name={changesOpen ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color={theme.colors.textSecondary}
+              />
+            </Pressable>
+            {/* Sin firma: son siempre del autor. */}
+            {changesOpen &&
+              changes.map((comment) => (
+                <View key={comment.id} style={styles.commentRow}>
+                  <View style={styles.commentBody}>
+                    <Text style={styles.commentTime}>
+                      {formatAgo(comment.created_at)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.commentText,
+                        newCommentIds.has(comment.id) && styles.commentTextNew,
+                      ]}
+                    >
+                      {changeTextOf(comment)}
+                    </Text>
+                  </View>
+                  {commentAction(comment)}
+                </View>
+              ))}
+          </View>
         )}
 
         {/* Hilo de comentarios: va al pie, después del plan. Se pregunta por la
@@ -888,16 +1029,18 @@ export function PublicRoutineScreen({
                 color={theme.colors.text}
               />
               <Text style={styles.commentsTitle}>
-                {visibleComments.length === 1
+                {conversation.length === 0
+                  ? t('Comentarios')
+                  : conversation.length === 1
                   ? t('1 comentario')
-                  : t('{n} comentarios', { n: visibleComments.length })}
+                  : t('{n} comentarios', { n: conversation.length })}
               </Text>
             </View>
 
             {/* Escribir, arriba: el hilo va del más nuevo al más antiguo y lo
-                que envías aparece justo debajo. Sin sesión no se esconde la
-                caja: se dice qué falta y se lleva a arreglarlo, como el resto
-                de avisos de Comunidad. */}
+                que envías aparece justo debajo. Sin sesión se dice qué falta,
+                con su botón: un botón ancho en el sitio de la caja parecía el
+                campo donde escribir. */}
             {user ? (
               <View style={styles.commentInputRow}>
                 <TextInput
@@ -929,22 +1072,39 @@ export function PublicRoutineScreen({
                 </Pressable>
               </View>
             ) : (
-              <Button
-                title={t('Inicia sesión para comentar')}
-                variant="secondary"
-                size="medium"
-                onPress={() => onOpenAccount?.()}
-              />
+              <View style={styles.signInRow}>
+                <Text style={[styles.muted, styles.signInText]}>
+                  {t('Para comentar hace falta una cuenta.')}
+                </Text>
+                <Button
+                  title={t('Iniciar sesión')}
+                  variant="secondary"
+                  size="small"
+                  onPress={() => onOpenAccount?.()}
+                />
+              </View>
             )}
 
             {loadingComments ? (
               <Text style={styles.muted}>{t('Cargando…')}</Text>
-            ) : visibleComments.length === 0 ? (
+            ) : commentsFailed && comments.length === 0 ? (
+              <>
+                <Text style={styles.muted}>
+                  {t('No se han podido cargar los comentarios.')}
+                </Text>
+                <Button
+                  title={t('Reintentar')}
+                  onPress={loadComments}
+                  variant="secondary"
+                  size="medium"
+                />
+              </>
+            ) : conversation.length === 0 ? (
               <Text style={styles.muted}>
                 {t('Todavía no hay comentarios. Rompe el hielo.')}
               </Text>
             ) : (
-              visibleComments.map((comment) => (
+              conversation.map((comment) => (
                 <View
                   key={comment.id}
                   style={styles.commentRow}
@@ -1002,49 +1162,7 @@ export function PublicRoutineScreen({
                       {comment.body}
                     </Text>
                   </View>
-                  {/* Una sola acción por comentario: si puedes borrarlo (es tuyo
-                      o es tu rutina), la papelera; si no, reportarlo. */}
-                  {canDeleteComment(comment) ? (
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.commentDelete,
-                        pressed && styles.pressed,
-                      ]}
-                      onPress={() => setCommentToDeleteId(comment.id)}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('Eliminar comentario')}
-                    >
-                      <MaterialCommunityIcons
-                        name="trash-can-outline"
-                        size={18}
-                        color={theme.colors.textSecondary}
-                      />
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.commentDelete,
-                        pressed && styles.pressed,
-                      ]}
-                      onPress={() =>
-                        setReportTarget({
-                          type: 'comment',
-                          id: comment.id,
-                          what: t('este comentario'),
-                        })
-                      }
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('Reportar comentario')}
-                    >
-                      <MaterialCommunityIcons
-                        name="flag-outline"
-                        size={18}
-                        color={theme.colors.textMuted}
-                      />
-                    </Pressable>
-                  )}
+                  {commentAction(comment)}
                 </View>
               ))
             )}
@@ -1080,11 +1198,10 @@ export function PublicRoutineScreen({
       </StretchScrollView>
 
       <GlassTopBar
-        title={routine?.name ?? name}
+        // El nombre y el autor ya los dice la cabecera, enteros.
+        title={t('Rutina')}
         icon="book-open-variant"
-        subtitle={
-          displayAuthor ? t('De {name}', { name: displayAuthor }) : undefined
-        }
+        subtitle={t('De la Comunidad')}
         subtitleNumberOfLines={1}
         topInset={insets.top}
         onLayout={onTopBarLayout}
@@ -1148,6 +1265,7 @@ export function PublicRoutineScreen({
           { name: routine?.name ?? name }
         )}
         confirmLabel={t('Hacer copia')}
+        confirmVariant="primary"
         onConfirm={handleCopy}
         onCancel={() => setShowCopyModal(false)}
       />
@@ -1160,9 +1278,13 @@ const makeStyles = () =>
     container: { flex: 1, backgroundColor: theme.colors.background },
     scroll: { flex: 1 },
     content: { paddingHorizontal: theme.spacing.md, gap: 12 },
-    // Los días dentro del acordeón: mismo hueco entre tarjetas que el resto
-    // del scroll (el `gap` del contenido no llega dentro de `Collapsible`).
     daysList: { gap: 12 },
+    // "Desplegar todo": acción de la cabecera de los días.
+    linkText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: theme.colors.primary,
+    },
     // Banner de cabecera con el mismo lenguaje que el de una rutina propia
     // (fondo dorado tenue), para que se lea como "ficha de rutina".
     infoBlock: {
@@ -1180,24 +1302,6 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: 10,
-    },
-    // Peldaño que abre/cierra la lista de días, al pie de la cabecera.
-    daysToggle: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 4,
-      marginTop: 6,
-      paddingVertical: 8,
-      borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-    },
-    daysToggleText: {
-      fontSize: 13,
-      fontWeight: '800',
-      color: theme.colors.primary,
-      lineHeight: 17,
     },
     infoName: {
       flex: 1,
@@ -1320,6 +1424,9 @@ const makeStyles = () =>
       fontWeight: '800',
       color: theme.colors.text,
     },
+    changesTitle: { flex: 1 },
+    signInRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    signInText: { flex: 1 },
     commentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
     commentWho: { paddingTop: 2 },
     commentBody: { flex: 1, minWidth: 0, gap: 2 },

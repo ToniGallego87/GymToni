@@ -1,11 +1,23 @@
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../types';
 import {
+  BodyWeight,
   buildImprovementFromStrengthScores,
   getComparableWorkoutScores,
   ImprovementResult,
 } from './progress';
 import { dateKey, getLogTimestamp, getToday, logDateKey } from './utils';
 import { isCardioOnlyLog } from './cardio';
+
+/** Identifica el día de un log para agrupar/mover (undefined si no se conoce). */
+export type DayKeyFn = (log: WorkoutLog) => string | number | undefined;
+
+/**
+ * El día de un log para agrupar semanas: su `dayId`. Fuente única: Inicio,
+ * Calendario y Detalle usaban el `dayNumber` del día en la rutina, y retos,
+ * logros y progreso el `dayId`; con un día que ya no está en la rutina no
+ * cerraban la semana a la vez y la misma semana salía con dos números.
+ */
+export const logDayKey: DayKeyFn = (log) => log.dayId || undefined;
 
 /** Mapa { numeroDeBloque (empezando en 1) -> logs ordenados por fecha ascendente }. */
 export type WeekBlocks = Record<number, WorkoutLog[]>;
@@ -50,14 +62,12 @@ export function isPastWeekWindow(
  * de modo que cada bloque contiene como mucho una vez cada día de la rutina.
  *
  * @param logs Logs a agrupar (de una sola rutina, normalmente).
- * @param getDayKey Identifica el día de un log (undefined si no se conoce). Se
- *   pasa el `dayNumber` cuando se puede resolver el día en la rutina, o el
- *   `dayId` directamente (que no depende de ese mapeo y sobrevive a que la
- *   rutina cambie).
+ * @param getDayKey Identifica el día de un log (undefined si no se conoce). La
+ *   app agrupa SIEMPRE por `logDayKey`, el valor por defecto.
  */
 export function groupLogsIntoWeekBlocks(
   logs: WorkoutLog[],
-  getDayKey: (log: WorkoutLog) => string | number | undefined
+  getDayKey: DayKeyFn = logDayKey
 ): WeekBlocks {
   const sortedByDateAsc = [...logs].sort(
     (a, b) => getLogTimestamp(a) - getLogTimestamp(b)
@@ -118,9 +128,6 @@ export function orderedBlockNumbers(blocks: WeekBlocks): number[] {
 export function isDeloadBlock(weekLogs: WorkoutLog[]): boolean {
   return weekLogs.some((log) => log.isDeload);
 }
-
-/** Identifica el día de un log para agrupar/mover (undefined si no se conoce). */
-export type DayKeyFn = (log: WorkoutLog) => string | number | undefined;
 
 /** Dirección de un movimiento de día entre semanas. */
 export type WeekMoveDirection = 'prev' | 'next';
@@ -192,8 +199,8 @@ function assignBlocks(
  *    recomputar los bloques).
  *
  * `getDayKey` debe ser la MISMA función con la que se agrupan las semanas en la
- * pantalla que llama (Inicio agrupa por `dayNumber`), para que el chequeo de
- * "día igual" coincida con lo que ve el usuario.
+ * pantalla que llama (`logDayKey`), para que el chequeo de "día igual" coincida
+ * con lo que ve el usuario.
  */
 export function planWeekMove(
   logs: WorkoutLog[],
@@ -397,8 +404,8 @@ export function assignmentOpensLoneWeek(
  * una semana que ya tiene ese mismo día (se parte en dos); 'lone' si queda solo
  * en una semana entre otras (día olvidado entre dos semanas cerradas). Fuente
  * única del aviso que dan el registro y el Detalle al cambiar la fecha: los
- * dos tienen que avisar de lo mismo. El cardio suelto no forma semanas, así que
- * para él solo cuenta 'split'.
+ * dos tienen que avisar de lo mismo. El cardio suelto no forma semanas: ni
+ * avisa al moverlo ni cuenta entre los entrenos de la rutina.
  */
 export function dateAssignmentConflict(
   routineLogs: WorkoutLog[],
@@ -407,9 +414,11 @@ export function dateAssignmentConflict(
   getDayKey: DayKeyFn,
   routineDayCount: number
 ): 'split' | 'lone' | null {
+  if (isCardioOnlyLog(movedLog)) return null;
+  const strengthLogs = routineLogs.filter((log) => !isCardioOnlyLog(log));
   if (
     assignmentDuplicatesDayInWeek(
-      routineLogs,
+      strengthLogs,
       movedLog,
       newTimestamp,
       getDayKey
@@ -418,9 +427,8 @@ export function dateAssignmentConflict(
     return 'split';
   }
   if (
-    !isCardioOnlyLog(movedLog) &&
     assignmentOpensLoneWeek(
-      routineLogs,
+      strengthLogs,
       movedLog,
       newTimestamp,
       getDayKey,
@@ -526,10 +534,7 @@ export function currentWeekDayState(
   const routineLogs = logs.filter(
     (log) => log.routineId === routine.id && !log.cardioOnly
   );
-  const dayNumberById = new Map(days.map((day) => [day.id, day.dayNumber]));
-  const blocks = groupLogsIntoWeekBlocks(routineLogs, (log) =>
-    dayNumberById.get(log.dayId)
-  );
+  const blocks = groupLogsIntoWeekBlocks(routineLogs);
   const ordered = orderedBlockNumbers(blocks);
   const lastWeekLogs = ordered.length
     ? blocks[ordered[ordered.length - 1]]
@@ -597,10 +602,11 @@ export function referenceLogsByDay(
 export function getWeekImprovement(
   currentWeekLogs: WorkoutLog[],
   priorLogs: WorkoutLog[],
-  activeDays: WorkoutDay[]
+  activeDays: WorkoutDay[],
+  bodyWeight?: BodyWeight
 ): ImprovementResult | null {
   if (activeDays.length === 0) return null;
-  return improvementAgainstHistory(currentWeekLogs, priorLogs);
+  return improvementAgainstHistory(currentWeekLogs, priorLogs, bodyWeight);
 }
 
 /**
@@ -610,9 +616,10 @@ export function getWeekImprovement(
  */
 export function improvementAgainstHistory(
   currentWeekLogs: WorkoutLog[],
-  priorLogs: WorkoutLog[]
+  priorLogs: WorkoutLog[],
+  bodyWeight?: BodyWeight
 ): ImprovementResult | null {
-  const days = comparableDayScores(currentWeekLogs, priorLogs);
+  const days = comparableDayScores(currentWeekLogs, priorLogs, bodyWeight);
   if (days.length === 0) return null;
 
   let currentScore = 0;
@@ -635,7 +642,8 @@ export function improvementAgainstHistory(
  */
 function comparableDayScores(
   currentWeekLogs: WorkoutLog[],
-  priorLogs: WorkoutLog[]
+  priorLogs: WorkoutLog[],
+  bodyWeight?: BodyWeight
 ): { dayId: string; current: number; previous: number }[] {
   const currentByDayId = latestLogsByDayId(currentWeekLogs);
   const currentDayIds = Object.keys(currentByDayId);
@@ -646,7 +654,11 @@ function comparableDayScores(
   currentDayIds.forEach((dayId) => {
     const reference = references[dayId];
     if (!reference) return;
-    const scores = getComparableWorkoutScores(currentByDayId[dayId], reference);
+    const scores = getComparableWorkoutScores(
+      currentByDayId[dayId],
+      reference,
+      bodyWeight
+    );
     days.push({ dayId, current: scores.current, previous: scores.previous });
   });
   return days;
@@ -661,10 +673,11 @@ function comparableDayScores(
 export function countImprovedDays(
   currentWeekLogs: WorkoutLog[],
   priorLogs: WorkoutLog[],
-  minPercent: number
+  minPercent: number,
+  bodyWeight?: BodyWeight
 ): number {
   let improved = 0;
-  comparableDayScores(currentWeekLogs, priorLogs).forEach((day) => {
+  comparableDayScores(currentWeekLogs, priorLogs, bodyWeight).forEach((day) => {
     if (day.current <= 0 && day.previous <= 0) return;
     const result = buildImprovementFromStrengthScores(
       day.current,
@@ -774,12 +787,14 @@ export interface WeekProgressPoint {
  * contra la semana anterior.
  *
  * @param dayFilter Si se indica, la serie mide solo ese día de la rutina.
+ * @param bodyWeight Peso corporal, para los ejercicios que lo levantan.
  */
 export function buildWeekProgress(
   logs: WorkoutLog[],
   routineId?: string,
   activeDays: WorkoutDay[] = [],
-  dayFilter?: string
+  dayFilter?: string,
+  bodyWeight?: BodyWeight
 ): WeekProgressPoint[] {
   if (!routineId) return [];
 
@@ -789,9 +804,7 @@ export function buildWeekProgress(
   );
   if (routineLogs.length === 0) return [];
 
-  // Se agrupa por dayId, sin depender del mapeo dayId→dayNumber: ese puede
-  // fallar si la rutina se modificó y los ids de sus días cambiaron.
-  const blocks = groupLogsIntoWeekBlocks(routineLogs, (log) => log.dayId);
+  const blocks = groupLogsIntoWeekBlocks(routineLogs);
   const ordered = orderedBlockNumbers(blocks);
 
   const blockHasDay = (weekLogs: WorkoutLog[], dayId: string) =>
@@ -860,7 +873,11 @@ export function buildWeekProgress(
     currentDayIds.forEach((dayId) => {
       const base = baseLogByDayId[dayId];
       if (!base || !currentByDayId[dayId]) return;
-      const scores = getComparableWorkoutScores(currentByDayId[dayId], base);
+      const scores = getComparableWorkoutScores(
+        currentByDayId[dayId],
+        base,
+        bodyWeight
+      );
       currentScore += scores.current;
       baseScore += scores.previous;
     });

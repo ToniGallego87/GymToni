@@ -37,11 +37,11 @@ import { useAvatarPicker } from '@hooks/useAvatarPicker';
 import { useSession } from '@lib/cloud/auth';
 import { cardioSessionFromLog, isCardioOnlyLog } from '@lib/cardio';
 import { theme } from '@lib/theme';
-import { fmtNum, t } from '@lib/i18n';
+import { fmtNum, t, useLanguageVersion } from '@lib/i18n';
 import { currentBodyWeight, useBodyWeight } from '@lib/bodyWeight';
 import { buildLocalActivity } from '@lib/activity';
 import { useChallengeWins } from '@lib/level';
-import { logDateKey, shortDayMonth } from '@lib/utils';
+import { logDateKey, longDate, shortDayMonth } from '@lib/utils';
 
 interface ProfileScreenProps {
   onOpenRoutines?: () => void;
@@ -178,6 +178,7 @@ export function ProfileScreen({
   // Ejercicios con historial: los mismos que lista Progreso (por su identidad
   // y sin las semanas de descarga). También agrupa los récords de la Actividad.
   const resolveExerciseKey = useExerciseKeyResolver();
+  const languageVersion = useLanguageVersion();
   const latestActivity = useMemo(
     () =>
       buildLocalActivity({
@@ -188,7 +189,17 @@ export function ProfileScreen({
         wins,
         resolveExerciseKey,
       })[0],
-    [state.logs, state.routines, badges, challenges, wins, resolveExerciseKey]
+    // `languageVersion`: los titulares van traducidos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      state.logs,
+      state.routines,
+      badges,
+      challenges,
+      wins,
+      resolveExerciseKey,
+      languageVersion,
+    ]
   );
   const exerciseCount = useMemo(
     () =>
@@ -450,11 +461,16 @@ export function ProfileScreen({
                 <Text
                   style={[styles.menuLabel, { fontSize: menuFontSize }]}
                   numberOfLines={1}
+                  maxFontSizeMultiplier={1.15}
                 >
                   {entry.label}
                 </Text>
                 {!!entry.hint && (
-                  <Text style={styles.menuHint} numberOfLines={1}>
+                  <Text
+                    style={styles.menuHint}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.15}
+                  >
                     {entry.hint}
                   </Text>
                 )}
@@ -470,7 +486,7 @@ export function ProfileScreen({
         subtitle={
           firstLogDate
             ? t('Entrenando desde el {date}', {
-                date: firstLogDate.split('-').reverse().join('/'),
+                date: longDate(firstLogDate),
               })
             : undefined
         }

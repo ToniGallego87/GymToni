@@ -31,7 +31,8 @@ const Notifications: typeof import('expo-notifications') | null =
 // el entreno de hoy cancela así el aviso de hoy.
 
 export const WORKOUT_REMINDER_SOURCE = 'workout-reminder';
-const CHANNEL_ID = 'workout-reminders';
+/** Canal de los recordatorios (entreno y peso corporal). */
+export const REMINDER_CHANNEL_ID = 'workout-reminders';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -88,9 +89,9 @@ export function planWorkoutReminders(
 
 let channelReady = false;
 
-async function ensureChannel(): Promise<void> {
+export async function ensureReminderChannel(): Promise<void> {
   if (!Notifications || channelReady || Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
     name: t('Recordatorios de entreno'),
     importance: Notifications.AndroidImportance.DEFAULT,
     lightColor: theme.colors.primary,
@@ -140,7 +141,7 @@ async function reschedule(
 
   const plan = planWorkoutReminders(logs, activeRoutine);
   if (plan.length === 0) return;
-  await ensureChannel();
+  await ensureReminderChannel();
 
   for (const reminder of plan) {
     const weekly = reminder.kind === 'weekly';
@@ -161,7 +162,7 @@ async function reschedule(
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(reminder.at),
-        channelId: CHANNEL_ID,
+        channelId: REMINDER_CHANNEL_ID,
       },
     });
   }

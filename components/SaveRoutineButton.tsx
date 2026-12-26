@@ -79,7 +79,7 @@ export function SaveRoutineButton({
         disabled: busy || (saved && !canUnsave),
       }}
       accessibilityLabel={
-        count === undefined
+        !count
           ? label
           : `${label}. ${
               count === 1
@@ -102,7 +102,8 @@ export function SaveRoutineButton({
           {saved ? t('Añadida') : busy ? t('Añadiendo…') : t('Añadir')}
         </Text>
       )}
-      {count !== undefined && (
+      {/* Un "Añadir 0" solo decía que nadie la quiere. */}
+      {!!count && (
         <Text
           style={[
             styles.likeCount,
@@ -144,14 +145,16 @@ export function LikeButton({
       hitSlop={8}
       accessibilityRole="button"
       accessibilityState={{ selected: liked }}
-      accessibilityLabel={t('Me gusta')}
+      accessibilityLabel={
+        likes > 0 ? `${t('Me gusta')}. ${likes}` : t('Me gusta')
+      }
     >
       <MaterialCommunityIcons
         name={liked ? 'heart' : 'heart-outline'}
         size={20}
         color={liked ? theme.colors.error : theme.colors.textSecondary}
       />
-      <Text style={styles.likeCount}>{likes}</Text>
+      {likes > 0 && <Text style={styles.likeCount}>{likes}</Text>}
     </Pressable>
   );
 }

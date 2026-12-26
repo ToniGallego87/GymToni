@@ -1,6 +1,8 @@
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../types';
-import { generateId, getLogTimestamp } from './utils';
+import { generateId, getLogTimestamp, truncateText } from './utils';
 import { t } from './i18n';
+import { getDisplayDayName } from './theme';
+import { DAY_TITLE_MAX_LENGTH } from './exerciseForm';
 import { isCardioOnlyLog } from './cardio';
 
 /**
@@ -95,6 +97,63 @@ export function restoreArchivedDay(
   };
 }
 
+/** El título que alguien le puso a un día; vacío si solo se llama "Día 3". */
+export function dayTitle(name: string): string {
+  const title = getDisplayDayName(name).trim();
+  return /^(?:d[ií]a|day)\s+\d+$/i.test(title) ? '' : title;
+}
+
+/**
+ * Renumera los días tras añadir, ordenar o quitar: `dayNumber` y el "Día N" del
+ * nombre llevan su sitio. El id no cambia, así que el historial sigue a su día.
+ */
+export function renumberDays(days: WorkoutDay[]): WorkoutDay[] {
+  return days.map((day, index) => {
+    const title = dayTitle(day.name);
+    const label = `${t('Día')} ${index + 1}`;
+    return {
+      ...day,
+      dayNumber: index + 1,
+      name: title ? `${label} - ${title}` : label,
+    };
+  });
+}
+
+/** Un día con ids nuevos: el historial del original no viaja a la copia. */
+export function copyDay<T extends { id: string; exercises: { id: string }[] }>(
+  day: T
+): T {
+  return {
+    ...day,
+    id: generateId(),
+    exercises: day.exercises.map((exercise) => ({
+      ...exercise,
+      id: generateId(),
+    })),
+  };
+}
+
+/**
+ * Título de la copia de un día: "Pierna" → "Pierna 2" y, si ya existe, el
+ * siguiente. Inicio enseña el título sin el número de día, así que dos iguales
+ * no se distinguirían. Sin título, tampoco lo lleva la copia.
+ */
+export function copiedDayTitle(title: string, dayTitles: string[]): string {
+  const base = title.trim().replace(/\s+\d+$/, '');
+  if (!base) return title.trim();
+  const taken = new Set(dayTitles.map((item) => item.trim().toLowerCase()));
+  let number = 2;
+  let copy = '';
+  do {
+    const suffix = ` ${number}`;
+    copy =
+      truncateText(base, DAY_TITLE_MAX_LENGTH - suffix.length).trimEnd() +
+      suffix;
+    number += 1;
+  } while (taken.has(copy.toLowerCase()));
+  return copy;
+}
+
 /**
  * Nombre libre para la copia de una rutina: "Push Pull (copia)" y, si ya
  * existe, "(copia 2)", "(copia 3)"…
@@ -150,14 +209,7 @@ export function duplicateRoutine(
     sourceOwnerId: routine.linkedOwnerId ?? routine.sourceOwnerId,
     // Los archivados son historial de ESTA rutina: la copia nace sin él.
     archivedDays: undefined,
-    days: routine.days.map((day) => ({
-      ...day,
-      id: generateId(),
-      exercises: day.exercises.map((exercise) => ({
-        ...exercise,
-        id: generateId(),
-      })),
-    })),
+    days: routine.days.map(copyDay),
   };
 }
 

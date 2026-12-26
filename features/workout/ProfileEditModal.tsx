@@ -31,15 +31,24 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
   const [shareActivity, setShareActivity] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Sin el perfil cargado no se guarda ni se edita: los campos salen vacíos, y
+  // "Guardar" sin red a medias borraba el nombre y la bio de la nube.
+  const [loaded, setLoaded] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const loadFailed = !loaded && !!error;
 
   // Carga el perfil cada vez que se abre: lo que se ve es lo guardado.
   useEffect(() => {
     if (!visible || !user) return;
     let active = true;
     setError(null);
+    setLoaded(false);
     getProfile(user.id)
       .then((p) => {
-        if (!active || !p) return;
+        if (!active) return;
+        setLoaded(true);
+        // Cuenta sin fila de perfil todavía: se crea al guardar.
+        if (!p) return;
         setProfileName(p.display_name ?? '');
         setProfileBio(p.bio ?? '');
         setProfilePublic(p.is_public);
@@ -47,12 +56,14 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
         // encendido, que es el valor por defecto de la tabla.
         setShareActivity(p.share_activity !== false);
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (active) setError(cloudErrorMessage(e));
+      });
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, user?.id]);
+  }, [visible, user?.id, loadAttempt]);
 
   // Escritura del perfil. La FOTO no viaja aquí: se cambia con el lápiz de su
   // esquina en Perfil (hooks/useAvatarPicker.ts), que la guarda sola. Si este
@@ -76,7 +87,7 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
 
   // Guardar cierra el popup: la tarjeta de Perfil, detrás, ya enseña el cambio.
   const handleSaveProfile = async () => {
-    if (!user) return;
+    if (!user || !loaded) return;
     setSavingProfile(true);
     setError(null);
     try {
@@ -105,14 +116,30 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
             onPress={onClose}
             style={styles.button}
           />
-          <Button
-            title={savingProfile ? t('Guardando…') : t('Guardar')}
-            variant="primary"
-            size="medium"
-            onPress={handleSaveProfile}
-            disabled={savingProfile || !user}
-            style={styles.button}
-          />
+          {loadFailed ? (
+            <Button
+              title={t('Reintentar')}
+              variant="primary"
+              size="medium"
+              onPress={() => setLoadAttempt((n) => n + 1)}
+              style={styles.button}
+            />
+          ) : (
+            <Button
+              title={
+                savingProfile
+                  ? t('Guardando…')
+                  : user && !loaded
+                  ? t('Cargando…')
+                  : t('Guardar')
+              }
+              variant="primary"
+              size="medium"
+              onPress={handleSaveProfile}
+              disabled={savingProfile || !user || !loaded}
+              style={styles.button}
+            />
+          )}
         </View>
       }
     >
@@ -127,6 +154,8 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
           placeholderTextColor={theme.colors.textMuted}
           value={profileName}
           onChangeText={setProfileName}
+          editable={loaded}
+          accessibilityLabel={t('Nombre visible')}
           maxLength={40}
         />
         <TextInput
@@ -135,6 +164,8 @@ export function ProfileEditModal({ visible, onClose }: ProfileEditModalProps) {
           placeholderTextColor={theme.colors.textMuted}
           value={profileBio}
           onChangeText={setProfileBio}
+          editable={loaded}
+          accessibilityLabel={t('Bio (opcional)')}
           multiline
           maxLength={160}
         />

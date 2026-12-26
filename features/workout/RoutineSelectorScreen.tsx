@@ -301,7 +301,7 @@ function RoutineCard({
           eliminar. Duplicar ya no vive aquí: está en el ⋯ de la ficha, con
           confirmación (un toque accidental creaba una rutina sin avisar). */}
       <View style={styles.headerRow}>
-        <Text style={styles.routineCardName} numberOfLines={1}>
+        <Text style={styles.routineCardName} numberOfLines={2}>
           {routine.name}
         </Text>
         <View style={styles.routineCardRight}>
@@ -337,12 +337,12 @@ function RoutineCard({
         </Text>
       )}
 
-      {/* Situación y días en un renglón. "Ver en Inicio" es solo la casa, en
-          la esquina inferior DERECHA (donde el resto de tarjetas ponen sus
-          acciones y donde llega el pulgar), y solo cuando NO es la de Inicio:
-          si ya lo es, lo dice el propio texto. */}
+      {/* Situación y días en un renglón. "Ver en Inicio", rotulado (la casa
+          sola no decía qué hacía) en la esquina inferior DERECHA, donde llega
+          el pulgar, y solo cuando NO es la de Inicio: si ya lo es, lo dice el
+          propio texto. */}
       <View style={styles.metaRow}>
-        <Text style={styles.metaText} numberOfLines={1}>
+        <Text style={styles.metaText} numberOfLines={2}>
           <Text
             style={[
               styles.routineCardStatus,
@@ -362,13 +362,14 @@ function RoutineCard({
             onPress={onSelect}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={t('Ver en Inicio')}
+            accessibilityLabel={`${t('Ver en Inicio')}: ${routine.name}`}
           >
             <MaterialCommunityIcons
               name="home-outline"
               size={15}
               color={theme.colors.primary}
             />
+            <Text style={styles.routineCardHomeText}>{t('Ver en Inicio')}</Text>
           </Pressable>
         )}
       </View>
@@ -481,11 +482,19 @@ const makeStyles = () =>
       gap: 8,
       flexWrap: 'wrap',
     },
-    // "Ver en Inicio": solo la casa, con borde para que se lea como botón y no
-    // como adorno del estado (el rótulo se fue para que la tarjeta sea más baja;
-    // el `accessibilityLabel` lo conserva).
+    // "Ver en Inicio": con borde, para que se lea como botón y no como adorno
+    // del estado.
+    routineCardHomeText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.primary,
+    },
     routineCardHomeButton: {
-      padding: 4,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      minHeight: 32,
+      paddingHorizontal: 10,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
       borderColor: theme.colors.primaryLine,

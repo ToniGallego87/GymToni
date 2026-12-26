@@ -72,6 +72,23 @@ function makeDays(count: number): WorkoutDay[] {
 const dayNumberOf = (log: WorkoutLog) => Number(log.dayId.replace('d', ''));
 
 describe('groupLogsIntoWeekBlocks', () => {
+  it('sin decirle cómo, separa por el día del entreno, esté o no en la rutina', () => {
+    // Un día borrado o archivado cierra semana igual: con un número de día por
+    // pantalla, Inicio y el Calendario numeraban las semanas distinto.
+    const archived = (id: string, days: number) => ({
+      ...makeLog(id, 1, days),
+      dayId: 'dia-que-ya-no-existe',
+    });
+    const blocks = groupLogsIntoWeekBlocks([
+      makeLog('a', 1, 0),
+      archived('b', 1),
+      makeLog('c', 1, 7),
+      archived('d', 8),
+    ]);
+    expect(blocks[1].map((l) => l.id)).toEqual(['a', 'b']);
+    expect(blocks[2].map((l) => l.id)).toEqual(['c', 'd']);
+  });
+
   it('cierra bloque al repetir un día ya entrenado', () => {
     const logs = [
       makeLog('a', 1, 0),

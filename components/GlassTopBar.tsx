@@ -15,6 +15,7 @@ import { requestThemeReveal } from '@lib/themeTransition';
 import { t } from '@lib/i18n';
 import { openAchievements } from '@lib/achievementsLink';
 import { useAccountLevel } from '@hooks/useAccountLevel';
+import { useBackIntercept } from '@hooks/useBackIntercept';
 import { LevelPill } from './LevelPill';
 import { GlassBlur } from './GlassBlur';
 import {
@@ -172,6 +173,8 @@ export function GlassTopBar({
   // overflow:hidden, que si no los recortaría). El estado vive aquí para que
   // las opciones globales estén en el mismo sitio en TODAS las pantallas.
   const [menuOpen, setMenuOpen] = useState(false);
+  // Con el menú abierto, el "atrás" lo cierra: antes salía de la pantalla.
+  useBackIntercept(menuOpen, () => setMenuOpen(false));
   const { level } = useAccountLevel();
   const menuButtonRef = useRef<View>(null);
 
@@ -278,7 +281,11 @@ export function GlassTopBar({
                     style={styles.subtitle}
                     numberOfLines={subtitleNumberOfLines}
                   >
-                    {subtitle}
+                    {/* El espacio final es holgura: Android mide una línea al
+                        ancho justo del texto y, con la cursiva, alguno ("2
+                        sessions this week") no cabía por décimas, contaba dos
+                        y dejaba la barra más alta que las demás. */}
+                    {`${subtitle} `}
                   </Text>
                 ))}
             </View>
@@ -318,6 +325,8 @@ export function GlassTopBar({
         <Pressable
           style={styles.themeMenuBackdrop}
           onPress={() => setMenuOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel={t('Cerrar menú')}
         />
       )}
       {showMenu && menuOpen && (

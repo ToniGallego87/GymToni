@@ -103,7 +103,7 @@ import {
 } from '@hooks/useMyProfile';
 import { useRecordAccountLevel } from '@hooks/useAccountLevel';
 import { TabFocusContext } from '@hooks/useTabFocus';
-import { shiftAward, useAwards } from '@lib/awards';
+import { clearAwards, shiftAward, useAwards } from '@lib/awards';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { requestLevelPulse } from '@lib/levelPulse';
 import { setAchievementsOpener } from '@lib/achievementsLink';
@@ -124,6 +124,7 @@ import { syncNow, waitForSyncIdle } from '@lib/cloud/sync';
 import {
   loadBodyWeight,
   maybeNotifyStaleWeight,
+  reloadBodyWeight,
   STALE_WEIGHT_SOURCE,
 } from '@lib/bodyWeight';
 import {
@@ -148,7 +149,12 @@ import {
   logDateKey,
 } from '@lib/utils';
 import { currentWeekDayState } from '@lib/weeks';
-import { theme, useThemeVersion } from '@lib/theme';
+import {
+  followSystemTheme,
+  getThemePreference,
+  theme,
+  useThemeVersion,
+} from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { t, useLanguageVersion } from '@lib/i18n';
 import { CHANGELOG, ChangelogEntry } from '@data/changelog';
@@ -203,8 +209,9 @@ type Screen =
   | { type: 'home' }
   | { type: 'cardio' }
   | { type: 'routine-selector'; origin?: 'home' | 'profile' }
-  // `forDate`: entreno olvidado de ese día, desde una celda vacía del Calendario.
-  | { type: 'day-selector'; forDate?: string }
+  // Desde una celda vacía del Calendario se vuelve a él (`origin`); con
+  // `forDate`, es un entreno olvidado de ese día.
+  | { type: 'day-selector'; forDate?: string; origin?: 'calendar' }
   | {
       type: 'workout-log';
       day: WorkoutDay;
@@ -960,7 +967,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
               // Permitir que salga de la app desde la pantalla de inicio
               return false;
             case 'day-selector':
-              if (screen.forDate) setScreen({ type: 'calendar' });
+              if (screen.origin === 'calendar') setScreen({ type: 'calendar' });
               else goHome();
               return true;
             case 'cardio':
@@ -1110,40 +1117,21 @@ function AppContent({ onReady }: { onReady: () => void }) {
     }
     if (!data || data.source !== 'rest-timer') return;
 
-    const dayId = typeof data.dayId === 'string' ? data.dayId : undefined;
-    const routineId =
-      typeof data.routineId === 'string' ? data.routineId : undefined;
+    if (typeof data.dayId === 'string') openRestTimerDay(data.dayId);
+  };
 
-    if (routineId && routineId !== state.activeRoutineId) {
-      const exists = state.routines.some((routine) => routine.id === routineId);
-      if (exists) {
-        dispatch({ type: 'SET_ACTIVE_ROUTINE', payload: routineId });
-      }
-    }
-
-    const routineCandidates = routineId
-      ? state.routines.filter((routine) => routine.id === routineId)
-      : state.routines;
-
-    const dayFromNotification = routineCandidates
-      .flatMap((routine) => routine.days)
-      .find((day) => day.id === dayId);
-
-    if (dayFromNotification) {
-      setScreen({ type: 'workout-log', day: dayFromNotification });
-      return;
-    }
-
-    const fallbackRoutine =
-      state.routines.find((routine) => routine.id === state.activeRoutineId) ||
-      state.routines[0];
-    const fallbackDay = fallbackRoutine?.days?.[0];
-
-    if (fallbackDay) {
-      setScreen({ type: 'workout-log', day: fallbackDay });
-    } else {
-      setScreen({ type: 'home' });
-    }
+  // Al registro del día que lanzó el descanso (aviso, barra flotante y
+  // ventanita). Si ya se está en él se queda tal cual: rehacer la pantalla le
+  // cambiaba el origen, y "Volver" dejaba de llevar a donde se abrió (p. ej. el
+  // Detalle que se corregía). Si el día ya no existe, no se abre otro cualquiera.
+  const openRestTimerDay = (dayId: string) => {
+    const day = findDayInRoutines(state.routines, dayId);
+    if (!day) return;
+    setScreen((current) =>
+      current.type === 'workout-log' && current.day.id === day.id
+        ? current
+        : { type: 'workout-log', day, origin: 'home' }
+    );
   };
 
   // Recordatorio de entreno: el aviso no nombra el día; se decide AHORA, con la
@@ -1173,18 +1161,9 @@ function AppContent({ onReady }: { onReady: () => void }) {
       subscribePipMode((inPip) => {
         if (inPip) return;
         const timer = getRestTimer();
-        if (!timer) return;
-        const day = findDayInRoutines(state.routines, timer.dayId);
-        if (!day) return;
-        // Si ya se está en ese registro (lo normal: se minimizó desde él), se
-        // queda tal cual: rehacer la pantalla le cambiaba el origen y "Volver"
-        // dejaba de llevar a donde se abrió (p. ej. el Detalle que se corregía).
-        setScreen((current) =>
-          current.type === 'workout-log' && current.day.id === day.id
-            ? current
-            : { type: 'workout-log', day, origin: 'home' }
-        );
+        if (timer) openRestTimerDay(timer.dayId);
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.routines]
   );
 
@@ -1361,9 +1340,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
   };
 
   const handleExportData = async () => {
-    const fileName = `gymbro-backup-${new Date()
-      .toISOString()
-      .slice(0, 10)}.json`;
+    const fileName = `gymbro-backup-${getToday()}.json`;
     await downloadJsonFile(fileName, await buildBackupJson());
   };
 
@@ -1447,21 +1424,26 @@ function AppContent({ onReady }: { onReady: () => void }) {
     if (owned) setPublicLevelDrop(true);
     // Sin cuenta entra tal cual; si un día pasa a una, allí se le cambian.
     else setForeignIds(true);
+
+    // Historial de pesos (backups v2+): sin él las kcal del cardio se
+    // calcularían con el peso por defecto. Los backups antiguos no lo traen.
+    // Antes que los datos, para que retos y logros no se calculen ni un momento
+    // con el peso de antes; y recargado, que el store (lib/bodyWeight) seguía
+    // con el suyo y el siguiente peso anotado pisaba el histórico importado.
+    if (
+      isValidWeightSegments(payload.cardioWeightHistory) &&
+      payload.cardioWeightHistory.length > 0
+    ) {
+      await setCardioWeightHistory(payload.cardioWeightHistory);
+      await reloadBodyWeight();
+    }
+
     dispatch({ type: 'SET_APP_DATA', payload: importedData });
     // SET_APP_DATA no se persiste en el wrapper (es también la acción de
     // hidratación): la importación guarda explícitamente el conjunto completo.
     await saveAppData(importedData);
     // Con cuenta, la nube (y los demás dispositivos) pasan a ser lo importado.
     await replaceCloudWithLocal();
-
-    // Historial de pesos (backups v2+): sin él las kcal del cardio se
-    // calcularían con el peso por defecto. Los backups antiguos no lo traen.
-    if (
-      isValidWeightSegments(payload.cardioWeightHistory) &&
-      payload.cardioWeightHistory.length > 0
-    ) {
-      await setCardioWeightHistory(payload.cardioWeightHistory);
-    }
 
     setScreen({ type: 'home' });
   };
@@ -1567,15 +1549,20 @@ function AppContent({ onReady }: { onReady: () => void }) {
             origin: 'calendar',
           })
         }
+        // Hoy se entrena por el camino normal, no como un día olvidado.
         onLogForgottenDay={(date) =>
-          setScreen({ type: 'day-selector', forDate: date })
+          setScreen({
+            type: 'day-selector',
+            forDate: date === getToday() ? undefined : date,
+            origin: 'calendar',
+          })
         }
         onLogForgottenCardio={(date) =>
           setScreen({
             type: 'workout-log',
             day: CARDIO_ONLY_DAY,
             cardioOnly: true,
-            initialDate: date,
+            initialDate: date === getToday() ? undefined : date,
             origin: 'calendar',
           })
         }
@@ -1714,19 +1701,23 @@ function AppContent({ onReady }: { onReady: () => void }) {
         />
 
         {/* Premios (reto superado, logro nuevo, subida de nivel): un popup por
-          premio, en el orden en que cayeron. Ceden el paso a las novedades. */}
+          premio, en el orden en que cayeron, o un resumen si son muchos. Ceden
+          el paso a las novedades. */}
         {whatsNewEntry === null && (
           <AwardModal
-            award={awards[0] ?? null}
-            onClose={() => {
-              const closed = awards[0];
+            awards={awards}
+            onCloseAll={(xp) => {
+              clearAwards();
+              requestLevelPulse(xp);
+            }}
+            onCloseFirst={(closed) => {
               shiftAward();
               // Latido de la píldora de nivel de la barra: que se vea dónde
               // han ido a parar los puntos del premio que se acaba de cerrar
               // (los de un reto o logro entran en ella como "+N pts"; la
               // subida de nivel no da puntos, solo late).
               requestLevelPulse(
-                closed && closed.kind !== 'level' ? closed.xp : undefined
+                closed.kind !== 'level' ? closed.xp : undefined
               );
             }}
           />
@@ -1826,6 +1817,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
                 type: 'workout-log',
                 day,
                 startsNewWeek: options?.startsNewWeek,
+                origin: screen.origin,
               });
             }}
             onOpenLog={(log, day) =>
@@ -1834,17 +1826,26 @@ function AppContent({ onReady }: { onReady: () => void }) {
                 log,
                 day,
                 origin: 'home',
-                back: { type: 'day-selector' },
+                back: { type: 'day-selector', origin: screen.origin },
               })
             }
             onBack={() =>
-              screen.forDate ? setScreen({ type: 'calendar' }) : goHome()
+              screen.origin === 'calendar'
+                ? setScreen({ type: 'calendar' })
+                : goHome()
             }
           />
         )}
 
         {screen.type === 'workout-log' && (
           <WorkoutLogScreen
+            // Una sesión por montaje: al saltar de un registro a otro (el aviso
+            // o la barra del descanso) las series de uno acababan en el otro.
+            key={[
+              screen.day.id,
+              screen.log?.id ?? '',
+              screen.initialDate ?? '',
+            ].join('|')}
             day={screen.day}
             log={screen.log}
             cardioOnly={screen.cardioOnly}
@@ -2007,6 +2008,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
 
         {screen.type === 'public-routine' && (
           <PublicRoutineScreen
+            // Un enlace puede abrir otra con esta delante.
+            key={screen.routineId}
             routineId={screen.routineId}
             name={screen.name}
             authorName={screen.authorName}
@@ -2039,6 +2042,15 @@ function AppContent({ onReady }: { onReady: () => void }) {
                 routine,
                 back: screen,
                 expandDayId: dayId,
+              })
+            }
+            onOpenLog={(log, day) =>
+              setScreen({
+                type: 'detail',
+                log,
+                day,
+                origin: 'home',
+                back: screen,
               })
             }
           />
@@ -2074,6 +2086,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
 
         {screen.type === 'routine-details' && (
           <RoutineDetailScreen
+            // Al copiar una ajena se pasa de esta ficha a la de la copia.
+            key={screen.routine.id}
             routine={screen.routine}
             initialExpandedDayId={screen.expandDayId}
             onBack={() => backFromRoutineDetails(screen)}
@@ -2145,10 +2159,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
         {!!restTimer && !isRestTimerScreen && (
           <RestTimerBar
             bottom={restBarBottom}
-            onPress={() => {
-              const day = findDayInRoutines(state.routines, restTimer.dayId);
-              if (day) setScreen({ type: 'workout-log', day, origin: 'home' });
-            }}
+            onPress={() => openRestTimerDay(restTimer.dayId)}
           />
         )}
       </View>
@@ -2345,10 +2356,19 @@ export default function App() {
   // (`userInterfaceStyle: automatic`); se fuerzan al tema de la APP para que no
   // salga un teclado blanco sobre el tema oscuro. Solo iOS: en Android cambiar
   // el modo noche nativo recrea la Activity.
+  // En automático se suelta: forzado, el sistema dejaría de avisar del cambio.
+  const themePreference = getThemePreference();
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    Appearance.setColorScheme(themeMode);
-  }, [themeMode]);
+    Appearance.setColorScheme(themePreference === 'auto' ? null : themeMode);
+    // Recién soltado ya se puede leer el del móvil.
+    followSystemTheme();
+  }, [themeMode, themePreference]);
+  // El móvil cambia de tema (de noche, a mano): en automático, la app también.
+  useEffect(() => {
+    const subscription = Appearance.addChangeListener(followSystemTheme);
+    return () => subscription.remove();
+  }, []);
 
   // Sin fuentes no se pinta nada: la raíz no existe y se sigue viendo el splash
   // de la ventana (windowBackground). Luego `SplashFade` lo copia encima y no se

@@ -6,9 +6,11 @@
 // nueva paleta. El idioma (i18n) se cambia igual, también en caliente.
 import { useSyncExternalStore } from 'react';
 import {
-  getStoredThemeMode,
-  setStoredThemeMode,
+  getStoredThemePreference,
+  resolveThemeMode,
+  setStoredThemePreference,
   ThemeMode,
+  ThemePreference,
 } from './appSettings';
 import {
   getThemeVersion,
@@ -355,15 +357,35 @@ export type Theme = ReturnType<typeof buildTheme>;
 // Singleton VIVO del tema. Se MUTA en su sitio en setThemeMode (Object.assign)
 // para que el JSX (theme.colors.x) y las fábricas de estilos lean la paleta
 // nueva en el siguiente render, sin recrear el módulo.
-export const theme: Theme = buildTheme(getStoredThemeMode());
+let themePreference: ThemePreference = getStoredThemePreference();
+export const theme: Theme = buildTheme(resolveThemeMode(themePreference));
 
-// Cambia el modo de tema en caliente: muta el singleton, persiste y avisa a los
-// suscriptores (glassTokens recalcula sus tokens; los componentes se re-renderizan).
-export function setThemeMode(mode: ThemeMode): void {
-  if (mode === theme.mode) return;
-  Object.assign(theme, buildTheme(mode));
-  setStoredThemeMode(mode);
+/** Lo elegido en Configuración: un modo fijo o 'auto' (el del móvil). */
+export const getThemePreference = (): ThemePreference => themePreference;
+
+// Cambia el tema en caliente: muta el singleton, persiste y avisa a los
+// suscriptores (glassTokens recalcula sus tokens; los componentes se
+// re-renderizan). También avisa si solo cambia la preferencia (de oscuro a
+// automático, siendo ya de noche): Configuración la tiene que repintar.
+export function setThemePreference(preference: ThemePreference): void {
+  const mode = resolveThemeMode(preference);
+  if (preference === themePreference && mode === theme.mode) return;
+  if (preference !== themePreference) {
+    themePreference = preference;
+    setStoredThemePreference(preference);
+  }
+  if (mode !== theme.mode) Object.assign(theme, buildTheme(mode));
   notifyThemeChange();
+}
+
+// Elegir un modo a mano deja de seguir al móvil.
+export function setThemeMode(mode: ThemeMode): void {
+  setThemePreference(mode);
+}
+
+/** El móvil ha cambiado de tema: en automático, la app también. */
+export function followSystemTheme(): void {
+  if (themePreference === 'auto') setThemePreference('auto');
 }
 
 // Color de fondo de un modo concreto SIN cambiar el tema activo. Lo usa la

@@ -1,4 +1,4 @@
-import React, { ReactNode, useRef } from 'react';
+import React, { createContext, ReactNode, useRef } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import {
   EdgeInsets,
@@ -14,6 +14,13 @@ import {
 // estrecha). La app va bloqueada en vertical y el teclado solo cambia el alto,
 // así que nada más estrecha la ventana.
 const NARROW_RATIO = 0.9;
+
+/**
+ * ¿Está la app en la ventanita? El candado llega un paso tarde: Android ya ha
+ * maquetado una vez en estrecho, y quien mide su texto (`FitText`) se quedaba
+ * con esa medida. Con esto sabe cuándo volver a medir.
+ */
+export const NarrowWindowContext = createContext(false);
 
 /**
  * Mientras la app está encogida en la ventanita del descanso, lo de debajo
@@ -52,7 +59,9 @@ export function FullSizeLayoutLock({ children }: { children: ReactNode }) {
               : styles.fill
           }
         >
-          {children}
+          <NarrowWindowContext.Provider value={narrow}>
+            {children}
+          </NarrowWindowContext.Provider>
         </View>
       </SafeAreaInsetsContext.Provider>
     </SafeAreaFrameContext.Provider>

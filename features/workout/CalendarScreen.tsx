@@ -16,6 +16,7 @@ import {
   OptionToggle,
   OptionToggleOption,
   StretchScrollView,
+  TopBarActionButton,
 } from '@components';
 import { useWorkout } from '@hooks/useWorkout';
 import {
@@ -30,8 +31,10 @@ import {
 import { animateLayout } from '@lib/layoutAnimation';
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 import { theme, getTrainingAccent, getDisplayDayName } from '@lib/theme';
-import { t } from '@lib/i18n';
-import { findDayInRoutines, getToday } from '@lib/utils';
+import { language, t, useLanguageVersion } from '@lib/i18n';
+import { findDayInRoutines } from '@lib/utils';
+import { useOnTabLeave } from '@hooks/useTabFocus';
+import { useToday } from '@hooks/useToday';
 import { groupLogsIntoWeekBlocks } from '@lib/weeks';
 
 type CalendarMode = 'fuerza' | 'cardio';
@@ -55,6 +58,10 @@ const MODE_OPTIONS: OptionToggleOption<CalendarMode>[] = [
   },
 ];
 
+// La celda mide un séptimo del ancho: con la letra del sistema muy grande, el
+// número y la rutina ("R4") se salían de ella.
+const CELL_MAX_FONT_SCALE = 1.2;
+
 // Icono de la celda de cardio: la disciplina que más kcal quemó ese día (cuesta
 // arriba si la hizo con pendiente).
 const cardioDayIcon = (
@@ -71,9 +78,9 @@ interface CalendarScreenProps {
   onEditCardioOnly?: (log: WorkoutLog) => void;
   // Salida del estado vacío: empezar un entreno o crear la primera rutina.
   emptyAction?: { label: string; onPress: () => void };
-  // Celda pasada sin entreno de fuerza: apuntar el entreno olvidado de ese día.
+  // Celda sin entreno de fuerza (hoy o pasada): apuntar el de ese día.
   onLogForgottenDay?: (date: string) => void;
-  // Celda pasada sin cardio (modo Cardio): apuntar el cardio olvidado de ese día.
+  // Celda sin cardio (modo Cardio; hoy o pasada): apuntar el de ese día.
   onLogForgottenCardio?: (date: string) => void;
   // Abrir en el mes de esta fecha (YYYY-MM-DD), en modo Fuerza: lo pide
   // "Día sin entrenar" de Inicio. `nonce` repite la petición con la misma fecha.
@@ -116,7 +123,11 @@ export function CalendarScreen({
     t('Sáb'),
     t('Dom'),
   ];
+  const todayKey = useToday();
+  const [todayYear, todayMonth] = todayKey.split('-').map(Number);
   const [monthOffset, setMonthOffset] = useState(0);
+  // Como Inicio y Cardio: al volver a la pestaña se encuentra en el mes actual.
+  useOnTabLeave(() => setMonthOffset(0));
   const [mode, setMode] = useState<CalendarMode>('fuerza');
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { scrollBottomPadding } = getFloatingPrimaryNavMetrics(insets.bottom);
@@ -124,12 +135,17 @@ export function CalendarScreen({
   const getDayById = (dayId: string) =>
     findDayInRoutines(state.routines, dayId);
 
-  // Celda pasada vacía que se puede tocar para apuntar lo olvidado (fuerza o
-  // cardio): borde discontinuo (`dayCellLoggable`) y un "+" tenue donde iría el
+  // Celda vacía (hoy o pasada) que se puede tocar para apuntar fuerza o
+  // cardio: borde discontinuo (`dayCellLoggable`) y un "+" tenue donde iría el
   // icono, para que se note que responde frente a las que no (futuro).
   const renderLoggableEmpty = (dayNumber: number) => (
     <>
-      <Text style={styles.dayNumber}>{dayNumber}</Text>
+      <Text
+        style={styles.dayNumber}
+        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
+      >
+        {dayNumber}
+      </Text>
       <View style={styles.dayIconSlot}>
         <MaterialCommunityIcons
           name="plus"
@@ -152,10 +168,7 @@ export function CalendarScreen({
         (log: WorkoutLog) =>
           log.routineId === routine.id && !isCardioOnlyLog(log)
       );
-      const grouped = groupLogsIntoWeekBlocks(
-        routineLogs,
-        (log) => getDayById(log.dayId)?.dayNumber
-      );
+      const grouped = groupLogsIntoWeekBlocks(routineLogs);
 
       Object.keys(grouped).forEach((blockKey) => {
         const block = Number(blockKey);
@@ -168,10 +181,10 @@ export function CalendarScreen({
     return map;
   }, [state.logs, state.routines]);
 
-  const viewDate = useMemo(() => {
-    const today = new Date();
-    return new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
-  }, [monthOffset]);
+  const viewDate = useMemo(
+    () => new Date(todayYear, todayMonth - 1 + monthOffset, 1),
+    [todayYear, todayMonth, monthOffset]
+  );
 
   const currentYear = viewDate.getFullYear();
   const currentMonth = viewDate.getMonth();
@@ -183,12 +196,8 @@ export function CalendarScreen({
   // el de la rutina más antigua (el primer entreno olvidado puede ser de
   // antes de este mes). Máximo: mes actual (0).
   const minMonthOffset = useMemo(() => {
-    const today = new Date();
     const offsetOf = (year: number, month0: number) =>
-      Math.min(
-        0,
-        (year - today.getFullYear()) * 12 + (month0 - today.getMonth())
-      );
+      Math.min(0, (year - todayYear) * 12 + (month0 - (todayMonth - 1)));
     if (state.logs.length === 0) {
       const created = state.routines
         .filter((r) => r.days.length > 0 && r.createdAt)
@@ -203,15 +212,13 @@ export function CalendarScreen({
     );
     const [year, month] = earliest.split('-').map(Number);
     return offsetOf(year, month - 1);
-  }, [state.logs, state.routines]);
+  }, [state.logs, state.routines, todayYear, todayMonth]);
 
   // Petición de abrir un mes (desde Inicio): se va a él, en Fuerza.
   useEffect(() => {
     if (!focus) return;
     const [year, month] = focus.date.split('-').map(Number);
-    const today = new Date();
-    const offset =
-      (year - today.getFullYear()) * 12 + (month - 1 - today.getMonth());
+    const offset = (year - todayYear) * 12 + (month - todayMonth);
     setMode('fuerza');
     setMonthOffset(Math.max(minMonthOffset, Math.min(0, offset)));
     // Solo la petición: el mínimo se lee tal como está al atenderla.
@@ -236,7 +243,9 @@ export function CalendarScreen({
   }, [state.logs]);
 
   // Cardio por fecha: la celda representa TODO el cardio del día (aunque venga
-  // de varios logs), con el log/día a abrir al pulsarla.
+  // de varios logs), con el log/día a abrir al pulsarla. Con el idioma en las
+  // dependencias: la modalidad va ya traducida.
+  const languageVersion = useLanguageVersion();
   const cardioByDate = useMemo(() => {
     const map: Record<
       string,
@@ -267,7 +276,8 @@ export function CalendarScreen({
         { ...entry, cardioDay: groupSessionsByDay(entry.sessions)[0] },
       ])
     );
-  }, [state.logs, state.routines]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.logs, state.routines, languageVersion]);
 
   // Clave de día del mes visible sin el día ("2026-07-"): con ella se filtran
   // los entrenos del mes y se arma la clave de cada celda.
@@ -319,7 +329,11 @@ export function CalendarScreen({
         ).size
       : Object.keys(cardioByDate).filter((date) => date.startsWith(monthPrefix))
           .length;
-  const monthName = MONTH_NAMES[currentMonth].toLowerCase();
+  // Dentro de la frase, el mes va en minúscula en español y no en inglés.
+  const monthName =
+    language === 'en'
+      ? MONTH_NAMES[currentMonth]
+      : MONTH_NAMES[currentMonth].toLowerCase();
   const monthSubtitle =
     mode === 'fuerza'
       ? monthCount === 1
@@ -352,8 +366,6 @@ export function CalendarScreen({
 
   const toDateKey = (dayNumber: number) =>
     `${monthPrefix}${String(dayNumber).padStart(2, '0')}`;
-
-  const todayKey = getToday();
 
   // Vacío solo sin rutina con la que entrenar: con una, el mes se pinta para
   // poder apuntar en su fecha el primer entreno, el que más se olvida.
@@ -446,7 +458,7 @@ export function CalendarScreen({
             />
           </Pressable>
 
-          <Text style={styles.monthTitle}>
+          <Text style={styles.monthTitle} maxFontSizeMultiplier={1.3}>
             {MONTH_NAMES[currentMonth]} {currentYear}
           </Text>
 
@@ -519,10 +531,10 @@ export function CalendarScreen({
             if (mode === 'cardio') {
               const cardio = cardioByDate[dateKey];
               const hasCardio = !!cardio;
-              // Día pasado sin cardio: se puede apuntar el cardio olvidado
-              // (mismo patrón que la fuerza, más abajo).
+              // Día sin cardio: hoy se inserta y uno pasado se apunta (mismo
+              // patrón que la fuerza, más abajo).
               const canLogCardio =
-                !hasCardio && dateKey < todayKey && !!onLogForgottenCardio;
+                !hasCardio && dateKey <= todayKey && !!onLogForgottenCardio;
 
               return (
                 <Pressable
@@ -537,9 +549,11 @@ export function CalendarScreen({
                           'Cardio'
                         )}, ${Math.round(cardio.cardioDay.totalMinutes)} min`
                       : canLogCardio
-                      ? `${dayNumber} ${MONTH_NAMES[currentMonth]}. ${t(
-                          'Apuntar cardio olvidado'
-                        )}`
+                      ? `${dayNumber} ${MONTH_NAMES[currentMonth]}. ${
+                          dateKey === todayKey
+                            ? `${t('Hoy')}. ${t('Insertar cardio')}`
+                            : t('Apuntar cardio olvidado')
+                        }`
                       : `${dayNumber} ${MONTH_NAMES[currentMonth]}`
                   }
                   onPress={() => {
@@ -573,6 +587,7 @@ export function CalendarScreen({
                             styles.dayNumber,
                             { color: theme.colors.white },
                           ]}
+                          maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                         >
                           {dayNumber}
                         </Text>
@@ -584,34 +599,22 @@ export function CalendarScreen({
                           color={theme.colors.white}
                         />
                       </View>
-                      {/* Número y unidad en Text separados: si fueran uno
-                          solo, adjustsFontSizeToFit en Android corta en el
-                          espacio y se come el "min". Así el "min" (fijo,
-                          pequeño) sale siempre y es el número el que encoge
-                          lo que haga falta. */}
-                      <View style={styles.dayMinutesRow}>
-                        <Text
-                          style={[
-                            styles.dayWeekLabel,
-                            styles.dayMinutesValue,
-                            { color: theme.colors.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.4}
-                        >
-                          {Math.round(cardio.cardioDay.totalMinutes)}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.dayMinutesUnit,
-                            { color: theme.colors.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          min
-                        </Text>
-                      </View>
+                      {/* Misma pieza que "Sem 3" en fuerza. Con
+                          adjustsFontSizeToFit, Android dejaba la cifra
+                          diminuta al lado del "min" aunque cupiera. */}
+                      <FitText
+                        key={Math.round(cardio.cardioDay.totalMinutes)}
+                        style={[
+                          styles.dayWeekLabel,
+                          styles.dayWeekNumber,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                        maxLines={1}
+                        minFontSize={9}
+                        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
+                      >
+                        {`${Math.round(cardio.cardioDay.totalMinutes)} min`}
+                      </FitText>
                     </>
                   ) : canLogCardio ? (
                     renderLoggableEmpty(dayNumber)
@@ -620,7 +623,12 @@ export function CalendarScreen({
                       {dateKey === todayKey && (
                         <GradientFill accent={theme.colors.primaryLine} />
                       )}
-                      <Text style={styles.dayNumber}>{dayNumber}</Text>
+                      <Text
+                        style={styles.dayNumber}
+                        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
+                      >
+                        {dayNumber}
+                      </Text>
                     </>
                   )}
                 </Pressable>
@@ -662,9 +670,9 @@ export function CalendarScreen({
             const weekNumber = primaryLog
               ? logToWeekBlock[primaryLog.id]
               : undefined;
-            // Día pasado sin fuerza: se puede apuntar el entreno olvidado.
+            // Día sin fuerza: hoy se empieza y uno pasado se apunta.
             const canLogForgotten =
-              !hasLogs && dateKey < todayKey && !!onLogForgottenDay;
+              !hasLogs && dateKey <= todayKey && !!onLogForgottenDay;
             const cellDate = `${dayNumber} ${MONTH_NAMES[currentMonth]}`;
 
             return (
@@ -689,7 +697,11 @@ export function CalendarScreen({
                           : ''
                       }`
                     : canLogForgotten
-                    ? `${cellDate}. ${t('Apuntar entreno olvidado')}`
+                    ? `${cellDate}. ${
+                        dateKey === todayKey
+                          ? `${t('Hoy')}. ${t('Empezar entrenamiento')}`
+                          : t('Apuntar entreno olvidado')
+                      }`
                     : cellDate
                 }
                 style={[
@@ -710,6 +722,7 @@ export function CalendarScreen({
                           styles.dayNumber,
                           { color: theme.colors.white },
                         ]}
+                        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                       >
                         {dayNumber}
                       </Text>
@@ -720,6 +733,7 @@ export function CalendarScreen({
                             { color: routineChipColor },
                           ]}
                           numberOfLines={1}
+                          maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                         >
                           R{routineIndex + 1}
                         </Text>
@@ -750,6 +764,7 @@ export function CalendarScreen({
                         ]}
                         maxLines={1}
                         minFontSize={9}
+                        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                       >
                         {t('Sem {n}', { n: weekNumber })}
                       </FitText>
@@ -764,7 +779,12 @@ export function CalendarScreen({
                     {dateKey === todayKey && (
                       <GradientFill accent={theme.colors.primaryLine} />
                     )}
-                    <Text style={styles.dayNumber}>{dayNumber}</Text>
+                    <Text
+                      style={styles.dayNumber}
+                      maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
+                    >
+                      {dayNumber}
+                    </Text>
                   </>
                 )}
               </Pressable>
@@ -863,6 +883,16 @@ export function CalendarScreen({
         subtitle={monthSubtitle}
         topInset={insets.top}
         onLayout={onTopBarLayout}
+        // En otro mes, la vuelta directa: con las flechas era mes a mes.
+        rightElement={
+          monthOffset !== 0 ? (
+            <TopBarActionButton
+              label={t('Hoy')}
+              icon="calendar-today"
+              onPress={() => setMonthOffset(0)}
+            />
+          ) : undefined
+        }
       />
 
       {/* Barra de navegación fija en app/App.tsx (fuera del pager). */}
@@ -951,6 +981,9 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
       borderColor: theme.colors.border,
+      // Explícito: la misma casilla pasa de vacía (discontinuo) a entrenada al
+      // cambiar de modo o de mes, y Android no lo quita solo.
+      borderStyle: 'solid',
       borderRadius: theme.borderRadius.md,
       paddingVertical: 7,
       paddingHorizontal: 6,
@@ -1014,30 +1047,9 @@ const makeStyles = () =>
       textAlign: 'center',
       textAlignVertical: 'center',
     },
-    // Holgura a los lados: "Sem 5" cabía justo al píxel y Android, al pintar,
-    // pasaba el número a otra línea aunque la medida dijera una (hoy, con el
-    // borde más grueso, era el que lo perdía).
+    // Más ancho que el resto de la celda: "Sem 5" y "20 min" van justos.
     dayWeekNumber: {
       marginHorizontal: -3,
-    },
-    // Mismo alto que la etiqueta "Sem N" del modo fuerza (lineHeight 21).
-    dayMinutesRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      justifyContent: 'center',
-      height: 21,
-      gap: 1,
-    },
-    dayMinutesValue: {
-      flexShrink: 1,
-      letterSpacing: 0,
-    },
-    dayMinutesUnit: {
-      flexShrink: 0,
-      fontFamily: theme.fonts.display,
-      fontSize: 11,
-      lineHeight: 21,
-      letterSpacing: 0,
     },
     dayWeekSpacer: {
       height: 19,

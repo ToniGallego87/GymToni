@@ -8,6 +8,18 @@ import { localizeDecimals } from './i18n';
 // no pueda colarse por ninguna de las dos vías.
 export const MAX_SET_WEIGHT_KG = 500;
 export const MAX_SET_REPS = 100;
+// En lo que se mide por tiempo las "reps" son segundos: una plancha de dos
+// minutos (120) es una marca normal, no un error de tecleo.
+export const MAX_SET_SECONDS = 3600;
+
+/**
+ * ¿El objetivo se mide en tiempo ("30s", "45 seg", "1 min") y no en
+ * repeticiones? Fuente única: rotula la casilla del registro ("Segundos"),
+ * escribe las series ("30 s") y dice dónde no toca subir de peso.
+ */
+export function isTimeBasedReps(targetReps?: string | number | null): boolean {
+  return !!targetReps && /\d+\s*(s\b|seg|sec|min)/i.test(String(targetReps));
+}
 
 /**
  * Parsea un string de formato "60x8, 65x6, 65x4" a array de sets.
@@ -16,7 +28,8 @@ export const MAX_SET_REPS = 100;
  * - Una serie extra (de más sobre el objetivo) lleva un "*" al final: "55x10*".
  *   No puede ser un "+" delante, que ya es la suma de cargas combinadas.
  * - Ignora entradas sin reps ("80x"), con formato no reconocido o fuera de
- *   rango (MAX_SET_WEIGHT_KG / MAX_SET_REPS).
+ *   rango (MAX_SET_WEIGHT_KG / MAX_SET_SECONDS: el texto no dice si son
+ *   repeticiones o segundos, así que manda el tope más alto).
  * Retorna array vacío si no puede parsear nada.
  */
 export function parseSeriesString(input: string): ParsedSet[] {
@@ -43,7 +56,7 @@ export function parseSeriesString(input: string): ParsedSet[] {
         !isNaN(weight) &&
         !isNaN(reps) &&
         weight <= MAX_SET_WEIGHT_KG &&
-        reps <= MAX_SET_REPS
+        reps <= MAX_SET_SECONDS
       ) {
         sets.push(
           trimmed.endsWith('*')
@@ -102,13 +115,43 @@ export function formatSeriesString(sets: ParsedSet[]): string {
     .join(', ');
 }
 
+/** "8 reps" / "30 s", con espacio duro: la cifra no se separa de su unidad. */
+function repsWithUnit(reps: number, timeBased: boolean): string {
+  if (timeBased) return `${reps}\u00A0s`;
+  return `${reps}\u00A0${reps === 1 ? 'rep' : 'reps'}`;
+}
+
 /**
- * Formatea un set parseado a string legible
+ * Una serie tal como se LEE en pantalla (el texto que se guarda es
+ * `formatSeriesString`): "60×8", sin peso "15 reps", por tiempo "30 s" y con
+ * lastre "20×30 s". Un "0×15" obligaba a descifrar que era sin peso. Saltada,
+ * "—". El decimal, en el separador del idioma.
  */
-export function formatParsedSet(set: ParsedSet): string {
-  if (isSkippedSet(set)) {
-    return '—';
-  }
-  // Pintado: el decimal va en el separador del idioma ("22,5x10" en español).
-  return localizeDecimals(`${set.weight}x${set.reps}`);
+export function formatParsedSet(set: ParsedSet, timeBased = false): string {
+  if (isSkippedSet(set)) return '—';
+  if (set.weight === 0) return repsWithUnit(set.reps, timeBased);
+  const reps = timeBased ? repsWithUnit(set.reps, true) : String(set.reps);
+  return localizeDecimals(`${set.weight}×${reps}`);
+}
+
+/**
+ * Entre series de una misma línea. El espacio duro delante del "·" hace que, si
+ * no cabe, se corte siempre entre series.
+ */
+export const SET_SEPARATOR = '\u00A0· ';
+
+/**
+ * Las series de una sesión en una línea, una pieza por serie (se unen con
+ * `SET_SEPARATOR`): "60×8 · 60×8 · +55×10". Si ninguna lleva peso, la unidad se
+ * dice una vez, al final: "8 · 7 · 8 reps".
+ */
+export function setListParts(sets: ParsedSet[], timeBased = false): string[] {
+  const unweighted = sets.length > 1 && sets.every((set) => set.weight === 0);
+  return sets.map((set, i) => {
+    let text = unweighted ? String(set.reps) : formatParsedSet(set, timeBased);
+    if (unweighted && i === sets.length - 1) {
+      text += `\u00A0${timeBased ? 's' : 'reps'}`;
+    }
+    return set.extra ? `+${text}` : text;
+  });
 }

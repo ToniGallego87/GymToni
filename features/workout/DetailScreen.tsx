@@ -1,5 +1,5 @@
 import { subscribeTheme } from '@lib/themeStore';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ActivityIndicator, View, Text, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +15,7 @@ import {
   useGlassTopBarHeight,
   GradientFill,
   StretchScrollView,
+  Toast,
   TopBarActionButton,
   FitText,
   WeekDateConfirmModal,
@@ -23,6 +24,7 @@ import {
   dateAssignmentConflict,
   groupLogsIntoWeekBlocks,
   isWeekCompleted,
+  logDayKey,
   orderedBlockNumbers,
   planWeekMove,
   takenStrengthDates,
@@ -38,21 +40,20 @@ import {
   isCardioOnlyLog,
   rangeStr,
   topDisciplineIconName,
-  WeightSegment,
 } from '@lib/cardio';
 import { withExerciseCatalogId } from '@lib/routines';
 import { isExtraExerciseLog, parseExtraExerciseId } from '@lib/extraExercises';
 import { TrendDelta } from '@components/TrendDelta';
-import { getCardioWeightHistory } from '@lib/storage';
+import { useBodyWeight } from '@lib/bodyWeight';
 import {
   combineDateWithTime,
-  findDayInRoutines,
   formatWorkoutDuration,
   getLogTimestamp,
   logDateKey,
+  shortDayMonth,
   weekdayDayMonth,
 } from '@lib/utils';
-import { WorkoutLog, WorkoutDay } from '../../types';
+import { ExerciseLog, WorkoutLog, WorkoutDay } from '../../types';
 import { findLoggedExercise, pairLoggedWithPlan } from '@lib/logExercises';
 import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
@@ -63,6 +64,8 @@ import { t, fmtNum } from '@lib/i18n';
 import {
   buildImprovementFromStrengthScores,
   buildWorkoutImprovement,
+  exerciseLoad,
+  exerciseRefOf,
   getExerciseStrengthScore,
   hasScoringSets,
   shiftExerciseTimestamps,
@@ -114,12 +117,10 @@ export function DetailScreen({
     plan: WeekMovePlan;
     removesWeek: boolean;
   } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   // La fecha se puede corregir aquí; se guarda en el acto (UPDATE_WORKOUT_LOG).
   // Estado local para que el subtítulo se refresque sin salir de la pantalla.
   const [currentDate, setCurrentDate] = useState(log.date);
-
-  const dayNumberForLog = (l: WorkoutLog): number | undefined =>
-    findDayInRoutines(state.routines, l.dayId)?.dayNumber;
 
   // Guarda la nueva fecha del log, recolocando `createdAt` (con lo que se ordenan
   // y agrupan las semanas). Avisa antes si la fecha parte una semana existente.
@@ -153,7 +154,7 @@ export function DetailScreen({
       state.logs.filter((l) => l.routineId === log.routineId),
       log,
       combineDateWithTime(date, log.createdAt || Date.now()),
-      dayNumberForLog,
+      logDayKey,
       state.routines.find((r) => r.id === log.routineId)?.days.length ?? 0
     );
     if (reason) {
@@ -197,11 +198,23 @@ export function DetailScreen({
   const routineLogs = state.logs.filter(
     (l) => l.routineId === log.routineId && !isCardioOnlyLog(l)
   );
-  const moveDayKey = (l: WorkoutLog) => dayNumberForLog(l);
-  const movePrevPlan = planWeekMove(routineLogs, log.id, 'prev', moveDayKey);
-  const moveNextPlan = planWeekMove(routineLogs, log.id, 'next', moveDayKey);
+  const movePrevPlan = planWeekMove(routineLogs, log.id, 'prev', logDayKey);
+  const moveNextPlan = planWeekMove(routineLogs, log.id, 'next', logDayKey);
+
+  // Semana de la rutina en la que cae este entreno: se dice en la cabecera (es
+  // el "Semana N" de Inicio) y al moverlo, que antes no cambiaba nada a la vista.
+  const weekNumberIn = (logs: WorkoutLog[]): number | undefined => {
+    const blocks = groupLogsIntoWeekBlocks(logs);
+    return orderedBlockNumbers(blocks).find((b) =>
+      blocks[b].some((l) => l.id === log.id)
+    );
+  };
+  const weekNumber = weekNumberIn(routineLogs);
 
   const applyMoveWeek = (plan: WeekMovePlan) => {
+    const moved = new Map(plan.changedLogs.map((l) => [l.id, l]));
+    const newWeek = weekNumberIn(routineLogs.map((l) => moved.get(l.id) ?? l));
+    if (newWeek) setToast(t('Movido a la semana {n}', { n: newWeek }));
     const stamp = Date.now();
     plan.changedLogs.forEach((l) =>
       dispatch({
@@ -217,7 +230,7 @@ export function DetailScreen({
     plan: WeekMovePlan,
     direction: WeekMoveDirection
   ) => {
-    const moveBlocks = groupLogsIntoWeekBlocks(routineLogs, moveDayKey);
+    const moveBlocks = groupLogsIntoWeekBlocks(routineLogs);
     const ordered = orderedBlockNumbers(moveBlocks);
     const activeDays = routine?.days ?? [];
     const sourceBlock = ordered.find((b) =>
@@ -287,15 +300,9 @@ export function DetailScreen({
     getFloatingBackButtonMetrics(insets.bottom);
 
   // Tramos de peso: las kcal de cada entrada se estiman con el peso vigente
-  // cuando se registró el cardio (mismo criterio que la pantalla de Cardio).
-  const [weightHistory, setWeightHistory] = useState<WeightSegment[]>([]);
-  useEffect(() => {
-    getCardioWeightHistory()
-      .then((history) => {
-        if (history.length) setWeightHistory(history);
-      })
-      .catch(() => {});
-  }, []);
+  // cuando se registró el cardio (mismo criterio que la pantalla de Cardio), y
+  // las dominadas o los fondos se puntúan con él (`exerciseLoad`).
+  const weightHistory = useBodyWeight();
 
   // Sesión de cardio parseada del log (null si no hay cardio parseable). Solo
   // se enseña en una sesión DE cardio: consultar un entreno de fuerza ya no
@@ -316,23 +323,42 @@ export function DetailScreen({
   // La comparación con la sesión anterior salta las semanas de descarga (su marca
   // viaja en cada log del bloque): un deload no es referencia. Y si ESTE log es de
   // una semana de descarga, no se compara con nada (queda al margen).
-  const previousLog = log.isDeload
-    ? null
-    : [...state.logs]
+  const previousLogs = log.isDeload
+    ? []
+    : state.logs
         .filter(
           (l) =>
             l.dayId === log.dayId &&
             !l.isDeload &&
             getLogTimestamp(l) < getLogTimestamp(log)
         )
-        .sort((a, b) => getLogTimestamp(b) - getLogTimestamp(a))[0] || null;
+        .sort((a, b) => getLogTimestamp(b) - getLogTimestamp(a));
+  const previousLog = previousLogs[0] ?? null;
+  // Un ejercicio se compara con la última vez que se HIZO, como en el registro:
+  // si la sesión anterior lo saltó, con la de antes.
+  const lastTimeDone = (logged: ExerciseLog) => {
+    for (const past of previousLogs) {
+      const exercise = findLoggedExercise(
+        past,
+        logged.exerciseId,
+        { name: logged.exerciseName, catalogId: logged.catalogId },
+        resolveExerciseKey
+      );
+      if (exercise && hasScoringSets(exercise)) return { log: past, exercise };
+    }
+    return null;
+  };
 
   // Resumen de la sesión para la cabecera: nº de ejercicios registrados, mejora
   // global respecto a la sesión anterior (mismo % que Inicio muestra en el badge
   // del log) y totales de cardio. Da la respuesta "¿cómo fue?" de un vistazo sin
   // escanear todas las tarjetas.
   const exerciseCount = log.exercises?.length ?? 0;
-  const sessionImprovement = buildWorkoutImprovement(log, previousLog);
+  const sessionImprovement = buildWorkoutImprovement(
+    log,
+    previousLog,
+    weightHistory
+  );
   // Duración: de la primera a la última serie apuntada (ver lib/progress).
   const workoutMinutes = workoutDurationMinutes(log);
 
@@ -522,19 +548,23 @@ export function DetailScreen({
                 name: plan?.name ?? logged.exerciseName,
                 catalogId,
               };
-              const prevExercise = findLoggedExercise(
-                previousLog,
-                logged.exerciseId,
-                { name: logged.exerciseName, catalogId: logged.catalogId },
-                resolveExerciseKey
+              const lastTime = lastTimeDone(logged);
+              const prevExercise = lastTime?.exercise;
+              const load = exerciseLoad(
+                [
+                  exerciseRefOf(logged),
+                  prevExercise && exerciseRefOf(prevExercise),
+                ],
+                weightHistory,
+                getLogTimestamp(log)
               );
-              // Sin series válidas en alguno de los dos lados no hay comparación:
-              // un ejercicio que no se hizo salía como −100%, no como "sin dato".
+              // Sin series válidas hoy no hay comparación: un ejercicio que no se
+              // hizo salía como −100%, no como "sin dato".
               const exerciseImprovement =
-                hasScoringSets(logged) && hasScoringSets(prevExercise)
+                hasScoringSets(logged) && prevExercise
                   ? buildImprovementFromStrengthScores(
-                      getExerciseStrengthScore(logged),
-                      getExerciseStrengthScore(prevExercise)
+                      getExerciseStrengthScore(logged, load),
+                      getExerciseStrengthScore(prevExercise, load)
                     )
                   : null;
 
@@ -560,7 +590,13 @@ export function DetailScreen({
                   parsedSets={logged.parsedSets || []}
                   notes={exerciseNoteOf(log.routineId, exerciseRef)}
                   previousSets={prevExercise?.parsedSets}
+                  previousDate={
+                    lastTime
+                      ? shortDayMonth(logDateKey(lastTime.log))
+                      : undefined
+                  }
                   improvement={exerciseImprovement}
+                  load={load}
                   isDetail={true}
                   accent={dayAccent}
                 />
@@ -591,21 +627,6 @@ export function DetailScreen({
 
             {!!cardioSession && !!log.cardio && (
               <>
-                {/* En un día de solo cardio (sin ejercicios) el título "Cardio"
-                sobra: toda la vista es cardio. */}
-                {exerciseRows.length > 0 && (
-                  <Text
-                    style={[
-                      styles.sectionTitle,
-                      {
-                        marginTop: theme.spacing.xl,
-                        color: theme.colors.white,
-                      },
-                    ]}
-                  >
-                    {t('Cardio')}
-                  </Text>
-                )}
                 {/* Una caja por DISCIPLINA, no por tramo: el día se piensa como
                 "anduve 69 min y corrí 8", y así se lee igual que en la lista de
                 Cardio (que ya agrupa). Los tramos se suman y la velocidad y la
@@ -725,7 +746,11 @@ export function DetailScreen({
             </View>
           )
         }
-        subtitle={displayedDate}
+        subtitle={
+          weekNumber
+            ? `${displayedDate} · ${t('Semana')}\u00A0${weekNumber}`
+            : displayedDate
+        }
         onSubtitlePress={() => setShowDatePicker(true)}
         topInset={insets.top}
         onLayout={onTopBarLayout}
@@ -801,6 +826,15 @@ export function DetailScreen({
         }}
         onCancel={() => setPendingMove(null)}
       />
+
+      {!!toast && (
+        <Toast
+          message={toast}
+          type="success"
+          duration={2000}
+          onDismiss={() => setToast(null)}
+        />
+      )}
     </View>
   );
 }
@@ -921,14 +955,6 @@ const makeStyles = () =>
       textTransform: 'uppercase',
       color: theme.colors.textMuted,
       lineHeight: 15,
-    },
-    sectionTitle: {
-      fontSize: 20,
-      fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
-      color: theme.colors.current,
-      marginBottom: theme.spacing.xs,
-      lineHeight: 28,
     },
     cardioBox: {
       backgroundColor: 'transparent',

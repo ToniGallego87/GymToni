@@ -11,6 +11,8 @@ interface AnimatedCounterProps {
   style?: StyleProp<TextStyle>;
   /** Una sola línea que encoge la letra si no cabe en el ancho disponible. */
   shrinkToFit?: boolean;
+  /** Tope a la letra del sistema, donde el número vive en un hueco fijo. */
+  maxFontSizeMultiplier?: number;
   /** Lo que dice el lector de pantalla en vez del número a medio contar. */
   accessibilityLabel?: string;
 }
@@ -25,6 +27,7 @@ export function AnimatedCounter({
   suffix = '',
   style,
   shrinkToFit = false,
+  maxFontSizeMultiplier,
   accessibilityLabel,
 }: AnimatedCounterProps) {
   const [display, setDisplay] = useState(0);
@@ -52,6 +55,7 @@ export function AnimatedCounter({
     <Text
       style={style}
       accessibilityLabel={accessibilityLabel}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       numberOfLines={shrinkToFit ? 1 : undefined}
       adjustsFontSizeToFit={shrinkToFit}
     >

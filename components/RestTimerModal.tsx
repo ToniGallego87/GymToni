@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
-import { formatRestTime } from '@lib/utils';
+import { restDurationLabel } from '@lib/utils';
 import {
   MAX_REST_SECONDS,
   MIN_REST_SECONDS,
@@ -12,6 +12,7 @@ import {
 } from '@lib/restTimerStore';
 import { AppModal } from './AppModal';
 import { Button } from './Button';
+import { RestAlertNotice } from './RestAlertNotice';
 import { ValueStepper } from './ValueStepper';
 
 interface RestTimerModalProps {
@@ -50,15 +51,16 @@ export function RestTimerModal({ visible, onClose }: RestTimerModalProps) {
     >
       <ValueStepper
         label={t('Temporizador de descanso')}
-        value={formatRestTime(restDuration)}
+        value={restDurationLabel(restDuration)}
         atMin={restDuration <= MIN_REST_SECONDS}
         atMax={restDuration >= MAX_REST_SECONDS}
         onDecrement={() => stepRestDuration(-1)}
         onIncrement={() => stepRestDuration(1)}
       />
       <Text style={styles.hint}>
-        {t('Entre series, en saltos de 30 s (de 0:00 a 5:00)')}
+        {t('Entre series, en saltos de 30 s (hasta 5:00)')}
       </Text>
+      <RestAlertNotice />
     </AppModal>
   );
 }

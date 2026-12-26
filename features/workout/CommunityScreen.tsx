@@ -60,7 +60,6 @@ import {
   getSaveCounts,
   recordRoutineSave,
   getFollowingCount,
-  getPublicRoutineIds,
   FeedRoutine,
   ProfileLite,
 } from '@lib/cloud/social';
@@ -224,6 +223,9 @@ export function CommunityScreen({
   // Hay una consulta de personas en vuelo: la sección de resultados es ahora
   // permanente, así que sin esto parpadearía "Sin resultados" en cada tecla.
   const [searching, setSearching] = useState(false);
+  // Falló la búsqueda (sin red): se dice, en vez de "Nada para «…»".
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [items, setItems] = useState<RoutineItem[]>(
     () => boardCache.popular?.items ?? []
   );
@@ -266,7 +268,9 @@ export function CommunityScreen({
   // muestra "Cargando" ni pisa el contenido con un error si falla). Al terminar
   // guarda en la caché de módulo para el próximo montaje.
   const load = useCallback(
-    async (background: boolean) => {
+    // `manual`: lo ha pedido la persona (tirar para refrescar) y un fallo se
+    // dice; el refresco de fondo se calla, que hay contenido bueno delante.
+    async (background: boolean, manual = false) => {
       // Cuenta para la que se carga: si cambia a mitad, lo que llegue era de la
       // anterior y no se pinta (la carga de la nueva ya va por su cuenta).
       const viewerId = user?.id ?? null;
@@ -357,6 +361,9 @@ export function CommunityScreen({
       } catch (e) {
         // Si la lista ya llegó y lo que falla es lo de después (fotos), se
         // queda la lista buena: ni copia vieja ni error encima.
+        if (background && manual && !listShown && !stale()) {
+          setToast({ message: cloudErrorMessage(e), type: 'error' });
+        }
         if (!background && !listShown) {
           const offline = isOfflineError(e);
           // Sin red y sin copia reciente: lo último que se vio, aunque tenga
@@ -453,17 +460,21 @@ export function CommunityScreen({
       setSearchResults([]);
       setRoutineResults([]);
       setSearching(false);
+      setSearchFailed(false);
       return;
     }
     let active = true;
     setSearching(true);
+    setSearchFailed(false);
     const timer = setTimeout(() => {
       Promise.all([
         searchProfiles(q)
           .then((r) => {
             if (active) setSearchResults(r);
           })
-          .catch(() => {}),
+          .catch(() => {
+            if (active) setSearchFailed(true);
+          }),
         searchPublicRoutines(q)
           .then(async (routines) => {
             const authors = await getProfilesByIds(
@@ -475,7 +486,9 @@ export function CommunityScreen({
               routines.map((r) => ({ ...r, author_name: null }))
             );
           })
-          .catch(() => {}),
+          .catch(() => {
+            if (active) setSearchFailed(true);
+          }),
       ]).finally(() => {
         if (active) setSearching(false);
       });
@@ -484,7 +497,7 @@ export function CommunityScreen({
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, searchAttempt]);
 
   // Los contadores guardados, para pintar la tarjeta ya hecha mientras se
   // confirman con la nube.
@@ -791,12 +804,12 @@ export function CommunityScreen({
             accessibilityRole="button"
             accessibilityLabel={
               news.followers > 0
-                ? `${followersLabel}. ${
+                ? `${socialCounts?.followers ?? ''} ${followersLabel}. ${
                     news.followers === 1
                       ? t('1 nuevo seguidor')
                       : t('{n} nuevos seguidores', { n: news.followers })
                   }`
-                : followersLabel
+                : `${socialCounts?.followers ?? ''} ${followersLabel}`.trim()
             }
           >
             <Text style={styles.meCountValue}>
@@ -817,7 +830,9 @@ export function CommunityScreen({
             disabled={!onOpenFollowing}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel={t('Siguiendo')}
+            accessibilityLabel={`${t('Siguiendo')}: ${
+              socialCounts?.following ?? '—'
+            }`}
           >
             <Text style={styles.meCountValue}>
               {socialCounts?.following ?? '—'}
@@ -1093,11 +1108,22 @@ export function CommunityScreen({
             </Pressable>
           </View>
           {searchResults.length === 0 && visibleRoutineResults.length === 0 ? (
-            <Text style={styles.muted}>
-              {searching
-                ? t('Buscando…')
-                : t('Nada para «{q}»', { q: query.trim() })}
-            </Text>
+            <>
+              <Text style={styles.muted}>
+                {searching
+                  ? t('Buscando…')
+                  : searchFailed
+                  ? t('No se ha podido buscar. Comprueba la conexión.')
+                  : t('Nada para «{q}»', { q: query.trim() })}
+              </Text>
+              {searchFailed && !searching && (
+                <Button
+                  title={t('Reintentar')}
+                  onPress={() => setSearchAttempt((n) => n + 1)}
+                  variant="secondary"
+                />
+              )}
+            </>
           ) : (
             <>
               {searchResults.length > 0 && (
@@ -1266,7 +1292,7 @@ export function CommunityScreen({
             onRefresh={async () => {
               setRefreshing(true);
               try {
-                await load(true);
+                await load(true, true);
               } finally {
                 setRefreshing(false);
               }

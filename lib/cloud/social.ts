@@ -3,6 +3,7 @@ import type { WorkoutRoutine } from '../../types';
 import { supabase } from '../supabase';
 import { t } from '../i18n';
 import { generateId } from '../utils';
+import { ROUTINE_CHANGE_HEADERS } from '../routineChanges';
 import {
   isLinkedRoutine,
   anonymizeLinkedRoutine,
@@ -1070,10 +1071,15 @@ export async function getCommentCounts(
   const counts = new Map<string, number>();
   const ids = Array.from(new Set(routineIds)).filter(Boolean);
   if (!ids.length) return counts;
-  const { data, error } = await supabase
+  // Sin los avisos automáticos de cambios: no son conversación.
+  let query = supabase
     .from('routine_comments')
     .select('routine_id')
     .in('routine_id', ids);
+  for (const header of ROUTINE_CHANGE_HEADERS) {
+    query = query.not('body', 'like', `${header}%`);
+  }
+  const { data, error } = await query;
   if (error) throw new Error(`routine_comments: ${error.message}`);
   for (const row of data ?? []) {
     const id = (row as { routine_id: string }).routine_id;

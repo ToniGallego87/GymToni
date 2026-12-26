@@ -87,7 +87,10 @@ export { PipRestTimer } from './PipRestTimer';
 export { FullSizeLayoutLock } from './FullSizeLayoutLock';
 // REST_TIMER_BAR_HEIGHT no se re-exporta: la barra se coloca con el `bottom`
 // que le pasa App.tsx y su alto solo lo usa ella misma.
+export { RestAlertNotice } from './RestAlertNotice';
 export { RestTimerBar } from './RestTimerBar';
+export { DayBlockActions } from './DayBlockActions';
+export { RestTimerCard } from './RestTimerCard';
 export { ProgressRing } from './ProgressRing';
 export { Button } from './Button';
 export { AppModal } from './AppModal';

@@ -12,17 +12,18 @@ import {
   useGlassTopBarHeight,
   GradientFill,
   OptionToggle,
+  RestAlertNotice,
   StretchScrollView,
   ValueStepper,
   WhatsNewModal,
 } from '@components';
-import { theme, setThemeMode } from '@lib/theme';
+import { theme, getThemePreference, setThemePreference } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { t, formatAgo, language, setLanguage } from '@lib/i18n';
 import {
   getWorkoutRemindersEnabled,
   Language,
-  ThemeMode,
+  ThemePreference,
 } from '@lib/appSettings';
 import { setWorkoutReminders } from '@lib/workoutReminder';
 import { CHANGELOG } from '@data/changelog';
@@ -32,7 +33,7 @@ import {
   stepRestDuration,
   useRestDuration,
 } from '@lib/restTimerStore';
-import { formatRestTime } from '@lib/utils';
+import { restDurationLabel } from '@lib/utils';
 import { useSession } from '@lib/cloud/auth';
 import { useLastSync } from '@hooks/useLastSync';
 import type { LegalDocId } from '@data/legal';
@@ -46,12 +47,9 @@ interface SettingsScreenProps {
 }
 
 /**
- * Configuración: los ajustes de la app arriba (tema e idioma, lo que se toca
- * de verdad), luego "Datos y nube" y al pie las novedades de la versión.
- *
- * Ese orden es el de la pregunta que trae aquí a la gente: primero "quiero
- * cambiar algo", después "dónde están mis datos", y por último "qué ha cambiado",
- * que es lectura y no ajuste.
+ * Configuración: "Datos y nube" arriba, después los ajustes de la app (tema,
+ * idioma, descanso, recordatorios) y al pie lo que es lectura: novedades,
+ * cuentas bloqueadas y lo legal.
  */
 export function SettingsScreen({
   onBack,
@@ -96,12 +94,13 @@ export function SettingsScreen({
   const latestChangelog = CHANGELOG[0] ?? null;
 
   const themeOptions: {
-    value: ThemeMode;
+    value: ThemePreference;
     label: string;
     icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   }[] = [
     { value: 'dark', label: t('Oscuro'), icon: 'weather-night' },
     { value: 'light', label: t('Claro'), icon: 'white-balance-sunny' },
+    { value: 'auto', label: t('Automático'), icon: 'cellphone-cog' },
   ];
 
   const languageOptions: { value: Language; label: string }[] = [
@@ -128,6 +127,36 @@ export function SettingsScreen({
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Lo primero: es a lo que más se viene ("¿están a salvo mis datos?"), y al
+            final se quedaba bajo el botón de volver. */}
+        <Pressable
+          style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+          onPress={onOpenData}
+          accessibilityRole="button"
+          // Explícita en estas filas: sin ella Android lee también los glifos
+          // de los iconos.
+          accessibilityLabel={`${t('Datos y nube')}. ${cloudHint}`}
+        >
+          <View style={styles.linkIconWrap}>
+            <MaterialCommunityIcons
+              name="folder-cog-outline"
+              size={20}
+              color={theme.colors.text}
+            />
+            {/* Punto verde: hay sesión de nube activa. */}
+            {!!user && <View style={styles.statusDot} />}
+          </View>
+          <View style={styles.linkTextWrap}>
+            <Text style={styles.linkLabel}>{t('Datos y nube')}</Text>
+            <Text style={styles.linkHint}>{cloudHint}</Text>
+          </View>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={22}
+            color={theme.colors.textSecondary}
+          />
+        </Pressable>
+
         <View style={styles.sectionCard}>
           <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.sectionTitleRow}>
@@ -138,11 +167,12 @@ export function SettingsScreen({
             />
             <Text style={styles.sectionTitle}>{t('Tema')}</Text>
           </View>
-          {/* Cambio de tema en caliente: se aplica al instante. */}
+          {/* Cambio de tema en caliente: se aplica al instante. "Automático"
+              sigue al tema del móvil. */}
           <OptionToggle
             options={themeOptions}
-            value={theme.mode}
-            onChange={setThemeMode}
+            value={getThemePreference()}
+            onChange={setThemePreference}
           />
         </View>
 
@@ -185,15 +215,16 @@ export function SettingsScreen({
           </View>
           <ValueStepper
             label={t('Temporizador de descanso')}
-            value={formatRestTime(restDuration)}
+            value={restDurationLabel(restDuration)}
             atMin={restDuration <= MIN_REST_SECONDS}
             atMax={restDuration >= MAX_REST_SECONDS}
             onDecrement={() => stepRestDuration(-1)}
             onIncrement={() => stepRestDuration(1)}
           />
           <Text style={styles.sectionHint}>
-            {t('Entre series, en saltos de 30 s (de 0:00 a 5:00)')}
+            {t('Entre series, en saltos de 30 s (hasta 5:00)')}
           </Text>
+          <RestAlertNotice />
         </View>
 
         {/* Recordatorios de entreno: sin días ni horas que configurar (salen de
@@ -225,34 +256,6 @@ export function SettingsScreen({
             )}
           </Text>
         </View>
-
-        <Pressable
-          style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-          onPress={onOpenData}
-          accessibilityRole="button"
-          // Explícita en estas filas: sin ella Android lee también los glifos
-          // de los iconos.
-          accessibilityLabel={`${t('Datos y nube')}. ${cloudHint}`}
-        >
-          <View style={styles.linkIconWrap}>
-            <MaterialCommunityIcons
-              name="folder-cog-outline"
-              size={20}
-              color={theme.colors.text}
-            />
-            {/* Punto verde: hay sesión de nube activa. */}
-            {!!user && <View style={styles.statusDot} />}
-          </View>
-          <View style={styles.linkTextWrap}>
-            <Text style={styles.linkLabel}>{t('Datos y nube')}</Text>
-            <Text style={styles.linkHint}>{cloudHint}</Text>
-          </View>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={22}
-            color={theme.colors.textSecondary}
-          />
-        </Pressable>
 
         {latestChangelog && (
           <Pressable
@@ -300,11 +303,7 @@ export function SettingsScreen({
             </View>
             <View style={styles.linkTextWrap}>
               <Text style={styles.linkLabel}>{t('Cuentas bloqueadas')}</Text>
-              <Text style={styles.linkHint}>
-                {blockedUsers.size === 1
-                  ? t('1 cuenta')
-                  : t('{n} cuentas', { n: blockedUsers.size })}
-              </Text>
+              <Text style={styles.linkHint}>{blockedHint}</Text>
             </View>
             <MaterialCommunityIcons
               name="chevron-right"

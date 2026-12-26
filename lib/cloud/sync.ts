@@ -194,15 +194,44 @@ async function fetchChildIds(
   parentIds: string[],
   userId: string
 ): Promise<string[]> {
-  if (!parentIds.length) return [];
-  const { data, error } = await supabase
-    .from(table)
-    .select('id')
-    .eq('user_id', userId)
-    .eq('deleted', false)
-    .in(parentCol, parentIds);
-  if (error) throw new Error(`${table} scan: ${error.message}`);
-  return (data ?? []).map((r) => (r as { id: string }).id);
+  // Por lotes (los ids van en la URL) y por páginas (PostgREST corta a 1000
+  // filas): borrar una rutina de un año pide los hijos de cientos de entrenos.
+  const ids: string[] = [];
+  for (let i = 0; i < parentIds.length; i += DELETE_CHUNK) {
+    const slice = parentIds.slice(i, i + DELETE_CHUNK);
+    const rows = await scanAll(table, (from, to) =>
+      supabase
+        .from(table)
+        .select('id')
+        .eq('user_id', userId)
+        .eq('deleted', false)
+        .in(parentCol, slice)
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
+    ids.push(...rows.map((r) => r.id as string));
+  }
+  return ids;
+}
+
+/** Lee una consulta entera, de página en página. */
+async function scanAll(
+  table: string,
+  page: (
+    from: number,
+    to: number
+  ) => PromiseLike<{
+    data: unknown[] | null;
+    error: { message: string } | null;
+  }>
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PULL_PAGE) {
+    const { data, error } = await page(from, from + PULL_PAGE - 1);
+    if (error) throw new Error(`${table} scan: ${error.message}`);
+    rows.push(...((data ?? []) as Row[]));
+    if ((data ?? []).length < PULL_PAGE) return rows;
+  }
 }
 
 // Marca borrados en la nube los hijos que ya no existen en local. Devuelve los
@@ -293,23 +322,19 @@ async function pushRoutineDelete(
 
   // Sus entrenos de fuerza; el cardio suelto que la lleva se queda (como en
   // local, ver dbDeleteRoutine).
-  const { data: logRows, error: logScanError } = await supabase
-    .from('workout_logs')
-    .select('id, cardio_only, workout_days_id')
-    .eq('user_id', userId)
-    .eq('deleted', false)
-    .eq('routines_id', routineId);
-  if (logScanError)
-    throw new Error(`workout_logs scan: ${logScanError.message}`);
-  const logIds = (
-    (logRows ?? []) as {
-      id: string;
-      cardio_only: number | null;
-      workout_days_id: string | null;
-    }[]
-  )
+  const logRows = await scanAll('workout_logs', (from, to) =>
+    supabase
+      .from('workout_logs')
+      .select('id, cardio_only, workout_days_id')
+      .eq('user_id', userId)
+      .eq('deleted', false)
+      .eq('routines_id', routineId)
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
+  const logIds = logRows
     .filter((r) => !r.cardio_only && r.workout_days_id !== CARDIO_ONLY_DAY_ID)
-    .map((r) => r.id);
+    .map((r) => r.id as string);
   if (logIds.length) await markLogsDeleted(logIds, userId, now);
 
   // Las notas de sus ejercicios, como en local (dbDeleteRoutine).
@@ -1113,7 +1138,7 @@ export async function syncNow(userId: string): Promise<SyncResult> {
     // se quedaba sin subir. El cursor tampoco se mueve: se reintenta entero al
     // volver la cobertura.
     if (aborted) {
-      await setLastSync(userId, Date.now());
+      // Sin apuntar la hora: "Última sincronización" dice que está todo arriba.
       return { pushed, pulled: 0, complete: false };
     }
     const { pulled, newCursor } = await pullDelta(userId, cursor);
@@ -1216,7 +1241,9 @@ async function pushOnly(userId: string): Promise<void> {
   if (isWeb || running || !ownsOpenSpace(userId)) return;
   running = true;
   try {
-    await pushOutbox(userId);
+    const { aborted } = await pushOutbox(userId);
+    // Cortado sin red: ni retos ni hora (lo pendiente sigue sin subir).
+    if (aborted) return;
     if (winsSynced !== winsMark(userId)) await syncChallengeWins(userId);
     await setLastSync(userId, Date.now());
   } finally {

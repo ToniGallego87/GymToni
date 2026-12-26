@@ -6,7 +6,8 @@ import {
   isDeloadBlock,
 } from '../weeks';
 import { combineDateWithTime, weekdayDayMonth } from '../utils';
-import { parseImportedExercise, buildWorkoutExercises } from '../exerciseForm';
+import { buildWorkoutExercises } from '../exerciseForm';
+import { parseImportedExercise } from '../routineText';
 import { ParsedSet, WorkoutDay, WorkoutLog } from '../../types';
 
 function makeLog(
@@ -243,12 +244,36 @@ describe('dateAssignmentConflict', () => {
     ).toBeNull();
   });
 
-  it('el cardio suelto nunca abre "semana aparte"', () => {
+  it('mover un cardio suelto no avisa nunca', () => {
     const moved = makeLog('new', 1, 0, { cardioOnly: true });
-    const ts = combineDateWithTime(dayKeyAt(8), moved.createdAt);
+    for (const day of [1, 8, 15]) {
+      const ts = combineDateWithTime(dayKeyAt(day), moved.createdAt);
+      expect(
+        dateAssignmentConflict(twoFullWeeks, moved, ts, dayNumberOf, 3)
+      ).toBeNull();
+    }
+  });
+
+  it('los cardios sueltos de por medio no parten la semana', () => {
+    // Dos cardios en la misma semana: contados como días, el segundo "repite"
+    // y abre semana en medio.
+    const logs = [
+      makeLog('a1', 1, 0),
+      makeLog('c1', 0, 1, { cardioOnly: true }),
+      makeLog('a2', 2, 2),
+      makeLog('c2', 0, 3, { cardioOnly: true }),
+    ];
+    const moved = makeLog('a3', 3, 20);
+    const ts = combineDateWithTime(dayKeyAt(4), moved.createdAt);
     expect(
-      dateAssignmentConflict(twoFullWeeks, moved, ts, dayNumberOf, 3)
+      dateAssignmentConflict([...logs, moved], moved, ts, dayNumberOf, 3)
     ).toBeNull();
+    // Y un día repetido de verdad sí avisa, con cardio o sin él.
+    const again = makeLog('new', 1, 20);
+    const between = combineDateWithTime(dayKeyAt(1), again.createdAt);
+    expect(
+      dateAssignmentConflict([...logs, again], again, between, dayNumberOf, 3)
+    ).toBe('split');
   });
 });
 

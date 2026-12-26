@@ -1,5 +1,5 @@
 import { WorkoutLog, WorkoutDay, WorkoutRoutine } from '../types';
-import { dateLocale } from './i18n';
+import { dateLocale, t } from './i18n';
 import { theme } from './theme';
 
 /**
@@ -53,6 +53,15 @@ export function generateId(): string {
     const value = char === 'x' ? random : (random & 0x3) | 0x8;
     return value.toString(16);
   });
+}
+
+/** Mueve la fila `from` al hueco `to`; fuera de rango, la lista tal cual. */
+export function moveRow<T>(rows: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= rows.length) return rows;
+  const next = [...rows];
+  const [moved] = next.splice(from, 1);
+  next.splice(Math.min(to, next.length), 0, moved);
+  return next;
 }
 
 /**
@@ -135,6 +144,11 @@ export function dateKey(date: Date): string {
 
 export function getToday(): string {
   return dateKey(new Date());
+}
+
+/** El ajuste de descanso tal como se lee: "2:30" o, a cero, "Sin descanso". */
+export function restDurationLabel(seconds: number): string {
+  return seconds > 0 ? formatRestTime(seconds) : t('Sin descanso');
 }
 
 /**

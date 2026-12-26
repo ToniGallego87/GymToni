@@ -22,6 +22,9 @@ import {
   lastCardioEntryByDiscipline,
   recentCustomDisciplines,
   weekDisciplineCounts,
+  isValidBodyWeight,
+  withBodyWeight,
+  withoutBodyWeight,
 } from '../cardio';
 import { WorkoutLog } from '../../types';
 
@@ -34,6 +37,46 @@ const makeLog = (id: string, date: string, rawInput: string): WorkoutLog => ({
   cardio: cardioLogFromEntries(`c-${id}`, cardioEntriesFromRaw(rawInput)),
   createdAt: new Date(`${date}T00:00:00`).valueOf(),
   updatedAt: 0,
+});
+
+describe('peso corporal por tramos', () => {
+  const at = (day: number, hour: number) =>
+    new Date(2026, 11, day, hour).getTime();
+  const first = withBodyWeight([], 80, at(1, 20));
+
+  it('el primero cubre todo lo anterior', () => {
+    expect(first).toEqual([{ weight: 80, appliesFrom: 0, setAt: at(1, 20) }]);
+  });
+
+  it('dos veces el mismo día: corrige', () => {
+    const fixed = withBodyWeight(first, 81, at(1, 22));
+    expect(fixed).toEqual([{ weight: 81, appliesFrom: 0, setAt: at(1, 22) }]);
+  });
+
+  it('al día siguiente abre tramo, aunque no hayan pasado 24 horas', () => {
+    const next = withBodyWeight(first, 79, at(2, 8));
+    expect(next.map((s) => s.weight)).toEqual([80, 79]);
+    expect(weightForTimestamp(next, at(1, 21))).toBe(80);
+    expect(weightForTimestamp(next, at(2, 9))).toBe(79);
+  });
+
+  it('borrar uno deja sus días al anterior, y el primero al que quede', () => {
+    const three = withBodyWeight(
+      withBodyWeight(first, 800, at(2, 8)),
+      79,
+      at(3, 8)
+    );
+    const middle = withoutBodyWeight(three, at(2, 8));
+    expect(weightForTimestamp(middle, at(2, 9))).toBe(80);
+    const head = withoutBodyWeight(three, at(1, 20));
+    expect(head[0]).toMatchObject({ weight: 800, appliesFrom: 0 });
+    expect(withoutBodyWeight(first, at(1, 20))).toEqual([]);
+  });
+
+  it('solo pesos creíbles', () => {
+    expect([82.5, 20, 300].every(isValidBodyWeight)).toBe(true);
+    expect([0, 8, 825, NaN].some(isValidBodyWeight)).toBe(false);
+  });
 });
 
 describe('parseCardioEntries', () => {
