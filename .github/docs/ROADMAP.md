@@ -21,17 +21,6 @@ aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
 
-- [ ] **Tres comprobaciones en el móvil** — hecho en código y el resto de la
-      lista ya probado en un Xiaomi y en emulador (2026-12-26). Falta lo que
-      pide a la persona delante: oír el fin del descanso (el móvil estaba en
-      silencio), la voz de TalkBack en el Detalle y borrar un registro del
-      peso corporal.
-      **Por qué:** es lo único de la revisión que no se ha visto en un móvil
-      de verdad.
-      **Archivos:** `lib/restTimerStore.ts`,
-      `components/ExerciseResultDisplay.tsx`,
-      `features/workout/BodyWeightScreen.tsx`.
-      **Esfuerzo:** bajo (probar).
 - [ ] **[iOS] Vibración en un iPhone de verdad** — hecho en código
       (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
       con `expo-haptics`; teclado con `automaticallyAdjustKeyboardInsets` en
