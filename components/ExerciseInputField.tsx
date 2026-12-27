@@ -29,6 +29,7 @@ import {
   isTimeBasedReps,
   loggedSetsOf,
   planSetCount as countPlanSets,
+  sanitizeDecimalInput,
   setListParts,
 } from '@lib/parsers';
 import { getImprovementColor } from '@lib/utils';
@@ -38,8 +39,9 @@ import {
   DELOAD_WEIGHT_FACTOR,
   doubleProgressionSuggestion,
   suggestNextSet,
+  targetRepRange,
 } from '@lib/exerciseProgress';
-import { BAR_KG, groupPlates, platesPerSide } from '@lib/plates';
+import { groupPlates, platesPerSide } from '@lib/plates';
 import { GradientFill } from './GradientFill';
 import { TrendDelta } from './TrendDelta';
 import { AnchorMenu, AnchorMenuItem } from './AnchorMenu';
@@ -114,8 +116,8 @@ interface ExerciseInputFieldProps {
   // borrarla es vaciarla.
   onNotesChange: (text: string) => void;
   notes?: string;
-  // Abrir la evolución del ejercicio (Progreso por ejercicio) desde el ⋯. Solo
-  // llega si ya hay histórico que enseñar.
+  // Abrir el historial del ejercicio (popup, sin salir del registro). Solo llega
+  // si ya se ha hecho alguna vez.
   onOpenHistory?: () => void;
   // La última vez que se hizo este ejercicio (de este día o, si aquí no hay,
   // de otra rutina u otro día): es lo que enseña "Anterior" y su primera
@@ -148,9 +150,14 @@ interface ExerciseInputFieldProps {
   // al volver, para no perder el peso ajustado para la siguiente serie.
   draft?: ExerciseInputDraft;
   onDraftChange?: (draft: ExerciseInputDraft) => void;
-  // Ejercicio del catálogo con barra: bajo las casillas, los discos por lado
-  // del peso que enseñan (lib/plates.ts).
-  barbell?: boolean;
+  // Ejercicio del catálogo con barra: lo que pesa la suya. Bajo las casillas,
+  // los discos por lado del peso que enseñan (lib/plates.ts); tocarlos la cambia
+  // (`onEditBar`).
+  barKg?: number;
+  onEditBar?: () => void;
+  // La última serie borrada, mientras no se meta otra: es la que se sugiere (se
+  // borra para repetirla o corregirla, casi nunca para olvidarla).
+  removedSet?: ParsedSet;
   // Levanta el cuerpo (dominadas, fondos, flexiones): los kilos son el lastre y
   // la casilla lo dice, para que un 0 no parezca que falta algo.
   bodyweight?: boolean;
@@ -191,7 +198,9 @@ export function ExerciseInputField({
   weightStep = 1,
   draft,
   onDraftChange,
-  barbell = false,
+  barKg,
+  onEditBar,
+  removedSet,
   bodyweight = false,
 }: ExerciseInputFieldProps) {
   // Lo TECLEADO en cada casilla; null = sin tocar, y entonces la casilla enseña
@@ -246,18 +255,7 @@ export function ExerciseInputField({
   };
   useEffect(() => () => stopHold(), []);
 
-  // Filtros de entrada: peso admite un solo separador decimal; reps/segundos
-  // solo enteros. Bloquea cualquier carácter no numérico.
-  const sanitizeWeightInput = (txt: string): string => {
-    let out = txt.replace(/[^0-9.,]/g, '');
-    const firstSep = out.search(/[.,]/);
-    if (firstSep !== -1) {
-      out =
-        out.slice(0, firstSep + 1) +
-        out.slice(firstSep + 1).replace(/[.,]/g, '');
-    }
-    return out;
-  };
+  // Reps y segundos, solo enteros (el peso, `sanitizeDecimalInput`).
   const sanitizeIntInput = (txt: string): string => txt.replace(/[^0-9]/g, '');
 
   // Sube/baja el peso a saltos de `weightStep` (lo que sueles subir en este
@@ -466,11 +464,14 @@ export function ExerciseInputField({
           weightStep
         )
       : null;
+  // Recién borrada una serie, sus valores mandan sobre cualquier otra
+  // sugerencia (corrigiendo otra, no pintan nada).
+  const removed = isEditing ? undefined : removedSet;
   // Solo mientras no hay series de hoy: luego manda la última metida.
-  const progressionShown = !!progression && !lastDoneSet();
+  const progressionShown = !!progression && !lastDoneSet() && !removed;
   // Con series de hoy, la forma de la vez anterior: si entonces se subió (o se
-  // bajó) de peso en la que toca, se propone ese salto. Una extra repite la
-  // última.
+  // bajó) de peso en la que toca, se propone ese salto; subir, solo si la
+  // última llegó al tope del rango. Una extra repite la última.
   const nextStep =
     isMaxSetsReached && !isEditing
       ? null
@@ -478,10 +479,12 @@ export function ExerciseInputField({
           previousSets,
           addedSets,
           deload,
-          progression ? weightStep : 0
+          progression ? weightStep : 0,
+          targetRepRange(target?.reps)?.max
         );
 
   const getWeightPlaceholder = () => {
+    if (removed) return String(removed.weight);
     const last = lastDoneSet();
     if (nextStep) return String(nextStep.weight);
     if (last) return String(last.weight);
@@ -522,6 +525,7 @@ export function ExerciseInputField({
     )?.trim() || null;
 
   const getRepPlaceholder = () => {
+    if (removed) return String(removed.reps);
     const last = lastDoneSet();
     if (nextStep && (!suggestTargetReps || fitsTargetReps(nextStep.reps)))
       return String(nextStep.reps);
@@ -544,13 +548,15 @@ export function ExerciseInputField({
     weightValue ?? localizeDecimals(getWeightPlaceholder());
   const shownReps = () => repsValue ?? getRepPlaceholder();
 
-  // Discos por lado del peso que enseña la casilla (al día con − / +). Solo
-  // con barra y si los discos de siempre llegan exacto.
+  // Discos por lado del peso que enseña la casilla (al día con − / +). Solo con
+  // barra; si los discos de siempre no llegan exacto, se queda en lo que pesa la
+  // barra, que hay que poder cambiar igual.
   const platesLine = (() => {
-    if (!barbell) return null;
-    const plates = platesPerSide(parseTypedNumber(shownWeight()));
-    if (!plates) return null;
-    if (!plates.length) return t('Solo la barra ({kg} kg)', { kg: BAR_KG });
+    if (barKg === undefined) return null;
+    const bar = localizeDecimals(String(barKg));
+    const plates = platesPerSide(parseTypedNumber(shownWeight()), barKg);
+    if (!plates) return t('Barra: {kg} kg', { kg: bar });
+    if (!plates.length) return t('Solo la barra ({kg} kg)', { kg: bar });
     const perSide = groupPlates(plates)
       .map(({ kg, count }) => {
         const shown = localizeDecimals(String(kg));
@@ -559,7 +565,7 @@ export function ExerciseInputField({
       .join(' + ');
     return t('Por lado: {plates} · barra {kg}', {
       plates: perSide,
-      kg: BAR_KG,
+      kg: bar,
     });
   })();
 
@@ -795,6 +801,12 @@ export function ExerciseInputField({
                   haptics.removeSet();
                   // Los índices cambian: corrigiendo una, se deja de corregir.
                   if (isEditing) endEdit();
+                  // Las casillas pasan a la borrada (`removedSet`); una saltada
+                  // no tiene valores y no toca lo tecleado.
+                  if (!isSkippedSet(set)) {
+                    setWeightValue(null);
+                    setRepsValue(null);
+                  }
                   onRemoveSet(idx);
                 }}
                 // Hacia el número, menos: tocarlo corrige la serie.
@@ -849,6 +861,27 @@ export function ExerciseInputField({
       />
     </Pressable>
   );
+
+  // Lo hecho otras veces, a un toque: se mira entre serie y serie.
+  const historyButton = onOpenHistory ? (
+    <Pressable
+      style={({ pressed }) => [
+        styles.headerAction,
+        { borderColor: cardAccent + '40' },
+        pressed && styles.buttonPressed,
+      ]}
+      onPress={onOpenHistory}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 3 }}
+      accessibilityRole="button"
+      accessibilityLabel={t('Ver el historial del ejercicio')}
+    >
+      <MaterialCommunityIcons
+        name="clipboard-text-clock-outline"
+        size={18}
+        color={cardAccent}
+      />
+    </Pressable>
+  ) : null;
 
   // Contexto: la vez anterior (o el aviso de descarga), como una línea de texto
   // junto al ⋯, sin caja propia: es contexto, no una pieza que se toca. El
@@ -1006,7 +1039,10 @@ export function ExerciseInputField({
               GIF. La cabecera se queda en la vez anterior y el ⋯. */}
           <View style={styles.header}>
             <View style={styles.headerContext}>{contextBlock}</View>
-            {actionsButton}
+            <View style={styles.headerActions}>
+              {historyButton}
+              {actionsButton}
+            </View>
           </View>
 
           {/* Nota del ejercicio: se escribe aquí mismo y se autoguarda, como la
@@ -1130,7 +1166,7 @@ export function ExerciseInputField({
                       placeholder="0"
                       placeholderTextColor={theme.colors.textMuted}
                       onChangeText={(txt) =>
-                        setWeightValue(sanitizeWeightInput(txt))
+                        setWeightValue(sanitizeDecimalInput(txt))
                       }
                       selectTextOnFocus
                       keyboardType="decimal-pad"
@@ -1197,9 +1233,26 @@ export function ExerciseInputField({
               </View>
 
               {platesLine ? (
-                <Text style={styles.platesText} numberOfLines={1}>
-                  {platesLine}
-                </Text>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.platesRow,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={onEditBar}
+                  hitSlop={{ top: 8, bottom: 6, left: 12, right: 12 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={platesLine}
+                  accessibilityHint={t('Cambiar el peso de la barra')}
+                >
+                  <Text style={styles.platesText} numberOfLines={1}>
+                    {platesLine}
+                  </Text>
+                  <MaterialCommunityIcons
+                    name="pencil"
+                    size={13}
+                    color={theme.colors.primary}
+                  />
+                </Pressable>
               ) : null}
 
               {/* Botón principal: añadir serie. Ancho, fijo bajo las casillas y
@@ -1371,17 +1424,6 @@ export function ExerciseInputField({
                   : t('Añadir nota del ejercicio'),
                 onPress: openNote,
               },
-              // Histórico del ejercicio (su gráfica y récords) sin salir a
-              // Perfil a buscarlo. Solo si ya se ha hecho alguna vez.
-              ...(onOpenHistory
-                ? [
-                    {
-                      icon: 'chart-line',
-                      label: t('Ver evolución'),
-                      onPress: onOpenHistory,
-                    } as AnchorMenuItem,
-                  ]
-                : []),
               // Cronómetro en cualquier ejercicio (no solo si el objetivo lleva
               // escrita una unidad de tiempo). Ya a la vista, no se ofrece.
               ...(!stopwatchVisible
@@ -1507,6 +1549,10 @@ const makeStyles = () =>
     headerContext: {
       flex: 1,
       minWidth: 0,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      gap: 8,
     },
     headerAction: {
       width: 34,
@@ -1707,9 +1753,18 @@ const makeStyles = () =>
       alignItems: 'flex-start',
       gap: 12,
     },
-    // Discos por lado: dato de apoyo bajo las casillas, centrado.
-    platesText: {
+    // Discos por lado: dato de apoyo bajo las casillas, centrado. El lápiz dice
+    // que se toca (cambia el peso de la barra).
+    platesRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'center',
+      gap: 6,
       marginTop: 8,
+    },
+    platesText: {
+      flexShrink: 1,
       fontSize: 12,
       fontWeight: '700',
       color: theme.colors.textSecondary,

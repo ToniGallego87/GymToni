@@ -88,6 +88,18 @@
   arriba.
 - **El cronómetro avisa al llegar al objetivo** (color y vibración) y sigue
   contando.
+- **Historial del ejercicio sin salir del registro:** botón junto al ⋯ que abre
+  un popup con sus sesiones y sus series; desde él se va a la gráfica ("Ver
+  evolución", que estaba en el ⋯).
+- **Peso de la barra por ejercicio:** tocar "Por lado: … · barra 20" lo cambia y
+  se guarda para ese ejercicio en cualquier rutina. Vive en el móvil: no va en
+  la nube ni en las copias.
+- **Borrar una serie la deja propuesta** en las casillas, hasta meter otra o
+  deshacer.
+- **La siguiente serie no propone más peso** si la que acabas de hacer no llegó
+  al tope de repeticiones, aunque la vez anterior se subiera ahí.
+- **Ejercicio a medias, en amarillo** en los puntos bajo la ruleta (antes,
+  verde como los hechos).
 - **Pegar una rutina escrita de cualquier forma** (`parseRoutineText`): "- Press
   banca: 4x8 reps", "4 series de 10-12", "3x30 segundos", días con "Día 1:
   Empuje" o "Lunes", y tablas o listas de una IA. "[4x8 reps]" ya no entra como

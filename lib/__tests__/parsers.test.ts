@@ -8,8 +8,18 @@ import {
   isSkippedSet,
   loggedSetsOf,
   planSetCount,
+  sanitizeDecimalInput,
   setListParts,
 } from '../parsers';
+
+describe('sanitizeDecimalInput', () => {
+  it('solo cifras y un separador decimal', () => {
+    expect(sanitizeDecimalInput('22,5')).toBe('22,5');
+    expect(sanitizeDecimalInput('-7.5 kg')).toBe('7.5');
+    expect(sanitizeDecimalInput('1,2.3,4')).toBe('1,234');
+    expect(sanitizeDecimalInput('')).toBe('');
+  });
+});
 
 describe('serie extra en el texto (rawInput)', () => {
   it('el "*" final marca la serie extra', () => {

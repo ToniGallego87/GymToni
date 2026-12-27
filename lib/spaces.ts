@@ -10,10 +10,12 @@ import {
 import {
   clearStoredSeenBadges,
   getForeignIds,
+  getStoredBarWeights,
   getStoredChallengeWins,
   getStoredSpaceFile,
   getStoredSpacesReady,
   setForeignIds,
+  setStoredBarWeights,
   setStoredChallengeWins,
   setStoredSpaceFile,
   setStoredSpacesReady,
@@ -110,6 +112,7 @@ interface CarriedData {
 /** Lo mismo, a una cuenta que YA tiene espacio aquí. */
 interface Carried extends CarriedData {
   weights: Awaited<ReturnType<typeof getCardioWeightHistory>>;
+  barWeights: Record<string, number>;
 }
 
 /**
@@ -154,6 +157,10 @@ async function mergeCarried(carried: Carried): Promise<void> {
   if (carried.weights.length) {
     const own = await getCardioWeightHistory();
     if (!own.length) await setCardioWeightHistory(carried.weights);
+  }
+  // Las barras de la cuenta mandan; las de sin cuenta rellenan lo que falte.
+  if (Object.keys(carried.barWeights).length) {
+    setStoredBarWeights({ ...carried.barWeights, ...getStoredBarWeights() });
   }
   if (carried.wins.length) {
     const own = getStoredChallengeWins();
@@ -248,6 +255,7 @@ export async function switchDataSpace(
     const carried: Carried = {
       ...carriedData,
       weights: await getCardioWeightHistory(),
+      barWeights: getStoredBarWeights(),
     };
     await openSpace(targetFile, target);
     await mergeCarried(carried);

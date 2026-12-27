@@ -1,12 +1,16 @@
 /**
  * Discos por lado de una barra: lo que se carga en cada extremo para llegar a
- * un peso total. Sin ajustes a propósito: barra olímpica de 20 kg y los discos
- * de cualquier gimnasio. Lo enseña el panel del registro bajo las casillas de
- * los ejercicios con barra (ExerciseInputField), al día con − / +.
+ * un peso total, con los discos de cualquier gimnasio. La barra es la olímpica
+ * salvo que se cambie en ese ejercicio (`getStoredBarWeights`). Lo enseña el
+ * panel del registro bajo las casillas de los ejercicios con barra
+ * (ExerciseInputField), al día con − / +.
  */
 
-/** Barra olímpica (y de las de "barra" del catálogo). */
+/** Barra olímpica: la de un ejercicio mientras no se diga otra. */
 export const BAR_KG = 20;
+
+/** Tope de lo que se admite como barra. */
+export const MAX_BAR_KG = 100;
 
 /** Discos de mayor a menor. */
 export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];

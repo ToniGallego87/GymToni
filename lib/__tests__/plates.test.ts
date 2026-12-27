@@ -24,6 +24,13 @@ describe('discos por lado', () => {
     expect(platesPerSide(Number.NaN)).toBeNull();
   });
 
+  it('con otra barra, los discos salen de su peso', () => {
+    expect(platesPerSide(50, 10)).toEqual([20]);
+    expect(platesPerSide(10, 10)).toEqual([]);
+    expect(platesPerSide(40, 0)).toEqual([20]);
+    expect(platesPerSide(12.5, 15)).toBeNull();
+  });
+
   it('agrupa los discos repetidos', () => {
     expect(groupPlates([25, 25, 10])).toEqual([
       { kg: 25, count: 2 },

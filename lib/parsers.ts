@@ -155,3 +155,17 @@ export function setListParts(sets: ParsedSet[], timeBased = false): string[] {
     return set.extra ? `+${text}` : text;
   });
 }
+
+/**
+ * Lo tecleado en una casilla de kilos: solo cifras y UN separador decimal (coma
+ * o punto; se lee con `parseTypedNumber`).
+ */
+export function sanitizeDecimalInput(text: string): string {
+  const clean = text.replace(/[^0-9.,]/g, '');
+  const separator = clean.search(/[.,]/);
+  if (separator === -1) return clean;
+  return (
+    clean.slice(0, separator + 1) +
+    clean.slice(separator + 1).replace(/[.,]/g, '')
+  );
+}

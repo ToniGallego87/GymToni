@@ -201,6 +201,32 @@ export function setStoredChallengeWins(wins: string[]): void {
   writeSetting(spaceKey(CHALLENGE_WINS_KEY), JSON.stringify(wins));
 }
 
+// Peso de la barra de cada ejercicio (kg), por su identidad
+// (lib/exerciseIdentity). Solo los cambiados: los demás, la olímpica (`BAR_KG`).
+// Vive en el móvil: no va en la nube ni en las copias.
+const BAR_WEIGHTS_KEY = 'barWeights';
+
+export function getStoredBarWeights(): Record<string, number> {
+  const raw = readSetting(spaceKey(BAR_WEIGHTS_KEY));
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, number] =>
+          typeof entry[1] === 'number' && entry[1] >= 0
+      )
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function setStoredBarWeights(weights: Record<string, number>): void {
+  writeSetting(spaceKey(BAR_WEIGHTS_KEY), JSON.stringify(weights));
+}
+
 // Se han borrado o reemplazado los datos de la cuenta: el nivel PÚBLICO puede
 // bajar una vez hasta el de la app (ver `useRecordAccountLevel`). Guardado y no
 // en memoria: si la app se cierra antes de subirlo, se sube al volver.

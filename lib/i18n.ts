@@ -335,6 +335,12 @@ register({
   'Sube: llegaste al tope de reps': 'Go up: you hit the top of the rep range',
   'Solo la barra ({kg} kg)': 'Just the bar ({kg} kg)',
   'Por lado: {plates} · barra {kg}': 'Per side: {plates} · bar {kg}',
+  'Barra: {kg} kg': 'Bar: {kg} kg',
+  'Cambiar el peso de la barra': 'Change the bar weight',
+  'Peso de la barra': 'Bar weight',
+  'Se guarda para «{name}».': 'Saved for “{name}”.',
+  'En kg, hasta {max}': 'In kg, up to {max}',
+  'Ver el historial del ejercicio': 'See the exercise history',
   'Sin datos previos: hoy marcas la referencia':
     'No previous data: today sets the mark',
   '{a} de {b} series hechas': '{a} of {b} sets done',

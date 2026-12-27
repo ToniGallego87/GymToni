@@ -167,6 +167,9 @@ GymToni/
 │   ├── RestTimerCard.tsx / RestTimerBar.tsx ← Descanso en curso: bloque del registro y barra en el resto de pantallas
 │   ├── RestAlertNotice.tsx   ← "Avisar a su hora": pide la alarma exacta donde se ajusta el descanso (lib/restAlert.ts)
 │   ├── PublicRoutineCard.tsx ← Rutina de Comunidad en las listas
+│   ├── ExerciseHistoryList.tsx ← Sesiones de un ejercicio con sus series (Progreso y popup del registro)
+│   ├── ExerciseHistoryModal.tsx ← Popup del historial de un ejercicio, desde el registro
+│   ├── BarWeightModal.tsx    ← Popup del peso de la barra de un ejercicio, desde el registro
 │   ├── ExerciseTileGrid.tsx  ← Casillas de ejercicios: ruleta del registro (con su fila de puntos) y cuadrícula de la ficha de rutina
 │   ├── CardioInputField.tsx  ← Registro de cardio por disciplina
 │   ├── GymIcon.tsx / DayAccentIcon.tsx ← Iconos de grupo muscular por día

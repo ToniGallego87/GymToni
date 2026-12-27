@@ -583,6 +583,17 @@ describe('suggestNextSet', () => {
     expect(suggestNextSet(topped, sets([65, 10]))).toBeNull();
   });
 
+  it('sin llegar al tope de reps no sube de peso, pero sí baja', () => {
+    expect(suggestNextSet(ramp, sets([50, 9]), false, 0, 10)).toBeNull();
+    expect(suggestNextSet(ramp, sets([50, 10]), false, 0, 10)).toEqual({
+      weight: 60,
+      reps: 10,
+    });
+    expect(
+      suggestNextSet(sets([60, 10], [40, 12]), sets([60, 8]), false, 0, 12)
+    ).toEqual({ weight: 40, reps: 12 });
+  });
+
   it('las saltadas y las extras no son un escalón', () => {
     const previous: ParsedSet[] = [
       { weight: 50, reps: 10 },

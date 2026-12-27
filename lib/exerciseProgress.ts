@@ -407,12 +407,16 @@ export const DELOAD_WEIGHT_FACTOR = 0.75;
  *
  * `climb`: lo que hoy toca subir por doble progresión (0 si no toca). Ir ese
  * tanto por encima es seguir la misma rampa más arriba, no ir por otro lado.
+ *
+ * `maxReps`: tope del rango. Si la última de hoy no llegó, no se sube de peso
+ * aunque la vez anterior se subiera: manda la última. Bajar, sí se propone.
  */
 export function suggestNextSet(
   previousSets: ParsedSet[],
   todaySets: ParsedSet[],
   deload = false,
-  climb = 0
+  climb = 0,
+  maxReps?: number
 ): { weight: number; reps: number } | null {
   const today = donePlanSets(todaySets);
   const last = today[today.length - 1];
@@ -424,6 +428,7 @@ export function suggestNextSet(
   const factor = deload ? DELOAD_WEIGHT_FACTOR : 1;
   const jump = (to.weight - from.weight) * factor;
   if (jump === 0) return null;
+  if (jump > 0 && maxReps && last.reps < maxReps) return null;
   const above = last.weight - from.weight * factor;
   const drift = Math.abs(above);
   if (Math.min(drift, Math.abs(above - climb)) >= Math.abs(jump)) return null;

@@ -36,13 +36,12 @@ import {
   TagFilter,
 } from '@data/exerciseCatalog';
 import { planExerciseMerge } from '@lib/exerciseMerge';
-import { getEstimatedOneRepMax } from '@lib/progress';
 import { animateLayout } from '@lib/layoutAnimation';
 import { theme, useThemeVersion } from '@lib/theme';
 import { fmtNum, t } from '@lib/i18n';
 import { findDayInRoutines, longDate, shortDayMonth } from '@lib/utils';
-import { formatParsedSet, isTimeBasedReps } from '@lib/parsers';
-import { ParsedSet, WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
+import { isTimeBasedReps } from '@lib/parsers';
+import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 import {
   AnchorMenu,
   AppModal,
@@ -60,6 +59,7 @@ import {
   useGlassTopBarHeight,
   CatalogTagFilters,
   ExerciseGifButton,
+  ExerciseHistoryList,
   GradientFill,
   LoadMoreButton,
   SEGMENTED_FILTER_CHART_GAP,
@@ -1282,12 +1282,7 @@ function RecordsCard({
   );
 }
 
-/**
- * Historial del ejercicio: cada sesión con su fecha y sus series tal cual
- * ("40×10 · 45×10 · 45×8"), de la más reciente a la más antigua. La mejor
- * serie de la sesión (por 1RM estimado) va en oro. Cada una abre su entreno.
- * Paginado como la lista.
- */
+/** Historial del ejercicio: cada sesión con sus series; abre su entreno. */
 function HistoryCard({
   sessions,
   timeBased,
@@ -1297,10 +1292,7 @@ function HistoryCard({
   timeBased: boolean;
   openSession: (logId: string) => (() => void) | undefined;
 }) {
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   if (sessions.length === 0) return null;
-  const visible = sessions.slice(0, visibleCount);
-
   return (
     <View style={styles.recordsCard}>
       <GradientFill accent={theme.colors.accentLine} />
@@ -1313,88 +1305,14 @@ function HistoryCard({
         />
         <Text style={styles.cardTitle}>{t('Historial')}</Text>
       </View>
-
-      {visible.map((session, index) => {
-        const bestIndex = session.sets.reduce(
-          (best, s, i) => (isBetterSet(s, session.sets[best]) ? i : best),
-          0
-        );
-        const open = openSession(session.logId);
-        return (
-          <Pressable
-            key={session.logId}
-            style={({ pressed }) => [
-              styles.historyRow,
-              index > 0 && styles.historyRowDivider,
-              pressed && styles.pressed,
-            ]}
-            onPress={open}
-            disabled={!open}
-            accessibilityRole={open ? 'button' : undefined}
-            accessibilityHint={open ? t('Abre ese entreno') : undefined}
-          >
-            <View style={styles.historyHeader}>
-              <Text style={styles.recordLabel}>{longDate(session.date)}</Text>
-              {session.isDeload && (
-                <View style={styles.historyDeload}>
-                  <MaterialCommunityIcons
-                    name="sleep"
-                    size={12}
-                    color={theme.colors.emoji_blue}
-                  />
-                  <Text style={styles.historyDeloadText}>{t('Descarga')}</Text>
-                </View>
-              )}
-              {!!open && (
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={18}
-                  color={theme.colors.textMuted}
-                  style={styles.historyChevron}
-                />
-              )}
-            </View>
-            <Text style={styles.historySets}>
-              {session.sets.map((s, i) => (
-                <Text key={i}>
-                  {i > 0 ? ' · ' : ''}
-                  <Text
-                    style={
-                      i === bestIndex && session.sets.length > 1
-                        ? styles.historyBestSet
-                        : undefined
-                    }
-                  >
-                    {s.extra ? '+' : ''}
-                    {formatParsedSet(s, timeBased)}
-                  </Text>
-                </Text>
-              ))}
-            </Text>
-          </Pressable>
-        );
-      })}
-
-      {visibleCount < sessions.length && (
-        <LoadMoreButton
-          step={Math.min(PAGE_SIZE, sessions.length - visibleCount)}
-          onPress={() => {
-            animateLayout();
-            setVisibleCount((count) => count + PAGE_SIZE);
-          }}
-        />
-      )}
+      <ExerciseHistoryList
+        sessions={sessions}
+        timeBased={timeBased}
+        openSession={openSession}
+      />
     </View>
   );
 }
-
-// ¿Mejor serie? Por 1RM estimado y, a igualdad (sin peso todas valen 0), por
-// repeticiones: en unas dominadas salía siempre en oro la primera.
-const isBetterSet = (set: ParsedSet, best: ParsedSet): boolean => {
-  const score = getEstimatedOneRepMax(set.weight, set.reps);
-  const bestScore = getEstimatedOneRepMax(best.weight, best.reps);
-  return score > bestScore || (score === bestScore && set.reps > best.reps);
-};
 
 /** "7 sesiones · 14 dic" (o "1 sesión · …"). */
 const sessionsLine = (exercise: ExerciseSummary): string => {
@@ -1406,43 +1324,6 @@ const sessionsLine = (exercise: ExerciseSummary): string => {
 
 const makeStyles = () =>
   StyleSheet.create({
-    historyRow: {
-      gap: 2,
-    },
-    historyRowDivider: {
-      paddingTop: 10,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border,
-    },
-    historyHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    // Al borde derecho: dice que la fila se abre.
-    historyChevron: {
-      marginLeft: 'auto',
-    },
-    historyDeload: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 3,
-    },
-    historyDeloadText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.emoji_blue,
-    },
-    historySets: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-      lineHeight: 21,
-    },
-    historyBestSet: {
-      color: theme.colors.primary,
-      fontWeight: '800',
-    },
     container: {
       flex: 1,
       backgroundColor: theme.colors.background,

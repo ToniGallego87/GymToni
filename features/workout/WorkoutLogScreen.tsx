@@ -27,7 +27,8 @@ import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
 import { useExerciseNoteOf } from '@hooks/useExerciseNotes';
 import { getCatalogExercise } from '@data/exerciseCatalog';
-import { isBarbellEquipment } from '@lib/plates';
+import { BAR_KG, isBarbellEquipment } from '@lib/plates';
+import { getStoredBarWeights, setStoredBarWeights } from '@lib/appSettings';
 import {
   EXERCISE_NOTE_MAX_LENGTH,
   nextExerciseNote,
@@ -38,6 +39,7 @@ import { useAfterFirstPaint } from '@hooks/useDeferredReady';
 const Notifications: typeof import('expo-notifications') | null =
   Platform.OS !== 'web' ? require('expo-notifications') : null;
 import {
+  BarWeightModal,
   ChallengesModal,
   ConfirmModal,
   RestTimerCard,
@@ -45,6 +47,7 @@ import {
   DatePickerModal,
   DayAccentIcon,
   ExerciseEditorModal,
+  ExerciseHistoryModal,
   ExerciseInputDraft,
   ExerciseInputField,
   ExerciseTileGrid,
@@ -84,6 +87,7 @@ import {
   MAX_SET_WEIGHT_KG,
   formatSeriesString,
   isSkippedSet,
+  isTimeBasedReps,
   loggedSetsOf,
   planSetCount,
 } from '@lib/parsers';
@@ -131,6 +135,7 @@ import {
   makeExtraExerciseId,
 } from '@lib/extraExercises';
 import {
+  buildExerciseSessions,
   exerciseLogKey,
   getRecordSetIndexes,
   weightStepFromHistory,
@@ -167,7 +172,7 @@ interface WorkoutLogScreenProps {
   // Abrir la ficha de la rutina a la que pertenece este día (con él desplegado).
   onOpenRoutine?: () => void;
   // Abrir la evolución de un ejercicio (Progreso por ejercicio) por su clave,
-  // desde el ⋯ de su panel. Se vuelve a este registro.
+  // desde el popup de su historial. Se vuelve a este registro.
   onOpenExerciseProgress?: (exerciseKey: string) => void;
 }
 
@@ -872,6 +877,20 @@ export function WorkoutLogScreen({
   // la siguiente serie volvía a lo sugerido al ir a otro y regresar. En un ref:
   // solo se lee al montar el panel.
   const inputDraftsRef = useRef<Record<string, ExerciseInputDraft>>({});
+  // La última serie borrada de cada ejercicio: es lo que sugieren sus casillas
+  // hasta que se mete otra (o se deshace el borrado).
+  const [removedSets, setRemovedSets] = useState<
+    Record<string, ParsedSet | undefined>
+  >({});
+  const setRemovedSet = (exerciseId: string, set?: ParsedSet) =>
+    setRemovedSets((prev) =>
+      prev[exerciseId] === set ? prev : { ...prev, [exerciseId]: set }
+    );
+  // Popups del ejercicio elegido: su historial y el peso de su barra.
+  const [showHistory, setShowHistory] = useState(false);
+  const [showBarModal, setShowBarModal] = useState(false);
+  // Peso de la barra por ejercicio (en cualquier rutina), solo los cambiados.
+  const [barWeights, setBarWeights] = useState(getStoredBarWeights);
   // Al cambiar de ejercicio la lista baja hasta el panel si no está a la vista
   // (o hasta "Entreno completado" al terminar el día).
   const listRef = useRef<Animated.ScrollView>(null);
@@ -933,6 +952,7 @@ export function WorkoutLogScreen({
       exerciseStampRef.current[exerciseId] = now;
     }
     setExerciseSets(updated);
+    setRemovedSet(exerciseId);
     autoSaveWorkout(updated);
     // Al cerrar el objetivo se pasa al siguiente; una serie extra (por encima
     // de él) se queda en este ejercicio.
@@ -1045,6 +1065,9 @@ export function WorkoutLogScreen({
     const before = exerciseSets[exerciseId] || [];
     const updated = { ...exerciseSets, [exerciseId]: updatedSets };
     setExerciseSets(updated);
+    // Una saltada no tiene valores que sugerir.
+    const removed = before[index];
+    if (removed && !isSkippedSet(removed)) setRemovedSet(exerciseId, removed);
     autoSaveWorkout(updated);
 
     // Detener el temporizador si está activo para este ejercicio
@@ -1060,6 +1083,7 @@ export function WorkoutLogScreen({
       if (current[exerciseId] !== updatedSets) return;
       const restored = { ...current, [exerciseId]: before };
       setExerciseSets(restored);
+      setRemovedSet(exerciseId);
       autoSaveRef.current(restored);
     });
   };
@@ -1431,6 +1455,7 @@ export function WorkoutLogScreen({
       // descarga en las casillas (no lo tecleado antes).
       setPickedExerciseId(null);
       inputDraftsRef.current = {};
+      setRemovedSets({});
     }
     setIsDeloadSession(next);
     // Persistir solo si ya existe un log (creado por el autoguardado o editado):
@@ -1783,6 +1808,31 @@ export function WorkoutLogScreen({
     (ex) => ex.id === selectedExerciseId
   );
 
+  // Lo hecho otras veces en el elegido (sin esta sesión), en la rutina que sea y
+  // de lo más reciente a lo más antiguo: el popup del historial.
+  const selectedKey = selectedExercise
+    ? resolveExerciseKey(selectedExercise)
+    : null;
+  const historySessions = useMemo(
+    () =>
+      selectedKey
+        ? buildExerciseSessions(
+            state.logs.filter((l) => l.id !== sessionLogId),
+            selectedKey,
+            resolveExerciseKey
+          ).reverse()
+        : [],
+    [state.logs, selectedKey, sessionLogId, resolveExerciseKey]
+  );
+  const selectedBarKg = barWeights[selectedKey ?? ''] ?? BAR_KG;
+  const saveBarWeight = (kg: number) => {
+    setShowBarModal(false);
+    if (!selectedKey) return;
+    const next = { ...barWeights, [selectedKey]: kg };
+    setBarWeights(next);
+    setStoredBarWeights(next);
+  };
+
   // Sentido de la transición del panel, decidido en el MISMO render en que
   // cambia el ejercicio (antes de montar el nuevo). Al abrir la pantalla no
   // hay transición: el panel ya está.
@@ -2000,9 +2050,15 @@ export function WorkoutLogScreen({
                           reps: exercise.targetReps,
                         }}
                         deload={isDeloadSession}
-                        barbell={isBarbellEquipment(
-                          getCatalogExercise(exercise.catalogId)?.equipment
-                        )}
+                        barKg={
+                          isBarbellEquipment(
+                            getCatalogExercise(exercise.catalogId)?.equipment
+                          )
+                            ? selectedBarKg
+                            : undefined
+                        }
+                        onEditBar={() => setShowBarModal(true)}
+                        removedSet={removedSets[exercise.id]}
                         bodyweight={isBodyweightExercise(exercise)}
                         addedSets={currentSets}
                         recordSetIndexes={recordSetsOf(
@@ -2039,11 +2095,8 @@ export function WorkoutLogScreen({
                         }
                         notes={getExerciseNote(exercise)}
                         onOpenHistory={
-                          onOpenExerciseProgress && previousLog
-                            ? () =>
-                                onOpenExerciseProgress(
-                                  resolveExerciseKey(exercise)
-                                )
+                          historySessions.length > 0
+                            ? () => setShowHistory(true)
                             : undefined
                         }
                         draft={inputDraftsRef.current[exercise.id]}
@@ -2321,6 +2374,37 @@ export function WorkoutLogScreen({
               ]
         }
       />
+
+      {!!selectedExercise && (
+        <>
+          <ExerciseHistoryModal
+            visible={showHistory}
+            onClose={() => setShowHistory(false)}
+            exerciseName={selectedExercise.name}
+            sessions={historySessions}
+            timeBased={isTimeBasedReps(selectedExercise.targetReps)}
+            onOpenEvolution={
+              // La evolución no cuenta las descargas: solo con ellas saldría
+              // vacía.
+              onOpenExerciseProgress &&
+              selectedKey &&
+              historySessions.some((session) => !session.isDeload)
+                ? () => {
+                    setShowHistory(false);
+                    onOpenExerciseProgress(selectedKey);
+                  }
+                : undefined
+            }
+          />
+          <BarWeightModal
+            visible={showBarModal}
+            exerciseName={selectedExercise.name}
+            barKg={selectedBarKg}
+            onSave={saveBarWeight}
+            onClose={() => setShowBarModal(false)}
+          />
+        </>
+      )}
 
       {/* Un entreno por día: los días que ya tienen uno salen bloqueados (el
           cardio suelto no ocupa día). */}

@@ -47,6 +47,9 @@ export type {
   InvalidAddReason,
 } from './ExerciseInputField';
 export { ExerciseEditorModal } from './ExerciseEditorModal';
+export { ExerciseHistoryList } from './ExerciseHistoryList';
+export { ExerciseHistoryModal } from './ExerciseHistoryModal';
+export { BarWeightModal } from './BarWeightModal';
 export { SortableList } from './SortableList';
 export { WeightTrendChart } from './WeightTrendChart';
 // ExercisePickerModal / GifViewerModal no se re-exportan: son piezas internas

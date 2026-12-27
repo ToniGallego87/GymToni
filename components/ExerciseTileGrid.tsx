@@ -742,8 +742,8 @@ function ExerciseWheel({
 
 /**
  * El día entero bajo la ruleta, un punto por ejercicio: verde lo hecho, con
- * aro verde lo empezado, apagado lo pendiente y azul el adicional (los mismos
- * colores que el borde de su casilla); el del marco, alargado en oro. Responde
+ * aro amarillo lo empezado sin terminar, apagado lo pendiente y azul el
+ * adicional; el del marco, alargado en oro. Responde
  * "¿cuánto me queda?" sin deslizar, y tocar un punto lleva ese ejercicio al
  * marco (saltar a uno lejano es un toque, no un arrastre largo). El mismo
  * lenguaje que `WeekDaysRow` con los días de la semana.
@@ -767,8 +767,10 @@ function ExerciseDots({
         const started = !progress.completed && progress.done > 0;
         const color = exercise.extra
           ? theme.colors.emoji_blue
-          : progress.completed || started
+          : progress.completed
           ? theme.colors.success
+          : started
+          ? theme.colors.primaryLine
           : null;
         const name = exercise.name.trim() || t('Sin nombre');
         const state = progress.completed
