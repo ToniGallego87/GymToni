@@ -22,8 +22,16 @@ export const logDayKey: DayKeyFn = (log) => log.dayId || undefined;
 /** Mapa { numeroDeBloque (empezando en 1) -> logs ordenados por fecha ascendente }. */
 export type WeekBlocks = Record<number, WorkoutLog[]>;
 
-/** Una semana caduca a los 7 días de su primer entreno. */
+/** Lo que dura una semana desde su primer entreno, sin contar el margen. */
 export const WEEK_LENGTH_DAYS = 7;
+
+/**
+ * Días de margen tras los 7 para terminar los días pendientes. Sin él, hacer el
+ * último día de la rutina al octavo día abría semana nueva, y desde entonces
+ * todas empezaban por ese día. Quien quiera semana nueva no tiene que esperar:
+ * repetir un día ya hecho la abre igual.
+ */
+export const WEEK_GRACE_DAYS = 3;
 
 /**
  * Fecha desde la que rige la caducidad de las semanas. Solo afecta a entrenos
@@ -32,6 +40,12 @@ export const WEEK_LENGTH_DAYS = 7;
  * a posteriori sus %, rachas, retos e insignias.
  */
 export const WEEK_EXPIRY_FROM = '2026-10-05';
+
+/**
+ * Fecha desde la que rige el margen, por lo mismo: los entrenos de antes siguen
+ * con los 7 días justos con los que se agruparon.
+ */
+export const WEEK_GRACE_FROM = '2026-12-14';
 
 /** Días de calendario entre dos claves `YYYY-MM-DD` (b - a). */
 function daysBetweenKeys(a: string, b: string): number {
@@ -44,16 +58,20 @@ function daysBetweenKeys(a: string, b: string): number {
 
 /**
  * ¿Un entreno en la fecha `dateKeyStr` cae fuera de la semana que abrió
- * `firstLog`? Pasa cuando han pasado 7 días o más desde el primer entreno de la
- * semana: volver tras una pausa empieza semana nueva sin que el usuario tenga
- * que forzarla. Se cuenta por fecha de calendario, no por hora.
+ * `firstLog`? Pasa cuando han pasado 10 días o más (7 + margen) desde el primer
+ * entreno de la semana: volver tras una pausa empieza semana nueva sin que el
+ * usuario tenga que forzarla. Se cuenta por fecha de calendario, no por hora.
  */
 export function isPastWeekWindow(
   firstLog: WorkoutLog,
   dateKeyStr: string
 ): boolean {
   if (dateKeyStr < WEEK_EXPIRY_FROM) return false;
-  return daysBetweenKeys(logDateKey(firstLog), dateKeyStr) >= WEEK_LENGTH_DAYS;
+  const maxDays =
+    dateKeyStr < WEEK_GRACE_FROM
+      ? WEEK_LENGTH_DAYS
+      : WEEK_LENGTH_DAYS + WEEK_GRACE_DAYS;
+  return daysBetweenKeys(logDateKey(firstLog), dateKeyStr) >= maxDays;
 }
 
 /**
@@ -83,8 +101,8 @@ export function groupLogsIntoWeekBlocks(
 
     // Se cierra el bloque y empieza otro cuando: (a) el usuario forzó una nueva
     // semana con este entreno (startsNewWeek), (b) reaparece un día ya
-    // entrenado dentro del bloque, o (c) han pasado 7 días desde el primer
-    // entreno del bloque (ver `isPastWeekWindow`).
+    // entrenado dentro del bloque, o (c) el bloque ha caducado, margen incluido
+    // (ver `isPastWeekWindow`).
     const forcesNewWeek = !!log.startsNewWeek;
     const repeatsDay = !!dayKey && seenDays.has(dayKey);
     const expired =
@@ -257,7 +275,7 @@ export function planWeekMove(
     if (movedKey != null && keysOfBlock(blockOf[idx + 1]).has(movedKey)) {
       return null;
     }
-    // Al encabezarla, la semana siguiente pasa a contar sus 7 días desde el
+    // Al encabezarla, la semana siguiente pasa a contar su plazo desde el
     // movido: si alguno de sus días queda fuera, la semana se partiría.
     const nextBlock = blockOf[idx + 1];
     const nextOverflows = sorted.some(
@@ -287,7 +305,7 @@ export function planWeekMove(
   const prevBlock = blockOf[idx - 1];
   // La semana anterior no puede tener ya ese mismo día.
   if (movedKey != null && keysOfBlock(prevBlock).has(movedKey)) return null;
-  // Ni puede quedar a 7 días o más de su primer entreno: la semana anterior ya
+  // Ni puede quedar fuera del plazo de su primer entreno: la semana anterior ya
   // habría caducado y el día volvería a abrir semana (el movimiento no haría nada).
   const prevFirst = sorted[blockOf.indexOf(prevBlock)];
   if (isPastWeekWindow(prevFirst, logDateKey(moved))) return null;
@@ -497,10 +515,9 @@ function trainedDayIds(weekLogs: WorkoutLog[]): Set<string> {
  * elegir otro sigue estando a un toque. Es el primero de la rutina que aún no
  * se ha entrenado esta semana.
  *
- * Con la semana ya completa —o caducada: 7 días desde su primer entreno, ver
- * `isPastWeekWindow`— el próximo entreno abre semana NUEVA, así que `trained`
- * vuelve a salir vacío (nada entrenado en la que empieza) y el día que toca es
- * el primero de la rutina.
+ * Con la semana ya completa —o caducada, ver `isPastWeekWindow`— el próximo
+ * entreno abre semana NUEVA, así que `trained` vuelve a salir vacío (nada
+ * entrenado en la que empieza) y el día que toca es el primero de la rutina.
  *
  * @param today Fecha de referencia (`YYYY-MM-DD`); por defecto, hoy.
  */

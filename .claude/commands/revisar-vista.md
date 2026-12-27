@@ -54,6 +54,9 @@ estorba.
 - **Consistencia:** con las demás pantallas (mismo patrón para la misma tarea) y con el sistema de
   diseño (componentes de `components/`, tokens de `theme.ts`/`glassTokens.ts`; nada de hex sueltos ni
   modales montados a mano en vez de `AppModal`/`ConfirmModal`).
+- **Alineación en listas:** la misma pieza en la misma X y con el mismo ancho en todas las filas, con
+  datos dispares (`frontend-design.md` → "Listas: columnas fijas"). Busca `flex: 1` junto a texto
+  variable, piezas opcionales en medio y botones colocados respecto a otro de ancho libre.
 - **Gestos ocultos y affordances ambiguas:** nada tras long-press ni acciones invisibles; si algo se
   puede hacer, tiene que **verse** con su botón e icono (AGENTS). Señala pistas engañosas (algo que
   parece botón y no lo es, dos iconos que significan cosas distintas).

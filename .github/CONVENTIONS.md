@@ -91,6 +91,9 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
   `size`); no volver a pintar `Image` + marcador a mano en cada pantalla social
 - Campo de contraseña → `components/PasswordField.tsx` (con ojo para verla y
   etiqueta de accesibilidad)
+- Filas y tarjetas de una lista → columnas fijas: ningún texto de largo variable
+  encoge ni empuja a la pieza de al lado (ver "Listas: columnas fijas" en
+  `.github/docs/frontend-design.md`)
 
 ## Formato de entrada (parsers)
 

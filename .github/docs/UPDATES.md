@@ -309,6 +309,17 @@
 
 ### Cambios
 
+- **Tres días de margen para terminar la semana** (`WEEK_GRACE_DAYS` en
+  `lib/weeks.ts`, con test). Hacer el Día 5 al octavo día abría semana nueva y
+  todas las siguientes empezaban por él. Ahora un día pendiente completa su
+  semana hasta el décimo día; repetir uno ya hecho abre la siguiente, como
+  siempre. Rige para entrenos desde el 2026-12-14 (`WEEK_GRACE_FROM`): lo
+  anterior no se reagrupa. "Mover a la semana anterior" usa el mismo plazo.
+- **Listas en columnas fijas:** las barras de "Retos de la semana" miden todas
+  lo mismo (el recuento va debajo) y el "me gusta" de las rutinas de Comunidad
+  sale siempre en el mismo sitio, junto a los días. Regla nueva en
+  `frontend-design.md` ("Listas: columnas fijas"), AGENTS, CONVENTIONS y las
+  dos rúbricas de revisión.
 - **Rutina pública: el plan y las personas, por delante.** Los días están a la
   vista (plegados, con "Desplegar todo") y los avisos automáticos de cambios
   van en su propio bloque: ni se mezclan con los comentarios ni cuentan como

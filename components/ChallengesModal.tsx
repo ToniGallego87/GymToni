@@ -88,24 +88,24 @@ export function ChallengesModal({
                 </Text>
               </View>
               <Text style={styles.challengeDescription}>{c.description}</Text>
-              <View style={styles.challengeProgressRow}>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      c.done && styles.progressFillDone,
-                      {
-                        width: `${Math.round(
-                          (c.target > 0 ? c.current / c.target : 0) * 100
-                        )}%`,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.challengeProgress}>
-                  {challengeProgressLabel(c)}
-                </Text>
+              {/* La barra, sola en su renglón: con el recuento al lado, cada
+                  una medía según lo largo de su texto y no se comparaban. */}
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    c.done && styles.progressFillDone,
+                    {
+                      width: `${Math.round(
+                        (c.target > 0 ? c.current / c.target : 0) * 100
+                      )}%`,
+                    },
+                  ]}
+                />
               </View>
+              <Text style={styles.challengeProgress}>
+                {challengeProgressLabel(c)}
+              </Text>
             </View>
           </View>
         ))}
@@ -184,12 +184,6 @@ const makeStyles = () =>
       lineHeight: 17,
       color: theme.colors.textSecondary,
     },
-    challengeProgressRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      marginTop: 4,
-    },
     challengeProgress: {
       fontSize: 12,
       fontWeight: '800',
@@ -197,8 +191,8 @@ const makeStyles = () =>
       fontVariant: ['tabular-nums'],
     },
     progressTrack: {
-      flex: 1,
       height: 8,
+      marginTop: 4,
       borderRadius: 4,
       backgroundColor: theme.colors.surfaceAlt,
       overflow: 'hidden',

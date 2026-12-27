@@ -809,6 +809,76 @@ describe('caducidad de la semana a los 7 días', () => {
   });
 });
 
+describe('margen de 3 días para terminar la semana', () => {
+  // Rutina de 5 días: el 5 se hace al octavo día (7 después del primero).
+  const late = [
+    makeLogOn('a1', 1, '2026-12-14'),
+    makeLogOn('a2', 2, '2026-12-15'),
+    makeLogOn('a3', 3, '2026-12-17'),
+    makeLogOn('a4', 4, '2026-12-18'),
+    makeLogOn('a5', 5, '2026-12-21'),
+  ];
+  const routine: WorkoutRoutine = {
+    id: 'r1',
+    name: 'Rutina',
+    days: makeDays(5),
+    isActive: true,
+    createdAt: 0,
+  };
+  const idsByBlock = (logs: WorkoutLog[]) =>
+    Object.values(groupLogsIntoWeekBlocks(logs)).map((b) => b.map((l) => l.id));
+
+  it('el día pendiente hecho al octavo día completa su semana', () => {
+    expect(idsByBlock(late)).toEqual([['a1', 'a2', 'a3', 'a4', 'a5']]);
+    const state = currentWeekDayState(routine, late, '2026-12-22');
+    expect(state.weekNumber).toBe(2);
+    expect(state.nextDay?.id).toBe('d1');
+  });
+
+  it('la semana siguiente empieza por el día 1 y cuenta su propio plazo', () => {
+    const logs = [
+      ...late,
+      makeLogOn('b1', 1, '2026-12-22'),
+      makeLogOn('b2', 2, '2026-12-23'),
+      makeLogOn('b5', 5, '2026-12-31'), // 9 días después de "b1"
+    ];
+    expect(idsByBlock(logs)[1]).toEqual(['b1', 'b2', 'b5']);
+  });
+
+  it('dentro del margen toca el día pendiente, y repetir uno abre semana', () => {
+    const logs = late.slice(0, 4);
+    expect(currentWeekDayState(routine, logs, '2026-12-21').nextDay?.id).toBe(
+      'd5'
+    );
+    expect(idsByBlock([...logs, makeLogOn('b1', 1, '2026-12-21')])[1]).toEqual([
+      'b1',
+    ]);
+  });
+
+  it('a los 10 días del primero caduca', () => {
+    const logs = late.slice(0, 4);
+    expect(currentWeekDayState(routine, logs, '2026-12-23').nextDay?.id).toBe(
+      'd5'
+    );
+    expect(currentWeekDayState(routine, logs, '2026-12-24').nextDay?.id).toBe(
+      'd1'
+    );
+    expect(idsByBlock([...logs, makeLogOn('a5', 5, '2026-12-24')])[1]).toEqual([
+      'a5',
+    ]);
+  });
+
+  it('deja mover a la semana anterior un día que cabe en el margen', () => {
+    const logs = [
+      ...late.slice(0, 4),
+      { ...late[4], startsNewWeek: true },
+      makeLogOn('b1', 1, '2026-12-22'),
+    ];
+    const plan = planWeekMove(logs, 'a5', 'prev', dayNumberOf);
+    expect(plan).not.toBeNull();
+  });
+});
+
 describe('progressChartWeeks', () => {
   const days = makeDays(2);
 

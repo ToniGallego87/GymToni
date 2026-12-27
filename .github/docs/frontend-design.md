@@ -175,6 +175,30 @@ No duplicar estos tríos: consumir siempre `theme.gradients.*`.
   con tinta clara en ambos temas; la variante centrada es una píldora de color.
 - **`WhatsNewModal`** — novedades tras actualizar (contenido en `data/changelog.ts`).
 
+## Listas: columnas fijas
+
+En una lista el ojo baja en vertical: si una pieza cambia de sitio o de tamaño
+de una fila a otra, se lee como un error. Regla: **la misma pieza empieza en la
+misma X y mide lo mismo en todas las filas**, y su posición no depende del
+contenido de otra.
+
+- **Barras de progreso:** solas en su renglón, a todo el ancho; el recuento va
+  debajo o en la línea del título. Nunca `flex: 1` junto a un texto de largo
+  variable: cada barra mediría distinto y no se podrían comparar
+  (`ChallengesModal`).
+- **Filas de píldoras y botones:** desde la izquierda, en orden fijo, cada una
+  en un hueco con `minWidth` para su dato más largo normal. Como mucho UNA pieza
+  de ancho libre ("Añadir" / "Añadida 4"), anclada al borde derecho
+  (`marginLeft: 'auto'`) y sin nada colocado respecto a ella
+  (`PublicRoutineCard`).
+- **Piezas opcionales** (un recuento que a veces no está): las últimas de su
+  grupo, o con el hueco reservado. Que falten no mueve a las demás.
+- **Cifras en columna:** `fontVariant: ['tabular-nums']`.
+- **Fantasmas de carga:** los mismos huecos que la fila real.
+- **Cómo comprobarlo:** la lista con datos dispares a la vez (0 y 12, "1 día" y
+  "16 ejercicios", con y sin el dato opcional, activo y sin activar), en
+  español e inglés. Con una sola fila, o todas iguales, el fallo no se ve.
+
 ## Iconografía
 
 - Set único: **MaterialCommunityIcons** (`@expo/vector-icons`).
@@ -208,3 +232,5 @@ No duplicar estos tríos: consumir siempre `theme.gradients.*`.
     texto grande en negrita.
 11. ¿Letra de menos de 11 px? → suelo de 11 (12 si el texto informa: un
     recuento, una hora, una unidad).
+12. ¿Filas o tarjetas que se repiten? → cada pieza en la misma X y con el mismo
+    ancho en todas, probado con datos dispares (ver "Listas: columnas fijas").

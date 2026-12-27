@@ -153,6 +153,13 @@ de carpeta (junctions) en su propio `.claude/`.
   entre series, ajuste de la persona), `ReportModal` (reportar rutina/perfil/comentario),
   `SignOutConfirmModal` (cerrar sesión, desde Perfil y Datos y nube) y
   `WeekDateConfirmModal` (fecha que parte o aísla una semana, desde el registro y el Detalle)
+- **Listas alineadas en columnas**: en filas o tarjetas que se repiten, la misma
+  pieza (barra, icono, botón, cifra) empieza en el mismo sitio y mide lo mismo
+  en todas, sea cual sea el texto de al lado. Nada de ancho variable (texto,
+  recuento, rótulo que cambia, pieza opcional) puede encoger ni empujar a otra:
+  barra de progreso sola en su renglón, hueco con `minWidth` para las cifras,
+  lo opcional al final y lo de ancho libre anclado a un borde. Detalle en
+  frontend-design.md → "Listas: columnas fijas"
 - Gráficas de barras: `BarChart`. Filtros de gráfica: `SegmentedFilter`
 - Nada de acciones escondidas tras long-press: si algo se puede hacer, tiene que
   verse (botón propio con su icono)

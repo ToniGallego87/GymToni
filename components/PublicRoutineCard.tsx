@@ -75,8 +75,10 @@ interface PublicRoutineCardProps {
  * Lo que se mira para elegir va a la vista: quién la hizo, cuántos días tiene y
  * su intensidad. Las series no van aparte: la píldora de intensidad ya sale de
  * ellas (eran dos señales para el mismo dato); siguen, con su explicación, en
- * la ficha pública. En el pie, "Añadir" lleva rótulo y contorno de oro: es la
- * única acción que cambia tus rutinas y pesaba lo mismo que el "me gusta".
+ * la ficha pública. En el pie, cada pieza tiene su sitio fijo en la lista (el
+ * "me gusta" no se mueve según lo ancho que sea "Añadir"). "Añadir" lleva
+ * rótulo y contorno de oro: es la única acción que cambia tus rutinas y pesaba
+ * lo mismo que el "me gusta".
  */
 export function PublicRoutineCard({
   item,
@@ -169,19 +171,32 @@ export function PublicRoutineCard({
         </Text>
       )}
 
-      {/* Pie: a la izquierda los datos (días y comentarios), a la derecha las
-          acciones, con "Añadir" al final, bajo el pulgar. */}
+      {/* Pie en columnas: días, "me gusta" y comentarios, cada uno en la misma
+          posición en todas las tarjetas, y "Añadir" (el único de ancho libre)
+          anclado a la derecha, bajo el pulgar. Lo que a veces falta
+          (comentarios) va el último para no correr a los demás. */}
       <View style={styles.footerRow}>
-        {days ? (
-          <StatBubble
-            icon="calendar-outline"
-            value={days}
-            label={days === 1 ? t('1 día') : t('{n} días', { n: days })}
-            explanation={daysExplanation()}
-          />
-        ) : loadingMeta ? (
-          <StatBubbleSkeleton />
-        ) : null}
+        <View style={styles.daysColumn}>
+          {days ? (
+            <StatBubble
+              icon="calendar-outline"
+              value={days}
+              label={days === 1 ? t('1 día') : t('{n} días', { n: days })}
+              explanation={daysExplanation()}
+            />
+          ) : loadingMeta ? (
+            <StatBubbleSkeleton />
+          ) : null}
+        </View>
+        {item.likes !== undefined && !!onToggleLike && (
+          <View style={styles.likeColumn}>
+            <LikeButton
+              likes={item.likes}
+              liked={!!item.liked_by_me}
+              onPress={onToggleLike}
+            />
+          </View>
+        )}
         {!!item.comments && (
           <StatBubble
             icon="comment-outline"
@@ -193,20 +208,13 @@ export function PublicRoutineCard({
             }
           />
         )}
-        <View style={styles.footerSpacer} />
-        {item.likes !== undefined && !!onToggleLike && (
-          <LikeButton
-            likes={item.likes}
-            liked={!!item.liked_by_me}
-            onPress={onToggleLike}
-          />
-        )}
         <SaveRoutineButton
           saved={saved}
           busy={savingBusy}
           onPress={onSave}
           count={item.saves}
           compactLabel
+          style={styles.saveAnchor}
         />
       </View>
     </Pressable>
@@ -231,9 +239,12 @@ export function PublicRoutineCardSkeleton() {
       </View>
       <View style={[styles.ghost, styles.ghostLine]} />
       <View style={styles.footerRow}>
-        <StatBubbleSkeleton />
-        <View style={styles.footerSpacer} />
-        <StatBubbleSkeleton />
+        <View style={styles.daysColumn}>
+          <StatBubbleSkeleton />
+        </View>
+        <View style={styles.likeColumn}>
+          <StatBubbleSkeleton />
+        </View>
         <StatBubbleSkeleton style={styles.ghostSave} />
       </View>
     </View>
@@ -262,7 +273,11 @@ const makeStyles = () =>
     },
     titleWrap: { flex: 1, minWidth: 0, gap: 1 },
     footerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    footerSpacer: { flex: 1 },
+    // Ancho reservado para el dato más largo normal (días: una cifra; "me
+    // gusta": dos), para que lo de al lado no cambie de sitio entre tarjetas.
+    daysColumn: { minWidth: 54, alignItems: 'flex-start' },
+    likeColumn: { minWidth: 63, alignItems: 'flex-start' },
+    saveAnchor: { marginLeft: 'auto' },
     routineName: {
       color: theme.colors.text,
       fontSize: 18,
@@ -290,7 +305,7 @@ const makeStyles = () =>
     ghostTitle: { height: 16, width: '70%' },
     ghostAuthor: { height: 11, width: '35%', marginTop: 6 },
     ghostLine: { height: 12, width: '85%' },
-    ghostSave: { width: 92 },
+    ghostSave: { width: 92, marginLeft: 'auto' },
   });
 
 let styles = makeStyles();

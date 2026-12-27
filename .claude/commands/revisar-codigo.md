@@ -82,7 +82,8 @@ Recorre los seis bloques. Ignora un punto que no aplique al cambio; no lo rellen
   `AppModal`/`ConfirmModal`/`Button`/`Avatar`/`BarChart`/`SegmentedFilter`/`OptionToggle`/
   `ValueStepper`, título por la prop `icon` de `GlassTopBar`, separación con
   `useGlassTopBarHeight` + `GLASS_TOP_BAR_CONTENT_GAP`, nada escondido tras un long-press, scroll
-  vertical que cede el gesto horizontal al pager. Antes de dar por buena una pieza nueva, busca si
+  vertical que cede el gesto horizontal al pager, listas en columnas fijas (`frontend-design.md` →
+  "Listas: columnas fijas"). Antes de dar por buena una pieza nueva, busca si
   ya existe en `components/`.
 - **Navegación**: pantalla nueva = variante del `Screen` en `app/App.tsx` + su caso en el
   `BackHandler`, con el mismo destino que su "Volver" en pantalla. Nada de react-navigation ni de
