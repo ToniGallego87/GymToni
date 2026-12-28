@@ -183,8 +183,7 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
     `react-native-view-shot` (captura para el revelado del tema y el póster/vídeo
     de logros; no pinta nada).
   - Dibujo de bajo nivel: `react-native-svg` (iconos), `react-native-qrcode-svg`
-    (QR de compartir rutina). `expo-linear-gradient` ya no se usa: sigue
-    instalada mientras se decide si el rediseño se queda.
+    (QR de compartir rutina).
   - Capacidades del sistema: los módulos `expo-*` (SQLite, archivos, imágenes,
     notificaciones, compartir, enlaces…).
   - Almacenamiento clave/valor: `@react-native-async-storage/async-storage`.

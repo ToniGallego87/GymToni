@@ -38,7 +38,8 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
 - **Contraste del modo claro** revisado: el texto da al menos 4,5:1.
 - **Piezas:** `AppText`, `PressScale`, `DayIconTile` y `lib/fonts.ts` nuevas;
   `GradientFill` pasa a `CardTint` y `GradientCtaButton` a `CtaButton`;
-  `theme.gradients` desaparece; prop `tone` en las piezas compartidas.
+  `theme.gradients` desaparece; prop `tone` en las piezas compartidas. Fuera la
+  dependencia `expo-linear-gradient`, ya sin uso.
 
 ### Arquitectura
 

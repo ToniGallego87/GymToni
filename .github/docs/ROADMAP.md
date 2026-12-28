@@ -21,6 +21,20 @@ aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
 
+- [ ] **[Bug] Última palabra escondida con la letra del sistema grande** — en
+      Android, un texto que llena el renglón al píxel exacto puede perder la
+      última palabra. Visto una vez: la frase del descanso en Configuración se
+      quedó sin "(hasta 5:00)", con Android 16 y la letra al 150 %. Causa
+      probable, sin confirmar: React Native redondea el ancho 1 px al medir y,
+      al pintar, la palabra baja a una línea sin sitio. No lo arreglan
+      `useBoundsForWidth=false` en `styles.xml` ni
+      `textBreakStrategy="simple"` en `AppText` (probados el 2026-12-27).
+      Por probar: un margen mínimo a la derecha en `AppText`.
+      **Por qué:** quien usa letra grande es quien más necesita leer la frase
+      entera, y puede pasar en cualquier pantalla.
+      **Archivos:** `components/AppText.tsx`,
+      `features/workout/SettingsScreen.tsx:222`.
+      **Esfuerzo:** medio.
 - [ ] **[iOS] Vibración en un iPhone de verdad** — hecho en código
       (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
       con `expo-haptics`; teclado con `automaticallyAdjustKeyboardInsets` en
