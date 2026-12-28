@@ -28,7 +28,7 @@ interface SaveRoutineButtonProps {
    */
   count?: number;
   /**
-   * Rótulo corto ("Añadir" / "Añadida") con contorno de oro: la tarjeta del
+   * Rótulo corto ("Añadir" / "Añadida") con tinte de oro: la tarjeta del
    * tablón, donde añadir es la acción que importa y no debe pesar lo mismo
    * que el "me gusta".
    */
@@ -294,6 +294,7 @@ export function RoutineOriginPill({
   copied = false,
   ownerId,
   onOpenProfile,
+  onGold = false,
   style,
 }: {
   author?: string;
@@ -301,6 +302,8 @@ export function RoutineOriginPill({
   /** Autor de la rutina; sin él la marca no puede llevar a ningún sitio. */
   ownerId?: string;
   onOpenProfile?: (userId: string, name: string) => void;
+  /** Dentro de una tarjeta de oro: velo y tinta. */
+  onGold?: boolean;
   style?: ViewStyle;
 }) {
   const name = author?.trim() || t('Anónimo');
@@ -308,35 +311,39 @@ export function RoutineOriginPill({
     ? t('Copiada de {name}', { name })
     : t('De {name}', { name });
   const canOpen = !!ownerId && !!onOpenProfile;
+  const ink = onGold ? theme.colors.onGold : theme.colors.textSecondary;
 
   const content = (
     <>
       <MaterialCommunityIcons
         name={copied ? 'content-copy' : 'account-arrow-right-outline'}
         size={13}
-        color={theme.colors.textSecondary}
+        color={ink}
       />
-      <Text style={styles.originText} numberOfLines={1}>
+      <Text style={[styles.originText, { color: ink }]} numberOfLines={1}>
         {label}
       </Text>
       {canOpen && (
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={15}
-          color={theme.colors.textSecondary}
-        />
+        <MaterialCommunityIcons name="chevron-right" size={15} color={ink} />
       )}
     </>
   );
 
   if (!canOpen) {
-    return <View style={[styles.originPill, style]}>{content}</View>;
+    return (
+      <View
+        style={[styles.originPill, onGold && styles.originPillOnGold, style]}
+      >
+        {content}
+      </View>
+    );
   }
 
   return (
     <Pressable
       style={({ pressed }) => [
         styles.originPill,
+        onGold && styles.originPillOnGold,
         pressed && styles.pressed,
         style,
       ]}
@@ -362,9 +369,8 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surfaceAlt,
     },
     buttonSaved: { backgroundColor: theme.colors.primaryMuted },
-    // Sin añadir, en la tarjeta del tablón: contorno de oro (la acción), sin
-    // relleno; añadida pasa al velo de `buttonSaved`. El borde se resta del
-    // padding para que no cambie de alto entre los dos estados.
+    // Sin añadir, en la tarjeta del tablón: tinte de oro (la acción). El borde
+    // transparente se resta del padding para que no cambie de alto.
     buttonCta: {
       backgroundColor: theme.colors.primaryMuted,
       borderWidth: 1,
@@ -400,8 +406,8 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.surfaceAlt,
     },
+    originPillOnGold: { backgroundColor: theme.colors.onGoldVeil },
     originText: {
-      color: theme.colors.textSecondary,
       fontSize: 12,
       fontWeight: '600',
     },

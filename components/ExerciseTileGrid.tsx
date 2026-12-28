@@ -196,8 +196,8 @@ export interface ExerciseTileEvolution {
 
 /**
  * Los ejercicios de un día como cuadrícula de casillas (el mismo dibujo que
- * las opciones del perfil): nombre arriba, el GIF entero en medio y series x
- * reps debajo, en gris y pequeño. Lo usan la ficha de la rutina propia, la de
+ * la ruleta del registro): la placa blanca con el GIF entero arriba y debajo el
+ * nombre y series x reps, en gris y pequeño. Lo usan la ficha de la rutina propia, la de
  * una rutina de la comunidad y "Nueva rutina", para que un día se vea igual en
  * todas.
  *
@@ -290,13 +290,6 @@ export function ExerciseTileGrid({
                 : undefined;
             return (
               <View key={exercise.id} style={[styles.tile, styles.tileFlex]}>
-                {openEvolution ? (
-                  <EvolutionLink name={exercise.name} onPress={openEvolution}>
-                    <TileName name={exercise.name} />
-                  </EvolutionLink>
-                ) : (
-                  <TileName name={exercise.name} />
-                )}
                 {exercise.catalogId ? (
                   <View style={styles.gifWrap}>
                     <ExerciseGifButton
@@ -308,6 +301,13 @@ export function ExerciseTileGrid({
                   </View>
                 ) : (
                   <GifPlaceholder />
+                )}
+                {openEvolution ? (
+                  <EvolutionLink name={exercise.name} onPress={openEvolution}>
+                    <TileName name={exercise.name} />
+                  </EvolutionLink>
+                ) : (
+                  <TileName name={exercise.name} />
                 )}
                 {openEvolution ? (
                   <EvolutionLink
@@ -400,15 +400,15 @@ function TileSets({ exercise }: { exercise: ExerciseTile }) {
   );
 }
 
-// Sin GIF asignado: una mancuerna tenue en el mismo hueco, para que los nombres
-// queden a la misma altura. Un punto suelto en una caja vacía parecía un fallo.
+// Sin GIF asignado: la misma placa blanca con una mancuerna tenue, como en la
+// ruleta, para que los nombres queden a la misma altura.
 function GifPlaceholder() {
   return (
     <View style={styles.gifPlaceholder}>
       <MaterialCommunityIcons
         name="dumbbell"
         size={30}
-        color={theme.colors.textSecondary}
+        color={theme.colors.onGold}
         style={styles.placeholderIcon}
       />
     </View>
@@ -1124,8 +1124,8 @@ function EditableTile({
         accessibilityRole="button"
         accessibilityLabel={t('Editar {name}', { name })}
       >
-        <TileName name={exercise.name} />
         <TileThumb catalogId={exercise.catalogId} />
+        <TileName name={exercise.name} />
         <TileSets exercise={exercise} />
       </Pressable>
       <View style={styles.actions}>
@@ -1184,12 +1184,7 @@ function AddTile({ onPress }: { onPress: () => void }) {
     >
       <View style={{ height: HANDLE_HEIGHT }} />
       <View style={styles.tileBody}>
-        <View style={styles.nameBox}>
-          <Text style={styles.addLabel} numberOfLines={NAME_LINES}>
-            {t('Añadir ejercicio')}
-          </Text>
-        </View>
-        <View style={styles.gifPlaceholder}>
+        <View style={styles.addPlate}>
           <View style={styles.addCircle}>
             <MaterialCommunityIcons
               name="plus"
@@ -1197,6 +1192,11 @@ function AddTile({ onPress }: { onPress: () => void }) {
               color={theme.colors.onGold}
             />
           </View>
+        </View>
+        <View style={styles.nameBox}>
+          <Text style={styles.addLabel} numberOfLines={NAME_LINES}>
+            {t('Añadir ejercicio')}
+          </Text>
         </View>
         <Text style={styles.sets}> </Text>
       </View>
@@ -1443,7 +1443,7 @@ const makeStyles = () =>
       aspectRatio: 1,
       borderRadius: theme.borderRadius.sm,
       overflow: 'hidden',
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.gifPlate,
     },
     // Sobrescribe el cuadro fijo de 34 px del botón: aquí llena `gifWrap`
     // entero. `width`/`height` explícitos: el botón trae 34 x 34 fijos y en
@@ -1464,9 +1464,17 @@ const makeStyles = () =>
       aspectRatio: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      borderRadius: theme.borderRadius.sm,
+      backgroundColor: theme.colors.gifPlate,
+    },
+    addPlate: {
+      width: '100%',
+      aspectRatio: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     placeholderIcon: {
-      opacity: 0.45,
+      opacity: 0.25,
     },
     nameBox: {
       width: '100%',

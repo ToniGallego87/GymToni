@@ -33,7 +33,7 @@ interface ExerciseResultDisplayProps {
   onAssignGif?: (catalogId: string) => void;
   // Abre la evolución de este ejercicio (gráfica de progreso) preseleccionado.
   onOpenProgress?: () => void;
-  // Ejercicio ADICIONAL (no es del día, lib/extraExercises): borde azul y una
+  // Ejercicio ADICIONAL (no es del día, lib/extraExercises): tinte azul y una
   // marca bajo el nombre. No trae comparación (no se compara con nada).
   extra?: boolean;
   // Carga con la que se puntúan las series (`exerciseLoad`): la misma del % de
@@ -154,8 +154,12 @@ export function ExerciseResultDisplay({
     : t('Anterior');
 
   return (
-    <View style={[styles.container, extra && styles.containerExtra]}>
-      {isDetail && <CardTint accent={accent} />}
+    <View style={styles.container}>
+      {extra ? (
+        <CardTint accent={theme.colors.emoji_blue} />
+      ) : (
+        isDetail && <CardTint accent={accent} />
+      )}
 
       {/* Cabecera: nombre del ejercicio + objetivo y mejora a la derecha. */}
       <View style={styles.header}>
@@ -322,10 +326,6 @@ const makeStyles = () =>
       ...theme.shadow.soft,
     },
 
-    containerExtra: {
-      borderWidth: 2,
-      borderColor: theme.colors.emoji_blue,
-    },
     extraTag: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -159,10 +159,7 @@ export function Toast({
         />
         {celebrate && <ConfettiBurst />}
         {/* Región viva: TalkBack lee el aviso al salir ("Récord"…). */}
-        <View
-          style={[styles.centerCard, { borderColor: toneColor }]}
-          accessibilityLiveRegion="assertive"
-        >
+        <View style={styles.centerCard} accessibilityLiveRegion="assertive">
           {/* Sin el icono, que es un glifo: se leía antes que el texto. */}
           <View
             style={[styles.centerIcon, { backgroundColor: toneTint }]}

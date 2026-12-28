@@ -173,7 +173,6 @@ const makeStyles = () =>
       marginTop: 8,
       fontSize: 13,
       fontWeight: '700',
-      letterSpacing: 0.2,
       color: theme.colors.text,
       textAlign: 'center',
     },

@@ -42,9 +42,23 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   puntos de debajo pasan a una pista de tramos, uno por ejercicio, que se llena
   con sus series (desde 2 ejercicios; antes, 4). `WheelCard` y `ExerciseTrack`
   en `ExerciseTileGrid`, que pierde la prop `accent`, sin uso.
-- **Tarjeta de usuario del Perfil en oro**, con los colores de la hero de
-  fuerza. `LevelPill` gana `onGold` y `Button` la variante `ink`, para ir
-  encima de una tarjeta de oro.
+- **Colores de la hero en las tarjetas que mandan:** la de usuario (Perfil,
+  perfil público y Comunidad, con o sin cuenta), la del nivel en Logros, la
+  rutina de Inicio (en Rutinas y en su ficha) y el día que toca en Elige la
+  sesión. Para ir encima del oro: `Button` gana `ink` y `veil`, y `LevelPill`,
+  `RoutineIntensityPill`, `RoutineOriginPill` y `DayIconTile`, su versión.
+- **Ningún estado se marca ya con un contorno:** hoy en el calendario (casilla
+  teñida y número en píldora), la fecha y el icono elegidos, la serie que se
+  corrige (rellena de oro), el ejercicio adicional (tinte azul) y el día
+  siguiente de la semana. Nombre del ejercicio y peso corporal se escriben en un
+  campo hundido, sin raya debajo.
+- **Casillas de ejercicios** de una rutina con el dibujo de la ruleta: placa
+  blanca del GIF arriba y nombre debajo.
+- **"17 días entrenados" en Inicio** se cortaba con la letra del sistema grande:
+  baja a su propio renglón.
+- **Reglas del estilo por escrito y vigiladas:** "Receta para una pieza nueva" en
+  `frontend-design.md` y test `visualRules`, que falla con bordes de estado,
+  colores a mano, degradados o mayúsculas.
 - **Detalle de un día:** el nombre de un ejercicio de una sola línea queda
   centrado con su GIF.
 - **Última palabra escondida con la letra del sistema grande** (Android): la

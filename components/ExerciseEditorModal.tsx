@@ -454,11 +454,13 @@ const makeStyles = () =>
     headerNameWrap: {
       flex: 1,
       minWidth: 0,
-      borderBottomWidth: 1.5,
-      borderBottomColor: theme.colors.primaryLine,
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: theme.borderRadius.sm,
+      backgroundColor: theme.colors.inputBg,
     },
     // El nombre a tamaño de título (el mismo que el de `AppModal`): es lo
-    // que encabeza el popup. La raya dorada de debajo dice que se escribe.
+    // que encabeza el popup. El campo hundido dice que se escribe.
     headerName: {
       fontSize: 18,
       fontWeight: '700',

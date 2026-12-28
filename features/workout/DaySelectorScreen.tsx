@@ -278,13 +278,12 @@ export function DaySelectorScreen({
                 opensMenu ? t('Ver lo que hiciste o repetirlo') : undefined
               }
             >
-              {isNext && <CardTint accent={theme.colors.primaryLine} />}
               {/* Ya hecho: se atenúa el contenido, no la tarjeta entera. Apagar
                   la caja es el lenguaje de "bloqueado" y aquí se puede tocar. */}
               <DayIconTile
                 emoji={day.emoji}
                 name={day.name}
-                state={isNext ? 'next' : undefined}
+                state={isNext ? 'onGold' : undefined}
                 style={isDone && styles.doneDimmed}
               />
               <View style={styles.dayContent}>
@@ -317,7 +316,11 @@ export function DaySelectorScreen({
                 </View>
                 <FitText
                   key={day.name}
-                  style={[styles.dayName, isDone && styles.dayNameDone]}
+                  style={[
+                    styles.dayName,
+                    isDone && styles.dayNameDone,
+                    isNext && styles.dayInkNext,
+                  ]}
                   minFontSize={12}
                 >
                   {getDisplayDayName(day.name)}
@@ -340,7 +343,12 @@ export function DaySelectorScreen({
                     </Text>
                   </View>
                 ) : (
-                  <Text style={styles.dayMeta}>
+                  <Text
+                    style={[
+                      styles.dayMeta,
+                      isNext && [styles.dayInkNext, styles.daySoftNext],
+                    ]}
+                  >
                     {exerciseCountText(day.exercises.length)}
                   </Text>
                 )}
@@ -500,11 +508,16 @@ const makeStyles = () =>
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
-    // El día que toca: aro dorado + relleno de acento, el mismo tratamiento que
-    // "hoy" en el historial de Inicio y la semana en curso.
+    // El día que toca: la única tarjeta de oro de la lista, con todo en tinta,
+    // como la hero de Inicio que lo propone.
     dayCardNext: {
-      borderWidth: 2,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryFill,
+    },
+    dayInkNext: {
+      color: theme.colors.onGold,
+    },
+    daySoftNext: {
+      opacity: 0.75,
     },
     // Ya entrenado esta semana: se atenúan el icono y el nombre, no la tarjeta
     // (apagarla entera se leía como "desactivada", y se puede tocar).
@@ -670,7 +683,7 @@ const makeStyles = () =>
     // La ceja del día que toca va en oro: es la única palabra de la pantalla
     // que responde a la pregunta con la que se entra ("¿cuál me toca?").
     dayEyebrowNext: {
-      color: theme.colors.primary,
+      color: theme.colors.onGold,
     },
   });
 

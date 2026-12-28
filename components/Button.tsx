@@ -13,8 +13,10 @@ import { theme } from '@lib/theme';
 interface ButtonProps {
   title: string;
   onPress: (event: GestureResponderEvent) => void;
-  /** `ink`: el principal cuando va encima de una tarjeta de oro. */
-  variant?: 'primary' | 'secondary' | 'danger' | 'ink';
+  /**
+   * Encima de una tarjeta de oro: `ink` es el principal y `veil` el secundario.
+   */
+  variant?: 'primary' | 'secondary' | 'danger' | 'ink' | 'veil';
   disabled?: boolean;
   style?: ViewStyle;
   size?: 'small' | 'medium' | 'large';
@@ -28,7 +30,11 @@ export function Button({
   style,
   size = 'medium',
 }: ButtonProps) {
+  const onGold = variant === 'ink' || variant === 'veil';
+
   const getBackgroundColor = () => {
+    if (variant === 'veil' || (onGold && disabled))
+      return theme.colors.onGoldVeil;
     if (disabled) return theme.colors.surfaceAlt;
     if (variant === 'secondary') return theme.colors.surfaceAlt;
     if (variant === 'danger') return theme.colors.error;
@@ -37,6 +43,7 @@ export function Button({
   };
 
   const getTextColor = () => {
+    if (variant === 'veil' || (onGold && disabled)) return theme.colors.onGold;
     if (disabled) return theme.colors.textMuted;
     if (variant === 'secondary') return theme.colors.text;
     // Cada relleno tiene su tinta (ver theme.ts).

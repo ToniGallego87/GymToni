@@ -848,7 +848,7 @@ export function CommunityScreen({
           <MaterialCommunityIcons
             name="account-plus-outline"
             size={30}
-            color={theme.colors.primary}
+            color={theme.colors.onGold}
           />
           <View style={styles.meInfo}>
             <Text style={styles.meName}>{t('Sin cuenta')}</Text>
@@ -861,7 +861,7 @@ export function CommunityScreen({
           <Button
             title={t('Iniciar sesión')}
             onPress={onOpenAccount}
-            variant="primary"
+            variant="ink"
             size="small"
           />
         </View>
@@ -1032,7 +1032,6 @@ export function CommunityScreen({
                   style={({ pressed }) => [
                     styles.filterChip,
                     activeChip && {
-                      borderColor: tone,
                       backgroundColor:
                         option.id === 'all'
                           ? theme.colors.primaryMuted
@@ -1345,35 +1344,43 @@ const makeStyles = () =>
     headerGap: { gap: 12, marginBottom: 12 },
     separator: { height: 12 },
     // Tu tarjeta: foto, nombre y los dos contadores, que son los caminos a las
-    // listas de seguidores y seguidos.
+    // listas de seguidores y seguidos. Es identidad, así que va en el oro
+    // relleno de la de Perfil, con todo en tinta.
     meCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
       padding: 12,
       borderRadius: theme.borderRadius.md,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.primaryFill,
       overflow: 'hidden',
     },
     meInfo: { flex: 1, minWidth: 0 },
     meName: {
-      color: theme.colors.text,
+      color: theme.colors.onGold,
       fontSize: 16,
       fontWeight: '700',
       lineHeight: 21,
     },
-    meHint: { color: theme.colors.textMuted, fontSize: 12, marginTop: 1 },
+    meHint: {
+      color: theme.colors.onGold,
+      opacity: 0.75,
+      fontSize: 12,
+      fontWeight: '500',
+      marginTop: 1,
+    },
     // Dos líneas caben: la invitación dice las tres cosas que da la cuenta.
     noAccountHint: {
-      color: theme.colors.textSecondary,
+      color: theme.colors.onGold,
+      opacity: 0.75,
       fontSize: 12,
+      fontWeight: '500',
       lineHeight: 16,
       marginTop: 2,
     },
     meCount: { alignItems: 'center', minWidth: 54 },
-    // "+N" de seguidores nuevos, en la esquina del contador.
+    // "+N" de seguidores nuevos, en la esquina del contador: sobre el oro, en
+    // tinta con la cifra en oro.
     newBadge: {
       position: 'absolute',
       top: -6,
@@ -1384,22 +1391,26 @@ const makeStyles = () =>
       borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.primaryFill,
+      backgroundColor: theme.colors.onGold,
     },
     newBadgeText: {
-      color: theme.colors.onGold,
+      color: theme.colors.primaryFill,
       fontSize: 11,
       fontWeight: '700',
     },
     meCountValue: {
-      color: theme.colors.primary,
+      color: theme.colors.onGold,
       fontSize: 17,
       fontWeight: '700',
       lineHeight: 21,
     },
-    meCountLabel: { color: theme.colors.textMuted, fontSize: 11 },
-    // Novedades: tarjeta neutra con borde de oro (no relleno: el oro macizo
-    // es de la acción primaria) y una fila por rutina.
+    meCountLabel: {
+      color: theme.colors.onGold,
+      opacity: 0.75,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    // Novedades: tinte de oro (el relleno macizo es de tu tarjeta, arriba) y una fila por rutina.
     newsCard: {
       borderRadius: theme.borderRadius.md,
       overflow: 'hidden',
@@ -1503,7 +1514,7 @@ const makeStyles = () =>
       lineHeight: 17,
     },
     // Filtro de intensidad: rótulo + chips, no un segundo raíl segmentado.
-    // El activo toma el color de su tramo (contorno y velo), como la píldora.
+    // El activo toma el color de su tramo (tinte), como la píldora.
     filterGroup: { gap: 8 },
     filterChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     filterChip: {
@@ -1517,7 +1528,7 @@ const makeStyles = () =>
       borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
-    filterChipText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.1 },
+    filterChipText: { fontSize: 13, fontWeight: '700' },
     // Raíl de pestañas + botones de buscar e intensidad en la misma línea.
     railRow: {
       flexDirection: 'row',
@@ -1538,7 +1549,7 @@ const makeStyles = () =>
       borderColor: theme.colors.cardBorder,
     },
     railButtonActive: {
-      borderColor: theme.colors.primaryLine,
+      borderColor: 'transparent',
       backgroundColor: theme.colors.primaryMuted,
     },
     // Punto de "hay un filtro puesto" sobre el icono, del color del tramo.

@@ -427,8 +427,12 @@ export function ExerciseInputField({
   const keyboardAccessory = Platform.OS === 'ios' ? accessoryId : undefined;
 
   // Al completarse (todas las series hechas) la tarjeta se tiñe de verde para
-  // marcarla como terminada.
-  const cardAccent = isMaxSetsReached ? theme.colors.success : accent;
+  // marcarla como terminada; la de un adicional en curso, de azul.
+  const cardAccent = isMaxSetsReached
+    ? theme.colors.success
+    : extra
+    ? theme.colors.emoji_blue
+    : accent;
   // Tinta de iconos y series: `accent` es una línea neutra, no se leería.
   const cardInk = isMaxSetsReached ? theme.colors.success : theme.colors.text;
 
@@ -742,7 +746,12 @@ export function ExerciseInputField({
           const isRecord = !!recordSetIndexes?.has(idx);
           const isExtraSet = !!set.extra && !isRecord;
           const setText = formatParsedSet(set, isTimeBased);
-          const ink = isRecord ? theme.colors.background : cardInk;
+          const isBeingEdited = idx === editingIndex;
+          const ink = isBeingEdited
+            ? theme.colors.onGold
+            : isRecord
+            ? theme.colors.background
+            : cardInk;
           return (
             <Animated.View
               key={idx}
@@ -752,9 +761,7 @@ export function ExerciseInputField({
               style={styles.serieTagWrap}
             >
               <Pressable
-                onPress={() =>
-                  idx === editingIndex ? endEdit() : startEdit(idx)
-                }
+                onPress={() => (isBeingEdited ? endEdit() : startEdit(idx))}
                 style={({ pressed }) => [
                   styles.serieTag,
                   // Récord en blanco (tinta invertida), no en dorado: el
@@ -771,11 +778,11 @@ export function ExerciseInputField({
                           ? theme.colors.successMuted
                           : theme.colors.surfaceAlt,
                       },
-                  idx === editingIndex && styles.serieTagEditing,
+                  isBeingEdited && styles.serieTagEditing,
                   pressed && styles.buttonPressed,
                 ]}
                 accessibilityRole="button"
-                accessibilityState={{ selected: idx === editingIndex }}
+                accessibilityState={{ selected: isBeingEdited }}
                 accessibilityLabel={
                   isSkippedSet(set)
                     ? t('Serie saltada')
@@ -828,11 +835,9 @@ export function ExerciseInputField({
                   name="close-circle"
                   size={SERIE_REMOVE_SIZE}
                   color={
-                    isRecord
-                      ? theme.colors.background
-                      : isExtraSet
-                      ? cardInk
-                      : theme.colors.white
+                    isBeingEdited || isRecord || isExtraSet
+                      ? ink
+                      : theme.colors.text
                   }
                 />
               </Pressable>
@@ -1461,7 +1466,6 @@ export function ExerciseInputField({
           />
         </LayoutAnimationConfig>
       </Animated.View>
-      {extra && <View pointerEvents="none" style={styles.extraRing} />}
     </View>
   );
 }
@@ -1528,17 +1532,6 @@ const makeStyles = () =>
       padding: 16,
       overflow: 'hidden',
       ...theme.shadow.soft,
-    },
-    // Anillo azul del adicional, por dentro del borde de oro.
-    extraRing: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      borderWidth: 3,
-      borderColor: theme.colors.emoji_blue,
-      borderRadius: theme.borderRadius.lg,
     },
 
     // Cabecera: la vez anterior a la izquierda y el ⋯ a la derecha, arriba los
@@ -1610,14 +1603,15 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    // La que se está corrigiendo: con el contorno de lo elegido.
+    // La que se está corrigiendo: rellena de oro, como todo lo elegido. Va
+    // después de `serieTagExtra` en el estilo, así que le quita su trazo.
     serieTagEditing: {
-      borderWidth: 2,
+      backgroundColor: theme.colors.primaryFill,
+      borderWidth: 0,
       borderStyle: 'solid',
-      borderColor: theme.colors.primaryLine,
-      paddingLeft: 9,
-      paddingRight: 20,
-      paddingVertical: 8,
+      paddingLeft: 11,
+      paddingRight: 22,
+      paddingVertical: 10,
     },
     // Serie extra: sin relleno y con contorno discontinuo del acento (el
     // `borderColor` lo pone quien la pinta): apuntada, pero aparte del plan.
@@ -1632,7 +1626,6 @@ const makeStyles = () =>
     serieTagText: {
       fontWeight: '700',
       fontSize: 15,
-      letterSpacing: 0.2,
     },
     improvementBadge: {
       paddingHorizontal: 12,

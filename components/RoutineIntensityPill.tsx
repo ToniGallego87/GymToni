@@ -39,19 +39,24 @@ const LEVELS: RoutineIntensity[] = ['soft', 'medium', 'hard'];
  */
 export function RoutineIntensityPill({
   level,
+  onGold = false,
   style,
 }: {
   level: RoutineIntensity;
+  /** Dentro de una tarjeta de oro: velo y tinta (el color no se leería). */
+  onGold?: boolean;
   style?: ViewStyle;
 }) {
-  const color = intensityColor(level);
+  const color = onGold ? theme.colors.onGold : intensityColor(level);
   const [open, setOpen] = useState(false);
   return (
     <>
       <Pressable
         style={({ pressed }) => [
           styles.pill,
-          { backgroundColor: color + '24' },
+          {
+            backgroundColor: onGold ? theme.colors.onGoldVeil : color + '24',
+          },
           pressed && styles.pressed,
           style,
         ]}

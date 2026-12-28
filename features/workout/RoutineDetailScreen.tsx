@@ -273,6 +273,15 @@ export function RoutineDetailScreen({
     ? state.selectedRoutineId
     : state.activeRoutineId;
   const isOnHome = currentRoutine.id === homeRoutineId;
+  // La ficha de la rutina de Inicio va en oro (como su tarjeta en Rutinas), así
+  // que todo lo de dentro cambia a tinta.
+  const infoInk = isOnHome ? theme.colors.onGold : theme.colors.text;
+  // "Pública" encendida: oro con tinta; sobre la ficha de oro, al revés.
+  const visibilityInk = !isPublic
+    ? infoInk
+    : isOnHome
+    ? theme.colors.primaryFill
+    : theme.colors.onGold;
   // La que entrenas ya es la de Inicio: solo se dice cuando no coinciden.
   const statusSubtitle = `${
     isOnHome && status !== 'active'
@@ -874,7 +883,6 @@ export function RoutineDetailScreen({
             <Pressable
               style={({ pressed }) => [
                 styles.infoEditChip,
-                styles.infoEditChipEditable,
                 pressed && styles.buttonPressed,
               ]}
               onPress={() => handleOpenDayModal(day.id)}
@@ -1031,14 +1039,21 @@ export function RoutineDetailScreen({
             y su visibilidad en Comunidad, como dos botones con su rótulo. En
             edición, tocarla abre el nombre y la descripción. */}
         <Pressable
-          style={styles.infoBlock}
+          style={[styles.infoBlock, isOnHome && styles.infoBlockGold]}
           onPress={handleOpenInfoModal}
           disabled={!showsEditableName}
         >
           <View style={styles.infoHead}>
-            <Text style={styles.infoName}>{currentRoutine.name}</Text>
+            <Text style={[styles.infoName, isOnHome && styles.inkOnGold]}>
+              {currentRoutine.name}
+            </Text>
             {showsEditableName && (
-              <View style={[styles.infoEditChip, styles.infoEditChipEditable]}>
+              <View
+                style={[
+                  styles.infoEditChip,
+                  isOnHome && styles.infoEditChipOnGold,
+                ]}
+              >
                 <MaterialCommunityIcons
                   name="pencil"
                   size={16}
@@ -1056,10 +1071,16 @@ export function RoutineDetailScreen({
               copied={!isLinked}
               ownerId={routineAuthorId(currentRoutine)}
               onOpenProfile={onOpenProfile}
+              onGold={isOnHome}
             />
           )}
           {!!currentRoutine.description && (
-            <Text style={styles.infoDescription}>
+            <Text
+              style={[
+                styles.infoDescription,
+                isOnHome && [styles.inkOnGold, styles.softOnGold],
+              ]}
+            >
               {currentRoutine.description}
             </Text>
           )}
@@ -1068,20 +1089,34 @@ export function RoutineDetailScreen({
               izquierda y la intensidad suelta a la derecha. La píldora de
               intensidad explica sus tramos al tocarla. */}
           <View style={styles.infoStats}>
-            <View style={styles.infoStat}>
-              <Text style={styles.infoStatValue}>{totalExercises}</Text>
+            <View style={[styles.infoStat, isOnHome && styles.infoStatOnGold]}>
               <Text
-                style={styles.infoStatLabel}
+                style={[styles.infoStatValue, isOnHome && styles.inkOnGold]}
+              >
+                {totalExercises}
+              </Text>
+              <Text
+                style={[
+                  styles.infoStatLabel,
+                  isOnHome && [styles.inkOnGold, styles.softOnGold],
+                ]}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.3}
               >
                 {t('ejercicios')}
               </Text>
             </View>
-            <View style={styles.infoStat}>
-              <Text style={styles.infoStatValue}>{totalSets}</Text>
+            <View style={[styles.infoStat, isOnHome && styles.infoStatOnGold]}>
               <Text
-                style={styles.infoStatLabel}
+                style={[styles.infoStatValue, isOnHome && styles.inkOnGold]}
+              >
+                {totalSets}
+              </Text>
+              <Text
+                style={[
+                  styles.infoStatLabel,
+                  isOnHome && [styles.inkOnGold, styles.softOnGold],
+                ]}
                 numberOfLines={2}
                 maxFontSizeMultiplier={1.3}
               >
@@ -1089,12 +1124,21 @@ export function RoutineDetailScreen({
               </Text>
             </View>
             {totalSets > 0 && (
-              <View style={styles.infoStat}>
+              <View
+                style={[styles.infoStat, isOnHome && styles.infoStatOnGold]}
+              >
                 <View style={styles.infoStatPillWrap}>
-                  <RoutineIntensityPill level={routineIntensity(totalSets)} />
+                  <RoutineIntensityPill
+                    level={routineIntensity(totalSets)}
+                    onGold={isOnHome}
+                    style={isOnHome ? styles.infoStatPillPlain : undefined}
+                  />
                 </View>
                 <Text
-                  style={styles.infoStatLabel}
+                  style={[
+                    styles.infoStatLabel,
+                    isOnHome && [styles.inkOnGold, styles.softOnGold],
+                  ]}
                   numberOfLines={1}
                   maxFontSizeMultiplier={1.3}
                 >
@@ -1115,6 +1159,7 @@ export function RoutineDetailScreen({
             <Pressable
               style={({ pressed }) => [
                 styles.infoAction,
+                isOnHome && styles.infoActionOnGold,
                 pressed && styles.buttonPressed,
               ]}
               onPress={() => setShowShareModal(true)}
@@ -1124,14 +1169,17 @@ export function RoutineDetailScreen({
               <MaterialCommunityIcons
                 name="share-variant"
                 size={18}
-                color={theme.colors.text}
+                color={infoInk}
               />
-              <Text style={styles.infoActionText}>{t('Enviar')}</Text>
+              <Text style={[styles.infoActionText, { color: infoInk }]}>
+                {t('Enviar')}
+              </Text>
             </Pressable>
             {isLinked && linkedSource && onOpenPublicRoutine && (
               <Pressable
                 style={({ pressed }) => [
                   styles.infoAction,
+                  isOnHome && styles.infoActionOnGold,
                   pressed && styles.buttonPressed,
                 ]}
                 onPress={() =>
@@ -1148,17 +1196,20 @@ export function RoutineDetailScreen({
                 <MaterialCommunityIcons
                   name="account-group"
                   size={18}
-                  color={theme.colors.text}
+                  color={infoInk}
                 />
                 {/* Media fila no da para "Ver en la comunidad": el rótulo
                     corto y la flecha dicen que lleva allí. */}
-                <Text style={styles.infoActionText} numberOfLines={1}>
+                <Text
+                  style={[styles.infoActionText, { color: infoInk }]}
+                  numberOfLines={1}
+                >
                   {t('Comunidad')}
                 </Text>
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={18}
-                  color={theme.colors.textSecondary}
+                  color={infoInk}
                   style={styles.infoActionChevron}
                 />
               </Pressable>
@@ -1167,7 +1218,9 @@ export function RoutineDetailScreen({
               <Pressable
                 style={({ pressed }) => [
                   styles.infoAction,
-                  isPublic && styles.infoActionOn,
+                  isOnHome && styles.infoActionOnGold,
+                  isPublic &&
+                    (isOnHome ? styles.infoActionInk : styles.infoActionOn),
                   pressed && styles.buttonPressed,
                 ]}
                 onPress={() => {
@@ -1185,14 +1238,9 @@ export function RoutineDetailScreen({
                 <MaterialCommunityIcons
                   name={isPublic ? 'earth' : 'eye-off-outline'}
                   size={18}
-                  color={isPublic ? theme.colors.onGold : theme.colors.text}
+                  color={visibilityInk}
                 />
-                <Text
-                  style={[
-                    styles.infoActionText,
-                    isPublic && styles.infoActionTextOn,
-                  ]}
-                >
+                <Text style={[styles.infoActionText, { color: visibilityInk }]}>
                   {isPublic ? t('Pública') : t('Privada')}
                 </Text>
               </Pressable>
@@ -1208,6 +1256,7 @@ export function RoutineDetailScreen({
               <Pressable
                 style={({ pressed }) => [
                   styles.infoAction,
+                  isOnHome && styles.infoActionOnGold,
                   pressed && styles.buttonPressed,
                 ]}
                 onPress={() =>
@@ -1240,9 +1289,11 @@ export function RoutineDetailScreen({
               <MaterialCommunityIcons
                 name="lock-outline"
                 size={14}
-                color={theme.colors.textSecondary}
+                color={isOnHome ? infoInk : theme.colors.textSecondary}
               />
-              <Text style={styles.closedNoteText}>
+              <Text
+                style={[styles.closedNoteText, isOnHome && styles.inkOnGold]}
+              >
                 {t(
                   'Rutina cerrada: el nombre y la descripción ya no se cambian. Los días y ejercicios, sí.'
                 )}
@@ -1751,9 +1802,8 @@ const makeStyles = () =>
       paddingHorizontal: theme.spacing.md,
       marginTop: 0,
     },
-    // Cabecera de la rutina: banner con fondo dorado tenue, insignia e "eyebrow".
-    // Deliberadamente distinto de las tarjetas de día (que son transparentes con
-    // borde izquierdo de acento) para que no se lea como un día más.
+    // Cabecera de la rutina. La que está en Inicio, rellena de oro con todo en
+    // tinta; las demás, tarjeta neutra.
     infoBlock: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.lg,
@@ -1764,6 +1814,24 @@ const makeStyles = () =>
       overflow: 'hidden',
       gap: 8,
       ...theme.shadow.soft,
+    },
+    infoBlockGold: {
+      backgroundColor: theme.colors.primaryFill,
+      borderRadius: theme.borderRadius.xl,
+      padding: 20,
+    },
+    inkOnGold: {
+      color: theme.colors.onGold,
+    },
+    softOnGold: {
+      opacity: 0.75,
+    },
+    infoStatOnGold: {
+      backgroundColor: theme.colors.onGoldVeil,
+    },
+    // Dentro de su casilla ya hay velo: la píldora va sin el suyo.
+    infoStatPillPlain: {
+      backgroundColor: 'transparent',
     },
     // Casillas de la semana: hundidas sobre la tarjeta (fondo de pantalla),
     // iguales de ancho, cifra en display y rótulo pequeño debajo.
@@ -1824,15 +1892,17 @@ const makeStyles = () =>
     },
     infoActionOn: {
       backgroundColor: theme.colors.primaryFill,
-      borderColor: theme.colors.primaryFillDark,
+    },
+    infoActionOnGold: {
+      backgroundColor: theme.colors.onGoldVeil,
+    },
+    infoActionInk: {
+      backgroundColor: theme.colors.onGold,
     },
     infoActionText: {
       fontSize: 14,
       fontWeight: '700',
       color: theme.colors.text,
-    },
-    infoActionTextOn: {
-      color: theme.colors.onGold,
     },
     infoActionTextHome: {
       color: theme.colors.primary,
@@ -1861,14 +1931,10 @@ const makeStyles = () =>
       borderRadius: 17,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-    },
-    // Editable = oro vivo con tinta oscura; bloqueada se queda neutra (candado).
-    infoEditChipEditable: {
       backgroundColor: theme.colors.primaryFill,
-      borderColor: theme.colors.primaryFillDark,
+    },
+    infoEditChipOnGold: {
+      backgroundColor: theme.colors.onGoldVeil,
     },
     closedNote: {
       flexDirection: 'row',

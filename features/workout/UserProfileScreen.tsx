@@ -625,7 +625,7 @@ export function UserProfileScreen({
                     sube al superar un reto y no se reintenta hasta el
                     siguiente), así que Perfil y esta pantalla enseñaban números
                     distintos a un toque de distancia. */}
-                {!!shownLevel && <LevelPill level={shownLevel} />}
+                {!!shownLevel && <LevelPill level={shownLevel} onGold />}
               </View>
               {isSelf && (
                 <Text style={styles.selfHint}>{t('Así te ve la gente')}</Text>
@@ -642,12 +642,12 @@ export function UserProfileScreen({
               <Button
                 title={t('Editar perfil')}
                 onPress={onOpenOwnProfile}
-                variant="secondary"
+                variant="ink"
               />
             )
           ) : isBlocked ? (
             <>
-              <Text style={styles.muted}>
+              <Text style={styles.bio}>
                 {t(
                   'Has bloqueado esta cuenta: no ves sus rutinas, comentarios ni actividad, y no puede seguirte ni comentar tus rutinas.'
                 )}
@@ -657,13 +657,13 @@ export function UserProfileScreen({
                   blocking === 'unblocking' ? t('Guardando…') : t('Desbloquear')
                 }
                 onPress={handleUnblock}
-                variant="secondary"
+                variant="veil"
                 disabled={blocking === 'unblocking'}
               />
             </>
           ) : following == null ? (
             // Hueco del alto del botón mientras no se sabe si ya le sigues: un
-            // "Seguir" en oro que en realidad haría unfollow es peor que esperar.
+            // "Seguir" que en realidad haría unfollow es peor que esperar.
             <View style={styles.followSkeleton} />
           ) : (
             <Button
@@ -675,7 +675,7 @@ export function UserProfileScreen({
                   : t('Seguir')
               }
               onPress={handleToggleFollow}
-              variant={following ? 'secondary' : 'primary'}
+              variant={following ? 'veil' : 'ink'}
               disabled={busyFollow}
             />
           )}
@@ -908,12 +908,10 @@ const makeStyles = () =>
     scroll: { flex: 1 },
     content: { paddingHorizontal: 16, gap: 12 },
     card: {
-      borderRadius: theme.borderRadius.lg,
+      borderRadius: theme.borderRadius.xl,
       overflow: 'hidden',
       padding: 20,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.primaryFill,
       gap: 12,
     },
     cardPressed: { opacity: 0.85 },
@@ -932,19 +930,20 @@ const makeStyles = () =>
       width: 92,
       height: 15,
       borderRadius: 4,
-      backgroundColor: theme.colors.border,
+      backgroundColor: theme.colors.onGoldVeil,
     },
     // Hueco del alto exacto de un Button `medium` (paddingVertical 12 + 12 +
     // lineHeight 20 = 44) mientras no se sabe si ya le sigues.
     followSkeleton: {
       height: 44,
-      borderRadius: theme.borderRadius.md,
-      backgroundColor: theme.colors.border,
+      borderRadius: theme.borderRadius.pill,
+      backgroundColor: theme.colors.onGoldVeil,
     },
     // "Así te ve la gente": solo en tu propio perfil, que no se sigue ni se
     // reporta y antes se quedaba sin decir que eras tú.
     selfHint: {
-      color: theme.colors.textMuted,
+      color: theme.colors.onGold,
+      opacity: 0.75,
       fontSize: 13,
       fontWeight: '500',
       marginTop: 6,
@@ -955,12 +954,14 @@ const makeStyles = () =>
       gap: 4,
     },
     followers: {
-      color: theme.colors.textMuted,
-      fontSize: 13,
+      color: theme.colors.onGold,
+      fontSize: 14,
+      fontWeight: '600',
       marginTop: 2,
     },
     bio: {
-      color: theme.colors.textSecondary,
+      color: theme.colors.onGold,
+      opacity: 0.85,
       fontSize: 14,
       lineHeight: 20,
     },

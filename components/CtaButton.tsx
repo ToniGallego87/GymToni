@@ -12,6 +12,8 @@ interface CtaButtonProps {
   onPress: () => void;
   /** Trabajando: no se puede pulsar y lo dice el lector de pantalla. */
   busy?: boolean;
+  /** Teñido en vez de relleno: cuando la vista ya tiene una tarjeta de oro. */
+  quiet?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -22,23 +24,21 @@ export function CtaButton({
   title,
   onPress,
   busy,
+  quiet = false,
   style,
 }: CtaButtonProps) {
+  const ink = quiet ? theme.colors.primary : theme.colors.onGold;
   return (
     <PressScale
-      style={[styles.button, style]}
+      style={[styles.button, quiet && styles.buttonQuiet, style]}
       onPress={onPress}
       disabled={busy}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!busy, busy }}
     >
-      <MaterialCommunityIcons
-        name={icon}
-        size={22}
-        color={theme.colors.onGold}
-      />
-      <Text style={styles.text}>{title}</Text>
+      <MaterialCommunityIcons name={icon} size={22} color={ink} />
+      <Text style={[styles.text, { color: ink }]}>{title}</Text>
     </PressScale>
   );
 }
@@ -56,8 +56,10 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryFill,
     },
+    buttonQuiet: {
+      backgroundColor: theme.colors.primaryMuted,
+    },
     text: {
-      color: theme.colors.onGold,
       fontSize: 18,
       fontWeight: '700',
       lineHeight: 24,

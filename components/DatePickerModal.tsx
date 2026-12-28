@@ -296,16 +296,14 @@ const makeStyles = () =>
     dayCellSelected: {
       backgroundColor: theme.colors.primaryFill,
     },
-    // Día original (el que tenía el entreno) mientras hay otro elegido: oro tenue
-    // con borde, para leerse como "de aquí venías".
+    // Día original (el que tenía el entreno) mientras hay otro elegido: oro
+    // tenue, para leerse como "de aquí venías".
     dayCellOriginal: {
       backgroundColor: theme.colors.primaryMuted,
-      borderWidth: 1.5,
-      borderColor: theme.colors.primaryLine,
     },
+    // Hoy: disco neutro. El oro es del elegido y de donde venía.
     dayCellToday: {
-      borderWidth: 1.5,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     dayText: {
       fontSize: 15,
@@ -328,7 +326,7 @@ const makeStyles = () =>
       width: 4,
       height: 4,
       borderRadius: 2,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryLine,
     },
     dayTextSelected: {
       color: theme.colors.onGold,

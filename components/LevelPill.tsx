@@ -344,7 +344,6 @@ const makeStyles = () =>
       fontSize: 13,
       fontWeight: '800',
       color: theme.colors.onGold,
-      letterSpacing: 0.3,
     },
     spark: {
       position: 'absolute',
@@ -364,7 +363,6 @@ const makeStyles = () =>
     text: {
       fontSize: 11,
       fontWeight: '700',
-      letterSpacing: 0.4,
       color: theme.colors.onGold,
     },
   });

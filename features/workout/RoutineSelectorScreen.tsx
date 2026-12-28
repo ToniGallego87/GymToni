@@ -174,6 +174,8 @@ export function RoutineSelectorScreen({
             icon="plus"
             title={t('Nueva rutina')}
             onPress={onCreateRoutine}
+            // Con rutinas ya hay una tarjeta de oro: el botón la acompaña.
+            quiet={routines.length > 0}
             style={styles.newRoutineCta}
           />
         )}
@@ -299,12 +301,18 @@ function RoutineCard({
           eliminar. Duplicar ya no vive aquí: está en el ⋯ de la ficha, con
           confirmación (un toque accidental creaba una rutina sin avisar). */}
       <View style={styles.headerRow}>
-        <Text style={styles.routineCardName} numberOfLines={2}>
+        <Text
+          style={[styles.routineCardName, isViewed && styles.inkOnGold]}
+          numberOfLines={2}
+        >
           {routine.name}
         </Text>
         <View style={styles.routineCardRight}>
           {totalSets > 0 && (
-            <RoutineIntensityPill level={routineIntensity(totalSets)} />
+            <RoutineIntensityPill
+              level={routineIntensity(totalSets)}
+              onGold={isViewed}
+            />
           )}
           {/* Eliminar estaba solo tras un long-press, sin nada que lo indicara. */}
           {!!onDelete && (
@@ -321,7 +329,7 @@ function RoutineCard({
               <MaterialCommunityIcons
                 name="trash-can-outline"
                 size={18}
-                color={theme.colors.error}
+                color={isViewed ? theme.colors.onGold : theme.colors.error}
               />
             </Pressable>
           )}
@@ -330,7 +338,13 @@ function RoutineCard({
 
       {/* Resumen, no el texto entero: la descripción completa está en la ficha. */}
       {!!routine.description && (
-        <Text style={styles.routineCardDesc} numberOfLines={1}>
+        <Text
+          style={[
+            styles.routineCardDesc,
+            isViewed && [styles.inkOnGold, styles.softOnGold],
+          ]}
+          numberOfLines={1}
+        >
           {routine.description}
         </Text>
       )}
@@ -340,11 +354,15 @@ function RoutineCard({
           el pulgar, y solo cuando NO es la de Inicio: si ya lo es, lo dice el
           propio texto. */}
       <View style={styles.metaRow}>
-        <Text style={styles.metaText} numberOfLines={2}>
+        <Text
+          style={[styles.metaText, isViewed && styles.inkOnGold]}
+          numberOfLines={2}
+        >
           <Text
             style={[
               styles.routineCardStatus,
               status === 'active' && styles.routineCardStatusActive,
+              isViewed && styles.inkOnGold,
             ]}
           >
             {isViewed ? `${statusLabel} · ${t('En Inicio')}` : statusLabel}
@@ -380,6 +398,7 @@ function RoutineCard({
             copied={!isLinked}
             ownerId={authorId}
             onOpenProfile={onOpenProfile}
+            onGold={isViewed}
           />
         </View>
       )}
@@ -417,15 +436,20 @@ const makeStyles = () =>
     routineCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      padding: 14,
+      padding: 16,
       marginBottom: 10,
-      borderWidth: 3,
-      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
+    // La de Inicio, rellena de oro: es la que manda en la lista.
     routineCardViewed: {
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryFill,
+    },
+    inkOnGold: {
+      color: theme.colors.onGold,
+    },
+    softOnGold: {
+      opacity: 0.75,
     },
     // Nombre y acciones de la rutina, alineados ARRIBA: centrados verticalmente
     // los iconos flotaban a media tarjeta, lejos de aquello a lo que se refieren.
@@ -479,7 +503,7 @@ const makeStyles = () =>
       gap: 8,
       flexWrap: 'wrap',
     },
-    // "Ver en Inicio": con borde, para que se lea como botón y no como adorno
+    // "Ver en Inicio": teñido, para que se lea como botón y no como adorno
     // del estado.
     routineCardHomeText: {
       fontSize: 13,
@@ -509,10 +533,6 @@ const makeStyles = () =>
       fontSize: 14,
       color: theme.colors.textSecondary,
     },
-    // "Nueva rutina": único CTA primario de la vista (CtaButton dorado,
-    // como "Crear rutina"/"Guardar"). Antes había además un segundo botón dorado
-    // ("Consultar detalles") que competía; ahora el detalle se abre tocando la
-    // tarjeta, así que este queda como único héroe.
     newRoutineCta: {
       marginTop: 4,
     },

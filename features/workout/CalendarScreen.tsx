@@ -12,7 +12,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  CardTint,
   OptionToggle,
   OptionToggleOption,
   StretchScrollView,
@@ -103,6 +102,48 @@ const weekLabel = (week: number) =>
   t('Sem {n}', { n: week }).replace(' ', '\u00A0');
 const cardioLabel = (minutes: number) => `${Math.round(minutes)}\u00A0min`;
 
+/**
+ * Número de la casilla. El de hoy va en una píldora: de oro si el día está
+ * vacío y, si ya tiene entreno, con los colores de su relleno invertidos
+ * (`ink` y `fill`), para que se vea sobre cualquiera de ellos.
+ */
+function DayNumber({
+  day,
+  today,
+  ink,
+  fill,
+}: {
+  day: number;
+  today: boolean;
+  /** Tinta y relleno de una casilla con entreno. */
+  ink?: string;
+  fill?: string;
+}) {
+  const number = (
+    <Text
+      style={[
+        styles.dayNumber,
+        !!ink && { color: ink },
+        today && { color: fill ?? theme.colors.onGold },
+      ]}
+      maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
+    >
+      {day}
+    </Text>
+  );
+  if (!today) return number;
+  return (
+    <View
+      style={[
+        styles.todayPill,
+        { backgroundColor: ink ?? theme.colors.primaryFill },
+      ]}
+    >
+      {number}
+    </View>
+  );
+}
+
 export function CalendarScreen({
   onSelectLog,
   onEditCardioOnly,
@@ -152,16 +193,11 @@ export function CalendarScreen({
     findDayInRoutines(state.routines, dayId);
 
   // Celda vacía (hoy o pasada) que se puede tocar para apuntar fuerza o
-  // cardio: borde discontinuo (`dayCellLoggable`) y un "+" tenue donde iría el
+  // cardio: casilla con fondo (`dayCellLoggable`) y un "+" tenue donde iría el
   // icono, para que se note que responde frente a las que no (futuro).
-  const renderLoggableEmpty = (dayNumber: number) => (
+  const renderLoggableEmpty = (dayNumber: number, today: boolean) => (
     <>
-      <Text
-        style={styles.dayNumber}
-        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
-      >
-        {dayNumber}
-      </Text>
+      <DayNumber day={dayNumber} today={today} />
       <View style={styles.dayIconSlot}>
         <MaterialCommunityIcons
           name="plus"
@@ -617,21 +653,18 @@ export function CalendarScreen({
                     styles.dayCell,
                     hasCardio && styles.dayCellCardio,
                     canLogCardio && styles.dayCellLoggable,
-                    dateKey === todayKey && styles.dayCellToday,
+                    !hasCardio && dateKey === todayKey && styles.dayCellToday,
                   ]}
                 >
                   {hasCardio ? (
                     <>
                       <View style={styles.dayHeaderRow}>
-                        <Text
-                          style={[
-                            styles.dayNumber,
-                            { color: theme.colors.onCardio },
-                          ]}
-                          maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
-                        >
-                          {dayNumber}
-                        </Text>
+                        <DayNumber
+                          day={dayNumber}
+                          today={dateKey === todayKey}
+                          ink={theme.colors.onCardio}
+                          fill={theme.colors.cardioFill}
+                        />
                       </View>
                       <View style={styles.dayIconSlot}>
                         <MaterialCommunityIcons
@@ -658,19 +691,9 @@ export function CalendarScreen({
                       </Text>
                     </>
                   ) : canLogCardio ? (
-                    renderLoggableEmpty(dayNumber)
+                    renderLoggableEmpty(dayNumber, dateKey === todayKey)
                   ) : (
-                    <>
-                      {dateKey === todayKey && (
-                        <CardTint accent={theme.colors.primaryLine} />
-                      )}
-                      <Text
-                        style={styles.dayNumber}
-                        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
-                      >
-                        {dayNumber}
-                      </Text>
-                    </>
+                    <DayNumber day={dayNumber} today={dateKey === todayKey} />
                   )}
                 </Pressable>
               );
@@ -749,19 +772,23 @@ export function CalendarScreen({
                       ? styles.dayCellTrained
                       : styles.dayCellOldRoutine),
                   canLogForgotten && styles.dayCellLoggable,
-                  dateKey === todayKey && styles.dayCellToday,
+                  !hasLogs && dateKey === todayKey && styles.dayCellToday,
                 ]}
               >
                 {hasLogs ? (
                   <>
                     {/* Cabecera: número de día (izq) + chip de rutina (der). */}
                     <View style={styles.dayHeaderRow}>
-                      <Text
-                        style={[styles.dayNumber, { color: dayInk }]}
-                        maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
-                      >
-                        {dayNumber}
-                      </Text>
+                      <DayNumber
+                        day={dayNumber}
+                        today={dateKey === todayKey}
+                        ink={dayInk}
+                        fill={
+                          isActiveRoutine && !isDeloadDay
+                            ? theme.colors.primaryFill
+                            : theme.colors.surface
+                        }
+                      />
                       {showRoutineChip && routineIndex >= 0 && (
                         <Text
                           style={[styles.dayRoutineChip, { color: dayInk }]}
@@ -803,19 +830,9 @@ export function CalendarScreen({
                     )}
                   </>
                 ) : canLogForgotten ? (
-                  renderLoggableEmpty(dayNumber)
+                  renderLoggableEmpty(dayNumber, dateKey === todayKey)
                 ) : (
-                  <>
-                    {dateKey === todayKey && (
-                      <CardTint accent={theme.colors.primaryLine} />
-                    )}
-                    <Text
-                      style={styles.dayNumber}
-                      maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
-                    >
-                      {dayNumber}
-                    </Text>
-                  </>
+                  <DayNumber day={dayNumber} today={dateKey === todayKey} />
                 )}
               </Pressable>
             );
@@ -1036,9 +1053,21 @@ const makeStyles = () =>
     dayCellLoggable: {
       backgroundColor: theme.colors.surface,
     },
+    // Hoy, aún sin entrenar: casilla teñida. Entrenado, manda su relleno; en los
+    // dos casos el número va en su píldora (`DayNumber`), sin contornos.
     dayCellToday: {
-      borderWidth: 2.5,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryMuted,
+    },
+    todayPill: {
+      minWidth: 22,
+      height: 20,
+      marginTop: -2,
+      marginLeft: -2,
+      paddingHorizontal: 5,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'flex-start',
     },
     // Cabecera del cell: número de día (izq) y chip de rutina (der) en una fila.
     dayHeaderRow: {
@@ -1062,7 +1091,6 @@ const makeStyles = () =>
     dayRoutineChip: {
       fontSize: 11,
       fontWeight: '700',
-      letterSpacing: 0.2,
       lineHeight: 13,
       textAlign: 'center',
       textAlignVertical: 'center',
@@ -1111,7 +1139,6 @@ const makeStyles = () =>
       overflow: 'hidden',
       fontSize: 11,
       fontWeight: '700',
-      letterSpacing: 0.2,
       lineHeight: 15,
     },
     // Rutina ya cerrada: el gris del chip de su celda.

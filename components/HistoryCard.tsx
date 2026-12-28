@@ -21,7 +21,7 @@ interface HistoryCardProps {
 
 /**
  * Marco de una tarjeta de historial (una sesión de un día): fondo, borde,
- * sombra y el resalte de "hoy". Compartido por la tarjeta de día de Inicio
+ * sombra y el tinte de "hoy". Compartido por la tarjeta de día de Inicio
  * (fuerza, un `HistoryCardRow`) y la de Cardio (un `HistoryCardRow` por
  * disciplina y, si hay más de una, `HistoryCardHeader` encima) para que dejen
  * de divergir en tamaño y trato visual.
@@ -44,7 +44,6 @@ export function HistoryCard({
     <Pressable
       style={({ pressed }: { pressed: boolean }) => [
         styles.card,
-        isToday && [styles.cardToday, { borderColor: todayAccent }],
         pressed && styles.cardPressed,
       ]}
       onPress={onPress}
@@ -135,9 +134,6 @@ const makeStyles = () =>
       justifyContent: 'center',
       overflow: 'hidden',
       ...theme.shadow.soft,
-    },
-    cardToday: {
-      borderWidth: 2,
     },
     cardPressed: {
       opacity: 0.8,

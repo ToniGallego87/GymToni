@@ -29,7 +29,7 @@ interface WeekDaysRowProps {
 
 /**
  * La semana en curso dibujada: un icono por día de la rutina, en oro lo hecho,
- * con aro dorado el que toca, anillo que se llena el de hoy a medias y apagado
+ * teñido el que toca, anillo que se llena el de hoy a medias y apagado
  * lo que falta. Responde "¿qué me queda?" sin leer nada. La pintan la cabecera
  * de la semana en Inicio y la de Elige la sesión: el mismo dato en dos
  * pantallas seguidas se dibuja igual para reconocerse sin volver a leerlo.
@@ -100,7 +100,7 @@ const makeStyles = () =>
       flexWrap: 'wrap',
       gap: DOT_GAP,
     },
-    // Pendiente: aro y fondo suaves pero legibles (con `border` a secas y el
+    // Pendiente: fondo suave pero legibles (con `border` a secas y el
     // icono en `textMuted` casi no se distinguía del fondo de la tarjeta).
     dot: {
       width: WEEK_DAY_DOT_SIZE,
@@ -114,9 +114,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.primaryFill,
     },
     dotNext: {
-      borderColor: theme.colors.primaryLine,
-      borderWidth: 2,
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.primaryMuted,
     },
   });
 

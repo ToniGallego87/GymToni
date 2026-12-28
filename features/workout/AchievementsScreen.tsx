@@ -125,13 +125,13 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
         {/* Cabecera: el nivel de la cuenta (lo permanente) con su barra hasta
             el siguiente, las dos cifras que lo forman y la regla de puntos. */}
         <View style={styles.summaryCard}>
-          {/* Misma letra y estrella que la píldora de nivel (LevelPill) de
-              fuera, a tamaño de titular: antes iba en la display y no casaba. */}
+          {/* Tarjeta de identidad: el mismo oro relleno que la de fuerza de
+              Inicio y la de Perfil, con todo en tinta. */}
           <View style={styles.summaryValueRow}>
             <MaterialCommunityIcons
               name="star-four-points"
-              size={22}
-              color={theme.colors.primary}
+              size={24}
+              color={theme.colors.onGold}
             />
             <Text style={styles.summaryValue}>
               {t('Nivel {n}', { n: level.level })}
@@ -403,15 +403,11 @@ const makeStyles = () =>
     content: { paddingHorizontal: theme.spacing.md, gap: 16 },
 
     summaryCard: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: 14,
+      backgroundColor: theme.colors.primaryFill,
+      borderRadius: theme.borderRadius.xl,
+      padding: 20,
       alignItems: 'center',
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     summaryValueRow: {
       flexDirection: 'row',
@@ -419,51 +415,54 @@ const makeStyles = () =>
       gap: 8,
     },
     summaryValue: {
-      fontSize: 28,
-      fontWeight: '700',
-      letterSpacing: 0.4,
-      color: theme.colors.primary,
-      lineHeight: 38,
+      fontFamily: theme.fonts.display,
+      fontSize: 34,
+      lineHeight: 42,
+      color: theme.colors.onGold,
     },
     summaryLabel: {
-      marginTop: 2,
-      fontSize: 12,
-      color: theme.colors.textSecondary,
-      lineHeight: 16,
+      marginTop: 8,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.onGold,
+      opacity: 0.75,
+      lineHeight: 17,
     },
     // Las dos mitades del nivel, una a cada lado de un separador.
     summaryStatsRow: {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'stretch',
-      marginTop: 10,
-      paddingTop: 10,
+      marginTop: 14,
+      paddingTop: 14,
       borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
+      borderTopColor: theme.colors.onGoldVeil,
     },
     summaryStat: { flex: 1, alignItems: 'center' },
     summaryStatValue: {
-      fontSize: 18,
+      fontSize: 20,
       fontWeight: '700',
-      color: theme.colors.text,
+      color: theme.colors.onGold,
       fontVariant: ['tabular-nums'],
     },
     summaryStatLabel: {
       fontSize: 12,
-      color: theme.colors.textSecondary,
+      fontWeight: '600',
+      color: theme.colors.onGold,
+      opacity: 0.75,
       marginTop: 1,
     },
     summaryStatDivider: {
       width: 1,
       height: 28,
-      backgroundColor: theme.colors.border,
+      backgroundColor: theme.colors.onGoldVeil,
     },
     summaryRule: {
-      marginTop: 8,
-      fontSize: 11,
+      marginTop: 12,
+      fontSize: 12,
       fontWeight: '600',
-      letterSpacing: 0.4,
-      color: theme.colors.textSecondary,
+      color: theme.colors.onGold,
+      opacity: 0.75,
     },
 
     // Fila-enlace a los retos de la semana: misma tarjeta que las casillas.
@@ -495,17 +494,16 @@ const makeStyles = () =>
 
     levelTrack: {
       alignSelf: 'stretch',
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: theme.colors.surfaceAlt,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: theme.colors.onGoldVeil,
       overflow: 'hidden',
-      marginTop: 8,
-      marginBottom: 4,
+      marginTop: 12,
     },
     levelFill: {
       height: '100%',
-      borderRadius: 3,
-      backgroundColor: theme.colors.primaryLine,
+      borderRadius: 4,
+      backgroundColor: theme.colors.onGold,
     },
 
     // Tarjeta de un tipo de logro: neutra; el oro lo ponen las medallas

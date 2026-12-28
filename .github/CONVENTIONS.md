@@ -76,7 +76,8 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
 - Colores SIEMPRE desde `theme.colors`; nada de hex sueltos en pantallas/componentes
   (los únicos hex viven en `lib/theme.ts` y `components/glassTokens.ts`)
 - Superficies planas, sin degradados ni contornos (ver frontend-design.md →
-  "Lenguaje visual")
+  "Lenguaje visual" y "Receta para una pieza nueva"). Lo comprueba
+  `lib/__tests__/visualRules.test.ts`
 - `Text`/`TextInput` siempre de `components/AppText`, no de `react-native`
 - Texto/iconos sobre fondo dorado (`primaryFill`): siempre `theme.colors.onGold`;
   sobre rellenos sólidos rojo/verde, `theme.colors.onDanger` (ver frontend-design.md)
@@ -85,9 +86,10 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
 
 - Confirmaciones destructivas o de reemplazo → `components/ConfirmModal.tsx`
   (overlay, tarjeta y botones unificados); no montar `Modal` a mano para un confirm
-- Título de pantalla → prop `icon` de `GlassTopBar` (icono 18px + texto 20/800);
+- Título de pantalla → prop `icon` de `GlassTopBar` (ficha teñida de 44 + texto 23/800);
   `titleElement` solo para casos especiales (logo de Inicio, `DayAccentIcon` del día)
-- Botones de acción → `components/Button.tsx` (variants `primary`/`secondary`/`danger`)
+- Botones de acción → `components/Button.tsx` (variants `primary`/`secondary`/`danger`;
+  encima del oro, `ink`/`veil`)
 - Foto de perfil de un usuario → `components/Avatar.tsx` (solo se le pasa `uri` y
   `size`); no volver a pintar `Image` + marcador a mano en cada pantalla social
 - Campo de contraseña → `components/PasswordField.tsx` (con ojo para verla y

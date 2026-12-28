@@ -44,12 +44,12 @@ export function GymIconGrid({ activeIcon, onSelect, style }: GymIconGridProps) {
             <GymIcon
               name={iconName}
               size={30}
-              color={active ? theme.colors.primary : theme.colors.white}
+              color={active ? theme.colors.onGold : theme.colors.text}
             />
             <Text
               style={[
                 styles.iconButtonLabel,
-                active && { color: theme.colors.primary },
+                active && { color: theme.colors.onGold },
               ]}
               numberOfLines={1}
             >
@@ -81,8 +81,7 @@ const makeStyles = () =>
       gap: 6,
     },
     iconButtonActive: {
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.primary + '1A',
+      backgroundColor: theme.colors.primaryFill,
     },
     iconButtonLabel: {
       fontSize: 11,

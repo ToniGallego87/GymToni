@@ -889,7 +889,6 @@ const makeStyles = () =>
     deloadBannerText: {
       fontSize: 13,
       fontWeight: '700',
-      letterSpacing: 0.3,
       color: theme.colors.emoji_blue,
       lineHeight: 16,
     },

@@ -54,6 +54,8 @@ estorba.
 - **Consistencia:** con las demás pantallas (mismo patrón para la misma tarea) y con el sistema de
   diseño (componentes de `components/`, tokens de `theme.ts`/`glassTokens.ts`; nada de hex sueltos ni
   modales montados a mano en vez de `AppModal`/`ConfirmModal`).
+- **Estilo de la app:** cumple `frontend-design.md` → "Receta para una pieza nueva": una sola tarjeta de
+  oro que manda, estados por relleno o tinte y nunca por contorno, tinta `onGold` dentro del oro.
 - **Alineación en listas:** la misma pieza en la misma X y con el mismo ancho en todas las filas, con
   datos dispares (`frontend-design.md` → "Listas: columnas fijas"). Busca `flex: 1` junto a texto
   variable, piezas opcionales en medio y botones colocados respecto a otro de ancho libre.
@@ -84,7 +86,7 @@ Reglas duras de esta fase:
 - **No añadas fricción al caso común.** Ninguna propuesta puede encarecer la acción más frecuente para
   embellecer una rara (velocidad de uso manda).
 - **Respeta las restricciones** de `AGENTS.md`: **no** login, **no** backend/cloud, **no** Redux, **no**
-  librerías UI externas, nada de rediseñar desde cero la identidad glass/gradientes (es evolución, no
+  librerías UI externas, nada de rediseñar desde cero la identidad visual (superficies planas, oro y lavanda; es evolución, no
   reinicio). Lo que las viole no entra: va a "Descartado por restricciones del proyecto" del ROADMAP,
   explicando por qué.
 

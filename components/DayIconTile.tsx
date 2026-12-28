@@ -8,10 +8,11 @@ interface DayIconTileProps {
   emoji?: string;
   name?: string;
   /**
-   * 'next': el día que toca (relleno de oro). 'muted': un hueco o un día que no
-   * se puede tocar. Sin él, neutro.
+   * 'next': el día que toca (relleno de oro). 'onGold': dentro de una tarjeta ya
+   * de oro (velo y tinta). 'muted': un hueco o un día que no se puede tocar. Sin
+   * él, neutro.
    */
-  state?: 'next' | 'muted';
+  state?: 'next' | 'onGold' | 'muted';
   style?: StyleProp<ViewStyle>;
 }
 
@@ -22,13 +23,20 @@ interface DayIconTileProps {
  */
 export function DayIconTile({ emoji, name, state, style }: DayIconTileProps) {
   return (
-    <View style={[styles.tile, state === 'next' && styles.tileNext, style]}>
+    <View
+      style={[
+        styles.tile,
+        state === 'next' && styles.tileNext,
+        state === 'onGold' && styles.tileOnGold,
+        style,
+      ]}
+    >
       <DayAccentIcon
         emoji={emoji}
         name={name}
         size={34}
         color={
-          state === 'next'
+          state === 'next' || state === 'onGold'
             ? theme.colors.onGold
             : state === 'muted'
             ? theme.colors.textMuted
@@ -52,6 +60,9 @@ const makeStyles = () =>
     },
     tileNext: {
       backgroundColor: theme.colors.primaryFill,
+    },
+    tileOnGold: {
+      backgroundColor: theme.colors.onGoldVeil,
     },
   });
 

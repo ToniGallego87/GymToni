@@ -147,6 +147,17 @@ de carpeta (junctions) en su propio `.claude/`.
 - Sistema glass: usar tokens de `glassTokens.ts`
 - Superficies planas separadas por tono: sin degradados, contornos ni mayúsculas
   de adorno. Oro = fuerza y acción principal; lavanda (`cardio*`) = cardio
+- **Pieza nueva = receta de** [frontend-design.md → "Receta para una pieza nueva"](.github/docs/frontend-design.md):
+  - Tarjeta que manda en la vista (hero, tu identidad, tu nivel, la rutina en
+    uso, el día que toca): **oro relleno** (`primaryFill`) con TODO dentro en
+    tinta (`onGold`). Una por vista; las demás, neutras (`surface`)
+  - Estado (hoy, elegido, activo, hecho): **relleno, tinte (`CardTint` /
+    `*Muted`) o insignia. Nunca un contorno**
+  - Dentro del oro: velo `onGoldVeil`, `Button` `ink`/`veil` y la prop `onGold`
+    de la pieza. Nada en `text`, `primary` ni verde/rojo
+  - Lo que se escribe va en campo hundido (`inputBg`), no con raya debajo
+- `lib/__tests__/visualRules.test.ts` vigila estas reglas. Si falla, se cambia
+  el diseño; una excepción nueva se apunta allí con su motivo
 - Texto: `Text`/`TextInput` de `components/AppText` (Figtree), no los de
   `react-native`
 - Colores SIEMPRE desde `theme.ts` (`theme.colors`); no hex sueltos en pantallas

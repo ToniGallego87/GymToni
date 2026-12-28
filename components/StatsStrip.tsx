@@ -1,9 +1,13 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
+
+// A partir de esta letra del sistema las dos cifras ya no caben en un renglón.
+const STACK_FONT_SCALE = 1.15;
+
 /** Una referencia de la fila (valor + rótulo: "11.200" / "semana pasada"). */
 export interface StatsStripStat {
   value: string;
@@ -37,20 +41,24 @@ export function StatsStrip({
   meta,
   stats = [],
 }: StatsStripProps) {
+  const { fontScale } = useWindowDimensions();
+  // Con letra grande el detalle baja a su propio renglón, entero y sin el
+  // punto que lo separaba: en uno solo se cortaba ("17 días ent…").
+  const stacked = fontScale > STACK_FONT_SCALE;
   return (
     <View style={styles.strip}>
-      <View style={styles.mainRow}>
-        <MaterialCommunityIcons
-          name={icon as any}
-          size={16}
-          color={iconColor ?? theme.colors.primary}
-        />
-        <Text style={styles.mainValue}>{value}</Text>
-        <Text style={styles.mainUnit}>{unit}</Text>
+      <View style={[styles.mainRow, stacked && styles.mainRowStacked]}>
+        <View style={styles.mainGroup}>
+          <MaterialCommunityIcons
+            name={icon as any}
+            size={16}
+            color={iconColor ?? theme.colors.primary}
+          />
+          <Text style={styles.mainValue}>{value}</Text>
+          <Text style={styles.mainUnit}>{unit}</Text>
+        </View>
         {!!meta && (
-          <Text style={styles.meta} numberOfLines={1}>
-            · {meta}
-          </Text>
+          <Text style={styles.meta}>{stacked ? meta : `· ${meta}`}</Text>
         )}
       </View>
       {stats.length > 0 && (
@@ -84,6 +92,16 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'baseline',
       justifyContent: 'center',
+      gap: 5,
+    },
+    mainRowStacked: {
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: 0,
+    },
+    mainGroup: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
       gap: 5,
     },
     mainValue: {

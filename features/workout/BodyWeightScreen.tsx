@@ -487,9 +487,10 @@ const makeStyles = () =>
       fontFamily: theme.fonts.display,
       color: theme.colors.text,
       lineHeight: 56,
-      borderBottomWidth: 2,
-      borderBottomColor: theme.colors.primaryLine,
-      padding: 0,
+      borderRadius: theme.borderRadius.md,
+      backgroundColor: theme.colors.inputBg,
+      paddingVertical: 4,
+      paddingHorizontal: 12,
     },
     weightError: {
       marginTop: 10,
