@@ -198,7 +198,9 @@ Reglas de color:
 - **`CardTint`** — tinte plano de estado (hoy, elegido) sobre el fondo opaco de
   una tarjeta. Con `accentLine` no pinta nada.
 - **`BarChart` / `ChartCard`** — barras pasadas neutras y la actual en color; la
-  tendencia (verde/rojo) va en la cifra.
+  tendencia (verde/rojo) va en la cifra. Si los textos no caben con aire, las
+  barras se deslizan y se ven primero las últimas; la barra cortada a la
+  izquierda dice que hay más.
 - **Calendario** — días entrenados rellenos: oro = rutina activa, gris =
   anterior, azul = descarga, lavanda = cardio. Los vacíos, solo el número.
 - **`Toast`** — feedback flotante global (éxito/error) sobre la barra inferior. Centrado + `celebrate`: píldora con ráfaga de `ConfettiBurst` (récord).

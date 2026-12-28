@@ -35,6 +35,9 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
   const flight = useRef(new Animated.Value(0)).current;
   const sparks = useRef(SPARKS.map(() => new Animated.Value(0))).current;
   const [flyingXp, setFlyingXp] = useState<number | null>(null);
+  // El destello solo existe mientras late: al volver a pintar la píldora tras la
+  // animación, React Native devolvía su opacidad a 1 y se quedaba en blanco.
+  const [pulsing, setPulsing] = useState(false);
 
   // Solo la de la barra superior late: es la que mira quien acaba de cerrar el
   // popup. Las del perfil se quedan quietas.
@@ -42,6 +45,7 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
     if (!compact) return;
     return subscribeLevelPulse((xp) => {
       pulse.setValue(0);
+      setPulsing(true);
       const beat = Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
@@ -59,7 +63,9 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
       // Sin puntos (subida de nivel): solo el latido.
       if (!xp) {
         // Un respiro: que el popup termine de irse antes del latido.
-        Animated.sequence([Animated.delay(220), beat]).start();
+        Animated.sequence([Animated.delay(220), beat]).start(({ finished }) => {
+          if (finished) setPulsing(false);
+        });
         return;
       }
       // Con puntos: "+N pts" aparece junto a la píldora, vuela hacia ella
@@ -91,7 +97,9 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
         ]),
         beat,
       ]).start(({ finished }) => {
-        if (finished) setFlyingXp(null);
+        if (!finished) return;
+        setFlyingXp(null);
+        setPulsing(false);
       });
     });
   }, [compact, pulse, flight, sparks]);
@@ -110,7 +118,7 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
       {/* Destello: capa blanca que aparece según crece la píldora y se va
           según encoge, así el latido va del oro al blanco y vuelta (la
           opacidad sí va por el hilo nativo; el color de fondo, no). */}
-      {compact && (
+      {pulsing && (
         <Animated.View
           pointerEvents="none"
           style={[styles.flash, { opacity: pulse }]}

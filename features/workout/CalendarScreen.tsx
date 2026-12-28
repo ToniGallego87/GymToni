@@ -1,14 +1,13 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   DayAccentIcon,
-  FitText,
   getFloatingPrimaryNavMetrics,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
@@ -63,6 +62,15 @@ const MODE_OPTIONS: OptionToggleOption<CalendarMode>[] = [
 // La celda mide un séptimo del ancho: con la letra del sistema muy grande, el
 // número y la rutina ("R4") se salían de ella.
 const CELL_MAX_FONT_SCALE = 1.2;
+const CELL_GAP = 6;
+const CELL_PADDING_X = 6;
+// Lo que el pie de la celda ("Sem 14", "45 min") se sale de su relleno.
+const CELL_LABEL_OUTSET = 4;
+const CELL_LABEL_SIZE = 15;
+const CELL_LABEL_MIN_SIZE = 8;
+// Ancho por carácter del pie en proporción a su letra: el del más ancho ("Wk 88"),
+// medido en Figtree ExtraBold.
+const CELL_LABEL_CHAR_RATIO = 0.61;
 
 // Icono de la celda de cardio: la disciplina que más kcal quemó ese día (cuesta
 // arriba si la hizo con pendiente).
@@ -88,6 +96,12 @@ interface CalendarScreenProps {
   // "Día sin entrenar" de Inicio. `nonce` repite la petición con la misma fecha.
   focus?: { date: string; nonce: number };
 }
+
+// Pie de la celda, según el modo. Con espacio duro: con uno normal, si no cabía
+// por poco, la cifra pasaba a una segunda línea oculta ("Sem").
+const weekLabel = (week: number) =>
+  t('Sem {n}', { n: week }).replace(' ', '\u00A0');
+const cardioLabel = (minutes: number) => `${Math.round(minutes)}\u00A0min`;
 
 export function CalendarScreen({
   onSelectLog,
@@ -317,6 +331,34 @@ export function CalendarScreen({
   }, [state.logs, state.routines, monthPrefix]);
 
   const showRoutineChip = monthRoutines.length > 0;
+
+  // Letra del pie de las celdas: una para todo el mes, la que deja entrar al más
+  // largo. Se CALCULA en vez de medir cada uno con `FitText`: mientras medía, el
+  // pie no se veía y empujaba la silueta, y el mes daba un salto al cambiarlo.
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const cellLabels =
+    mode === 'cardio'
+      ? Object.keys(cardioByDate)
+          .filter((date) => date.startsWith(monthPrefix))
+          .map((date) => cardioLabel(cardioByDate[date].cardioDay.totalMinutes))
+      : state.logs
+          .filter((log: WorkoutLog) => log.date?.startsWith(monthPrefix))
+          .map((log: WorkoutLog) => logToWeekBlock[log.id])
+          .filter((week) => typeof week === 'number')
+          .map(weekLabel);
+  const longestLabel = Math.max(1, ...cellLabels.map((label) => label.length));
+  const cellWidth = (windowWidth - theme.spacing.md * 2 - CELL_GAP * 6) / 7;
+  const labelWidth = cellWidth - 2 - (CELL_PADDING_X - CELL_LABEL_OUTSET) * 2;
+  const labelSize = Math.max(
+    CELL_LABEL_MIN_SIZE,
+    Math.min(
+      CELL_LABEL_SIZE,
+      labelWidth /
+        (longestLabel *
+          CELL_LABEL_CHAR_RATIO *
+          Math.min(fontScale, CELL_MAX_FONT_SCALE))
+    )
+  );
 
   // Subtítulo de la barra: lo que hay en el mes visible, del modo que se mira.
   const monthCount =
@@ -600,20 +642,20 @@ export function CalendarScreen({
                       </View>
                       {/* Misma pieza que "Sem 3" en fuerza. Con
                           adjustsFontSizeToFit, Android dejaba la cifra
-                          diminuta al lado del "min" aunque cupiera. */}
-                      <FitText
-                        key={Math.round(cardio.cardioDay.totalMinutes)}
+                          diminuta al lado del "min" aunque cupiera: la letra
+                          la da `labelSize`. */}
+                      <Text
                         style={[
                           styles.dayWeekLabel,
                           styles.dayWeekNumber,
-                          { color: theme.colors.onCardio },
+                          { color: theme.colors.onCardio, fontSize: labelSize },
                         ]}
-                        maxLines={1}
-                        minFontSize={9}
+                        numberOfLines={1}
+                        ellipsizeMode="clip"
                         maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                       >
-                        {`${Math.round(cardio.cardioDay.totalMinutes)} min`}
-                      </FitText>
+                        {cardioLabel(cardio.cardioDay.totalMinutes)}
+                      </Text>
                     </>
                   ) : canLogCardio ? (
                     renderLoggableEmpty(dayNumber)
@@ -742,23 +784,20 @@ export function CalendarScreen({
                     {/* Pie: semana (bloque) dentro de la rutina. Rotulada
                         ("Sem 3", no "S3"): el hueco lo comparte con los minutos
                         del modo cardio, así que cada uno dice su unidad y
-                        ninguno necesita chuleta. FitText y no
-                        adjustsFontSizeToFit: en Android pasaba el número a
-                        una segunda línea oculta ("Sem"). */}
+                        ninguno necesita chuleta. */}
                     {typeof weekNumber === 'number' ? (
-                      <FitText
-                        key={weekNumber}
+                      <Text
                         style={[
                           styles.dayWeekLabel,
                           styles.dayWeekNumber,
-                          { color: dayInk },
+                          { color: dayInk, fontSize: labelSize },
                         ]}
-                        maxLines={1}
-                        minFontSize={9}
+                        numberOfLines={1}
+                        ellipsizeMode="clip"
                         maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                       >
-                        {t('Sem {n}', { n: weekNumber })}
-                      </FitText>
+                        {weekLabel(weekNumber)}
+                      </Text>
                     ) : (
                       <View style={styles.dayWeekSpacer} />
                     )}
@@ -955,7 +994,7 @@ const makeStyles = () =>
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 6,
+      gap: CELL_GAP,
       justifyContent: 'space-between',
     },
     // Un día sin nada es solo su número: el color queda para lo entrenado, y el
@@ -973,7 +1012,7 @@ const makeStyles = () =>
       borderStyle: 'solid',
       borderRadius: 16,
       paddingVertical: 7,
-      paddingHorizontal: 6,
+      paddingHorizontal: CELL_PADDING_X,
       alignItems: 'stretch',
       justifyContent: 'flex-start',
       overflow: 'hidden',
@@ -1035,14 +1074,13 @@ const makeStyles = () =>
     // significar dos magnitudes sin rotularlas.
     dayWeekLabel: {
       fontFamily: theme.fonts.display,
-      fontSize: 15,
       lineHeight: 21,
       textAlign: 'center',
       textAlignVertical: 'center',
     },
     // Más ancho que el resto de la celda: "Sem 5" y "20 min" van justos.
     dayWeekNumber: {
-      marginHorizontal: -3,
+      marginHorizontal: -CELL_LABEL_OUTSET,
     },
     dayWeekSpacer: {
       height: 19,

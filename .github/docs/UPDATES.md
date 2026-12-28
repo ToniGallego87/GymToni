@@ -21,6 +21,20 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   píldora.
 - **Calendario** con los días entrenados rellenos, y **gráficas** neutras en las
   que solo destaca la barra actual; verde y rojo, solo en la cifra.
+- **Gráficas deslizables:** las cifras de los meses de Cardio se pisaban. Si no
+  caben con aire, las barras se deslizan en horizontal y la gráfica arranca en
+  las últimas. Vale para Inicio, Cardio y Progreso por ejercicio (`BarChart`
+  lo decide según sus textos; desaparece la prop `scrollable`). Con el dedo en
+  la gráfica el pager de pestañas se apaga (`modules/pager-lock`, nuevo, y su
+  envoltorio `PagerLock`): un tirón rápido cambiaba de pestaña.
+- **Subtítulo de la barra superior a la misma altura en todas las pantallas**: en
+  Inicio quedaba más arriba porque el logo era más bajo que un título.
+- **Series de la vez anterior sin el rótulo "Anterior"** en el registro: lo dice
+  el icono del reloj, y las series ganan ese ancho para caber en una línea.
+- **Calendario sin salto al cambiar de mes:** cada "Sem 9" se medía al aparecer
+  y movía la silueta durante unos fotogramas. Su letra se calcula de antemano y
+  es la misma en todo el mes.
+- **Píldora de nivel que se quedaba en blanco** tras el latido de un premio.
 - **Contraste del modo claro** revisado: el texto da al menos 4,5:1.
 - **Piezas:** `AppText`, `PressScale`, `DayIconTile` y `lib/fonts.ts` nuevas;
   `GradientFill` pasa a `CardTint` y `GradientCtaButton` a `CtaButton`;

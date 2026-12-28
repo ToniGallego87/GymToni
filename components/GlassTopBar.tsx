@@ -7,6 +7,7 @@ import {
   LayoutChangeEvent,
   TextStyle,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -23,8 +24,10 @@ import { GLASS_TOP_BAR_BG } from './glassTokens';
 // Piezas de una barra ESTÁNDAR (una línea de título y una de subtítulo, que es
 // lo que llevan todas), con los mismos números que sus estilos de más abajo.
 const TOP_BAR_PADDING_TOP = 8;
-// `iconTitle`.lineHeight (los `titleElement` miden lo mismo o menos).
+// `iconTitle`.lineHeight. Un `titleElement` más bajo reserva el mismo renglón: el
+// subtítulo empieza a la misma altura en todas las pantallas.
 const TOP_BAR_TITLE_LINE = 28;
+const TOP_BAR_TITLE_MAX_SCALE = 1.3;
 const TOP_BAR_SUBTITLE_GAP = 1; // `subtitle`.marginTop
 const TOP_BAR_SUBTITLE_LINE = 19; // `subtitle`.lineHeight
 const TOP_BAR_PADDING_BOTTOM = theme.spacing.sm;
@@ -169,6 +172,9 @@ export function GlassTopBar({
 }: GlassTopBarProps) {
   const topBarHeight = GLASS_TOP_BAR_BASE_HEIGHT + topInset;
   const topBarPaddingTop = topInset + TOP_BAR_PADDING_TOP;
+  const { fontScale } = useWindowDimensions();
+  const titleLine =
+    TOP_BAR_TITLE_LINE * Math.min(fontScale, TOP_BAR_TITLE_MAX_SCALE);
 
   // Menú de tres puntos compartido: el botón va en la fila de la barra, pero el
   // desplegable y su fondo se pintan como HERMANOS de la barra (fuera de su
@@ -250,12 +256,16 @@ export function GlassTopBar({
             )}
             <View style={styles.textWrap}>
               {titleElement ? (
-                <View style={styles.titleElementWrap}>{titleElement}</View>
+                <View
+                  style={[styles.titleElementWrap, { minHeight: titleLine }]}
+                >
+                  {titleElement}
+                </View>
               ) : icon ? (
                 <Text
                   style={[styles.iconTitle, titleStyle]}
                   numberOfLines={titleNumberOfLines}
-                  maxFontSizeMultiplier={1.3}
+                  maxFontSizeMultiplier={TOP_BAR_TITLE_MAX_SCALE}
                 >
                   {title}
                 </Text>
@@ -447,7 +457,7 @@ const makeStyles = () =>
       fontWeight: '700',
       letterSpacing: -0.4,
       color: theme.colors.text,
-      lineHeight: 28,
+      lineHeight: TOP_BAR_TITLE_LINE,
     },
     subtitle: {
       marginTop: TOP_BAR_SUBTITLE_GAP,

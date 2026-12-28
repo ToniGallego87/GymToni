@@ -1848,8 +1848,9 @@ const makeStyles = () =>
       flexGrow: 1,
     },
     titleImage: {
-      width: 115,
-      height: 24,
+      // El alto del renglón de título de las demás pantallas.
+      width: 134,
+      height: 28,
       alignSelf: 'flex-start',
     },
     // Solo márgenes: la piel de la tarjeta (fondo, paddings y el

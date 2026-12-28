@@ -2,6 +2,7 @@ import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useRef } from 'react';
 import { PixelRatio, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './AppText';
+import { PagerLock } from './PagerLock';
 import { niceDomain } from '@lib/chartDomain';
 import { theme } from '@lib/theme';
 
@@ -35,13 +36,6 @@ interface BarChartProps {
    * dominio (métricas de cardio, siempre positivas).
    */
   signed?: boolean;
-  /**
-   * Si las etiquetas del eje X no caben (fechas como "14 sept"), las barras se
-   * deslizan en horizontal con un ancho mínimo por barra en vez de apretarse
-   * hasta pisarse. Arranca mostrando las últimas. Solo fuera del pager de
-   * pestañas (Progreso por ejercicio): dentro, el gesto se lo disputaría.
-   */
-  scrollable?: boolean;
 }
 
 // Ancho de la gráfica en las tres pantallas que la usan (Inicio, Cardio y
@@ -60,8 +54,10 @@ const PADDING = { top: 18, right: 12, bottom: 28, left: 42 };
 // ("101,7"): con uno fijo, el primer dígito se cortaba.
 const Y_CHAR_WIDTH = 6.8;
 const Y_LABEL_GAP = 12;
-// Ancho mínimo por barra en modo deslizable: lo que pide "28 sept" a 12 px.
-const MIN_SLOT_WIDTH = 56;
+// Ancho aproximado de un carácter bajo la barra (12 px) y aire mínimo entre dos
+// textos vecinos: de ahí sale el ancho mínimo por barra.
+const X_CHAR_WIDTH = 7;
+const LABEL_GAP = 12;
 const LABEL_MIN_WIDTH = 44;
 const VALUE_LABEL_WIDTH = 44;
 
@@ -72,6 +68,9 @@ const VALUE_LABEL_WIDTH = 44;
  *
  * Aquí solo vive el dibujo; el dominio y el color de cada barra los decide
  * quien la usa, que es lo único en lo que las dos gráficas difieren de verdad.
+ *
+ * Si los textos no caben sin pisarse, las barras se deslizan en horizontal en
+ * vez de apretarse. Arranca mostrando las últimas.
  */
 export function BarChart({
   points,
@@ -79,7 +78,6 @@ export function BarChart({
   domain: rawDomain,
   formatYTick,
   signed = false,
-  scrollable = false,
 }: BarChartProps) {
   // El texto escala con el tamaño de letra del sistema: las medidas que
   // dependen de él, también.
@@ -98,9 +96,17 @@ export function BarChart({
 
   // Deslizable solo si hace falta. Entonces caben N barras y media: la cortada
   // del borde izquierdo dice que hay más.
-  const minSlotWidth = MIN_SLOT_WIDTH * fontScale;
-  const scrolls =
-    scrollable && points.length > 0 && plotWidth / points.length < minSlotWidth;
+  const longestText = Math.max(
+    0,
+    ...points.map((point) =>
+      Math.max(
+        point.label.length * X_CHAR_WIDTH,
+        point.valueLabel.length * Y_CHAR_WIDTH
+      )
+    )
+  );
+  const minSlotWidth = longestText * fontScale + LABEL_GAP;
+  const scrolls = points.length > 0 && plotWidth / points.length < minSlotWidth;
   const slotWidth = scrolls
     ? plotWidth /
       (Math.max(1, Math.floor(plotWidth / minSlotWidth - 0.5)) + 0.5)
@@ -110,6 +116,7 @@ export function BarChart({
   const contentWidth = scrolls ? slotWidth * points.length : plotWidth;
   const barWidth = Math.max(18, Math.min(slotWidth * 0.55, 34));
   const labelWidth = Math.max(LABEL_MIN_WIDTH, slotWidth - 4);
+  const valueWidth = Math.max(VALUE_LABEL_WIDTH, slotWidth - 4);
   // X dentro de la capa de barras (que ya empieza en el margen izquierdo).
   const getX = (index: number) =>
     index * slotWidth + (slotWidth - barWidth) / 2;
@@ -137,18 +144,21 @@ export function BarChart({
   // fija; la rejilla y las marcas del eje van fuera y no se mueven.
   const renderPlotLayer = (children: React.ReactNode) =>
     scrolls ? (
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
+      <PagerLock
         style={[styles.plotLayer, { left: paddingLeft, width: plotWidth }]}
-        contentContainerStyle={{ width: contentWidth, height: HEIGHT }}
-        onContentSizeChange={() =>
-          scrollRef.current?.scrollToEnd({ animated: false })
-        }
       >
-        {children}
-      </ScrollView>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ width: contentWidth, height: HEIGHT }}
+          onContentSizeChange={() =>
+            scrollRef.current?.scrollToEnd({ animated: false })
+          }
+        >
+          {children}
+        </ScrollView>
+      </PagerLock>
     ) : (
       <View
         style={[styles.plotLayer, { left: paddingLeft, width: plotWidth }]}
@@ -207,7 +217,8 @@ export function BarChart({
                     styles.valueLabel,
                     {
                       color: point.valueColor ?? point.color,
-                      left: x + barWidth / 2 - VALUE_LABEL_WIDTH / 2,
+                      left: x + barWidth / 2 - valueWidth / 2,
+                      width: valueWidth,
                       top: isPositive ? barTop - 16 : barTop + barHeight + 2,
                     },
                   ]}
@@ -289,7 +300,6 @@ const makeStyles = () =>
     },
     valueLabel: {
       position: 'absolute',
-      width: VALUE_LABEL_WIDTH,
       textAlign: 'center',
       fontSize: 11,
       fontWeight: '600',

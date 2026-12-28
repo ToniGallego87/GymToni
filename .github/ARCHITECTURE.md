@@ -262,7 +262,8 @@ modules/                → Módulos nativos locales (Kotlin/Swift, autolinked p
   ├── pip-timer/        → Ventana flotante del descanso (Picture-in-Picture)
   ├── splash-theme/     → Espejo del tema (SharedPreferences) que lee MainActivity
   │                       para pintar el splash del color de la app
-  └── glass-blur/       → Cristal esmerilado de las barras (una captura por frame)
+  ├── glass-blur/       → Cristal esmerilado de las barras (una captura por frame)
+  └── pager-lock/       → Apaga el pager de pestañas mientras se toca un scroll horizontal
 ```
 
 ## Pantallas y navegación

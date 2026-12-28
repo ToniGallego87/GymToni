@@ -901,7 +901,7 @@ export function ExerciseInputField({
       layout={layoutTransition}
       style={styles.contextBlock}
     >
-      {/* En descarga se sustituye el "Anterior" (comparación) por el aviso
+      {/* En descarga se sustituye la vez anterior (comparación) por el aviso
           de que el peso propuesto es una bajada respecto a la semana previa. */}
       {deload ? (
         <View style={styles.contextItem}>
@@ -918,15 +918,19 @@ export function ExerciseInputField({
           </Text>
         </View>
       ) : hasReference ? (
-        <View style={styles.contextItem}>
+        // Sin rótulo "Anterior": lo dice el reloj, y el ancho es para las series.
+        <View
+          style={styles.contextItem}
+          accessible
+          accessibilityLabel={`${t('Anterior')}: ${referenceParts.join(', ')}`}
+        >
           <MaterialCommunityIcons
             name="history"
             size={15}
             color={theme.colors.textSecondary}
           />
-          <Text style={styles.contextLabel}>{t('Anterior')}</Text>
-          {/* Con 3+ series o pesos con decimales no cabe en una línea: pasa
-              a dos y, solo si ni así, encoge la letra. La serie con la que
+          {/* Con muchas series o pesos con decimales no cabe en una línea:
+              pasa a dos y, solo si ni así, encoge la letra. La serie con la que
               se compite ahora, en tinta fuerte; las demás se apartan. */}
           <Text
             style={[

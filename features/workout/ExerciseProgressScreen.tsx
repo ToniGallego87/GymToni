@@ -809,7 +809,6 @@ export function ExerciseProgressScreen({
                     domain={chart.domain}
                     width={chartWidth}
                     formatYTick={(value) => metric.fmt(value)}
-                    scrollable
                   />
                 ) : (
                   <Text style={styles.chartEmpty}>

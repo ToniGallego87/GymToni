@@ -148,6 +148,7 @@ GymToni/
 │   ├── ChallengesStrip.tsx   ← Tira bajo la hero: retos de la semana, siempre a la vista
 │   ├── TopBarActionButton.tsx ← Acción principal rotulada en la barra ("Editar" del Detalle y de la ficha de rutina)
 │   ├── GlassBlur.tsx         ← Cristal esmerilado de las barras (módulo nativo glass-blur; cae a fondo translúcido si no está)
+│   ├── PagerLock.tsx         ← Envoltorio de `modules/pager-lock` para un scroll horizontal dentro de una pestaña
 │   ├── StatsStrip.tsx        ← Fila de cifras (kg / kcal + 3 referencias) de las tarjetas de progreso de Inicio y Cardio
 │   ├── BarChart.tsx          ← Gráfica de barras (Inicio, Cardio y Progreso por ejercicio) + `getChartWidth` (ancho común de gráfica y filtro)
 │   ├── WeightTrendChart.tsx  ← Línea del peso corporal en el tiempo (pantalla Peso)
@@ -242,6 +243,7 @@ GymToni/
 │   ├── pip-timer/            ← Ventana flotante del descanso (PiP de Android), permiso de alarma exacta y cuenta atrás en la bandeja (servicio en primer plano)
 │   ├── splash-theme/         ← Espejo del tema para el splash nativo (claro u oscuro)
 │   ├── glass-blur/           ← Cristal esmerilado de las barras (UNA captura desenfocada por frame, compartida)
+│   ├── pager-lock/           ← Apaga el pager de pestañas con el dedo en un scroll horizontal (gráficas)
 │   └── video-encoder/        ← Vídeo de logros (fotogramas → MP4)
 ├── android/                  ← Proyecto nativo Android (build.gradle: versionCode)
 ├── r/index.html              ← Página pública del QR del póster (GitHub Pages): abre la rutina en la app o lleva a Play.
