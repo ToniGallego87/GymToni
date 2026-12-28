@@ -6,19 +6,19 @@ import { WorkoutDay } from '../types';
 import { DayAccentIcon } from './DayAccentIcon';
 import { ProgressRing } from './ProgressRing';
 
-// Diámetro de cada día: con 7 días la fila mide 7 × 26 + 6 × 4 = 206.
-const WEEK_DAY_DOT_SIZE = 26;
-const DOT_GAP = 4;
+// Diámetro de cada día: con 7 días la fila mide 7 × 36 + 6 × 8 = 300.
+const WEEK_DAY_DOT_SIZE = 36;
+const DOT_GAP = 8;
 
 interface WeekDaysRowProps {
   /** Los días de la rutina, en su orden. */
   days: WorkoutDay[];
-  /** Días ya entrenados esta semana: se encienden en verde. */
+  /** Días ya entrenados esta semana: se encienden en oro. */
   doneDayIds: ReadonlySet<string>;
   /** El día que toca: aro dorado (si no está hecho ya). */
   nextDayId?: string;
   /**
-   * El día de HOY a medias: en vez de encenderse entero, un anillo verde se va
+   * El día de HOY a medias: en vez de encenderse entero, un anillo se va
    * llenando con los ejercicios completados (`progress`, 0..1).
    */
   inProgress?: { dayId: string; progress: number };
@@ -28,7 +28,7 @@ interface WeekDaysRowProps {
 }
 
 /**
- * La semana en curso dibujada: un icono por día de la rutina, verde lo hecho,
+ * La semana en curso dibujada: un icono por día de la rutina, en oro lo hecho,
  * con aro dorado el que toca, anillo que se llena el de hoy a medias y apagado
  * lo que falta. Responde "¿qué me queda?" sin leer nada. La pintan la cabecera
  * de la semana en Inicio y la de Elige la sesión: el mismo dato en dos
@@ -56,12 +56,12 @@ export function WeekDaysRow({
               progress={inProgress.progress}
               size={WEEK_DAY_DOT_SIZE}
               strokeWidth={2}
-              color={theme.colors.success}
+              color={theme.colors.primaryLine}
             >
               <DayAccentIcon
                 emoji={day.emoji}
                 name={day.name}
-                size={15}
+                size={20}
                 color={theme.colors.text}
               />
             </ProgressRing>
@@ -77,10 +77,10 @@ export function WeekDaysRow({
             <DayAccentIcon
               emoji={day.emoji}
               name={day.name}
-              size={15}
+              size={20}
               color={
                 done
-                  ? theme.colors.success
+                  ? theme.colors.onGold
                   : next
                   ? theme.colors.primary
                   : theme.colors.textSecondary
@@ -97,6 +97,7 @@ const makeStyles = () =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: DOT_GAP,
     },
     // Pendiente: aro y fondo suaves pero legibles (con `border` a secas y el
@@ -107,17 +108,15 @@ const makeStyles = () =>
       borderRadius: WEEK_DAY_DOT_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1.5,
-      borderColor: theme.colors.textMuted + '99',
       backgroundColor: theme.colors.surfaceAlt,
     },
     dotDone: {
-      borderColor: theme.colors.success,
-      backgroundColor: theme.colors.success + '22',
+      backgroundColor: theme.colors.primaryFill,
     },
     dotNext: {
       borderColor: theme.colors.primaryLine,
       borderWidth: 2,
+      backgroundColor: 'transparent',
     },
   });
 

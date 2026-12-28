@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { AppModal } from './AppModal';
@@ -81,14 +82,12 @@ const makeStyles = () =>
     },
     versionLabel: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
     },
     versionValue: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     versionValueNew: {

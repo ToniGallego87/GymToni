@@ -1,20 +1,21 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppModal,
   Button,
   ConfirmModal,
-  DayAccentIcon,
+  DayIconTile,
   FloatingBackButton,
   getFloatingBackButtonMetrics,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   StretchScrollView,
   WeekDaysRow,
   FitText,
@@ -169,7 +170,7 @@ export function DaySelectorScreen({
             <View style={styles.weekHeaderTop}>
               <View style={styles.weekTitleRow}>
                 <Text style={styles.weekTitle}>
-                  {`${t('Semana')} ${weekNumber}`.toUpperCase()}
+                  {`${t('Semana')} ${weekNumber}`}
                 </Text>
                 <Text style={styles.weekCount}>
                   {t('{n} de {total} días', {
@@ -277,12 +278,15 @@ export function DaySelectorScreen({
                 opensMenu ? t('Ver lo que hiciste o repetirlo') : undefined
               }
             >
-              {isNext && <GradientFill accent={theme.colors.primaryLine} />}
+              {isNext && <CardTint accent={theme.colors.primaryLine} />}
               {/* Ya hecho: se atenúa el contenido, no la tarjeta entera. Apagar
                   la caja es el lenguaje de "bloqueado" y aquí se puede tocar. */}
-              <View style={[styles.dayLeading, isDone && styles.doneDimmed]}>
-                <DayAccentIcon emoji={day.emoji} name={day.name} size={40} />
-              </View>
+              <DayIconTile
+                emoji={day.emoji}
+                name={day.name}
+                state={isNext ? 'next' : undefined}
+                style={isDone && styles.doneDimmed}
+              />
               <View style={styles.dayContent}>
                 {/* El número del día como ceja, igual que en la ficha de la
                     rutina: es la referencia, no el titular. En el día que toca
@@ -488,7 +492,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginBottom: 10,
       flexDirection: 'row',
@@ -520,8 +524,8 @@ const makeStyles = () =>
       paddingRight: 14,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.backgroundElevated,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.surface,
     },
     weekHeaderTop: {
       flexDirection: 'row',
@@ -549,9 +553,10 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
     },
     weekDays: {
-      marginTop: 10,
+      marginTop: 14,
     },
     newWeekButton: {
+      backgroundColor: theme.colors.primaryMuted,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
@@ -559,12 +564,12 @@ const makeStyles = () =>
       paddingHorizontal: 14,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1.5,
-      borderColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
     },
     newWeekButtonText: {
       color: theme.colors.primary,
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     // Menú del día hecho: dos opciones grandes con el mismo peso (ninguna es
     // "la buena": son dos cosas distintas que se pueden querer hacer).
@@ -580,7 +585,7 @@ const makeStyles = () =>
       paddingHorizontal: 16,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
     },
     menuOptionText: {
@@ -588,7 +593,7 @@ const makeStyles = () =>
     },
     menuOptionTitle: {
       fontSize: 16,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     menuOptionHint: {
@@ -628,7 +633,7 @@ const makeStyles = () =>
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     todayNoticeText: {
@@ -639,9 +644,6 @@ const makeStyles = () =>
     },
     dayCardPressed: {
       opacity: 0.85,
-    },
-    dayLeading: {
-      marginRight: 12,
     },
     dayContent: {
       flex: 1,
@@ -660,12 +662,10 @@ const makeStyles = () =>
     },
     // "Día 3" como ceja gris, mismo tratamiento que en RoutineDetailScreen.
     dayEyebrow: {
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textMuted,
-      lineHeight: 14,
+      lineHeight: 17,
     },
     // La ceja del día que toca va en oro: es la única palabra de la pantalla
     // que responde a la pregunta con la que se entra ("¿cuál me toca?").

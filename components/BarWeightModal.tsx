@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text, TextInput } from './AppText';
 import { theme } from '@lib/theme';
 import { localizeDecimals, parseTypedNumber, t } from '@lib/i18n';
 import { sanitizeDecimalInput } from '@lib/parsers';
@@ -86,13 +87,11 @@ const makeStyles = () =>
       paddingVertical: 0,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1.5,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.background,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.inputBg,
       fontSize: 30,
       lineHeight: 42,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
-      includeFontPadding: false,
       textAlign: 'center',
       textAlignVertical: 'center',
       color: theme.colors.text,

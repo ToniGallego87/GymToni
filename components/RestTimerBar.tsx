@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import Animated from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
@@ -12,12 +13,7 @@ import {
 } from '@lib/restTimerStore';
 import { useRestFillStyle } from '@lib/restFill';
 import { formatRestTime } from '@lib/utils';
-import {
-  GLASS_BACK_BUTTON_BG,
-  GLASS_BACK_BUTTON_BORDER,
-  GLASS_BACK_BUTTON_OVERLAY,
-  GLASS_BACK_BUTTON_TEXT,
-} from './glassTokens';
+import { GLASS_NOTICE_BG, GLASS_NOTICE_TEXT } from './glassTokens';
 import { GlassBlur } from './GlassBlur';
 
 export const REST_TIMER_BAR_HEIGHT = 46;
@@ -59,8 +55,7 @@ export function RestTimerBar({ onPress, bottom }: RestTimerBarProps) {
       accessibilityRole="button"
       accessibilityLabel={t('Volver al entreno')}
     >
-      <GlassBlur tint={GLASS_BACK_BUTTON_BG} style={styles.blur} />
-      <View style={styles.overlay} />
+      <GlassBlur tint={GLASS_NOTICE_BG} style={styles.blur} />
       <Animated.View style={[styles.fill, fillStyle]} pointerEvents="none" />
 
       <MaterialCommunityIcons
@@ -86,7 +81,7 @@ export function RestTimerBar({ onPress, bottom }: RestTimerBarProps) {
         <MaterialCommunityIcons
           name="close-circle"
           size={20}
-          color={GLASS_BACK_BUTTON_TEXT}
+          color={GLASS_NOTICE_TEXT}
         />
       </Pressable>
     </Pressable>
@@ -104,17 +99,11 @@ const makeStyles = () =>
       gap: 8,
       paddingHorizontal: 14,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: GLASS_BACK_BUTTON_BORDER,
-      backgroundColor: GLASS_BACK_BUTTON_BG,
+      backgroundColor: GLASS_NOTICE_BG,
       overflow: 'hidden',
     },
     blur: {
       ...StyleSheet.absoluteFillObject,
-    },
-    overlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_BACK_BUTTON_OVERLAY,
     },
     // Lo ya consumido del descanso, de izquierda a derecha (lleno = se acabó).
     // Mismo tinte que en la tarjeta del registro.
@@ -123,12 +112,12 @@ const makeStyles = () =>
       top: 0,
       left: 0,
       bottom: 0,
-      backgroundColor: theme.colors.accentLine + '3D',
+      backgroundColor: GLASS_NOTICE_TEXT + '2E',
     },
     // La cuenta atrás manda: es el dato por el que se mira la barra.
     countdown: {
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primaryFill,
       lineHeight: 21,
       fontVariant: ['tabular-nums'],
@@ -138,8 +127,8 @@ const makeStyles = () =>
       flex: 1,
       minWidth: 0,
       fontSize: 13,
-      fontWeight: '700',
-      color: GLASS_BACK_BUTTON_TEXT,
+      fontWeight: '600',
+      color: GLASS_NOTICE_TEXT,
       lineHeight: 17,
     },
     skip: {

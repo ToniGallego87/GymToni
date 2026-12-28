@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -148,24 +149,23 @@ const makeStyles = () =>
     summaryName: {
       flex: 1,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       lineHeight: 20,
     },
     summaryXp: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
-    // A todo el ancho y no a la medida del texto: Android mide corto Anton con
-    // `letterSpacing` y, ajustada a esa medida, la última palabra saltaba a
+    // A todo el ancho y no a la medida del texto: Android a veces mide corto
+    // un titular y, ajustada a esa medida, la última palabra saltaba a
     // otra línea ("Dos / cardios").
     name: {
       alignSelf: 'stretch',
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
       textAlign: 'center',
@@ -179,7 +179,7 @@ const makeStyles = () =>
     xp: {
       marginTop: 6,
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       textAlign: 'center',
     },

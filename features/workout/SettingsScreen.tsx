@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +11,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
   OptionToggle,
   RestAlertNotice,
   StretchScrollView,
@@ -158,7 +158,6 @@ export function SettingsScreen({
         </Pressable>
 
         <View style={styles.sectionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons
               name="theme-light-dark"
@@ -177,7 +176,6 @@ export function SettingsScreen({
         </View>
 
         <View style={styles.sectionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons
               name="translate"
@@ -202,7 +200,6 @@ export function SettingsScreen({
             navega. Se sigue tocando también desde el ⋯ del registro, que es donde
             se nota que se queda corto. */}
         <View style={styles.sectionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons
               name="timer-sand"
@@ -231,7 +228,6 @@ export function SettingsScreen({
             tus entrenos de la semana pasada), así que el único ajuste es
             encenderlos o apagarlos. */}
         <View style={styles.sectionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons
               name="bell-outline"
@@ -397,10 +393,10 @@ const makeStyles = () =>
       gap: 16,
     },
     sectionCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 12,
       overflow: 'hidden',
@@ -415,7 +411,6 @@ const makeStyles = () =>
       flexShrink: 1,
       fontSize: 21,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
     },
@@ -435,7 +430,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       ...theme.shadow.soft,
     },
@@ -462,7 +457,7 @@ const makeStyles = () =>
     },
     linkLabel: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 20,
     },

@@ -1,14 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  Pressable,
-  TextInput,
-} from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import Animated from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +9,7 @@ import {
   Avatar,
   Button,
   ConfirmModal,
-  DayAccentIcon,
+  DayIconTile,
   ExerciseTileGrid,
   FloatingBackButton,
   FLOATING_BACK_BUTTON_HEIGHT,
@@ -24,7 +17,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   LikeButton,
   ReportModal,
   RoutineIntensityPill,
@@ -89,10 +82,6 @@ import {
 
 // Mismos tiempos que la ficha de una rutina propia (lib/layoutAnimation.ts):
 // el pliegue de un día se ve igual venga de donde venga.
-
-// Sombreado del "peldaño" del pliegue al pie de la tarjeta (mismos cortes que en
-// RoutineDetailScreen y ExerciseInputField).
-const STEP_SHADE_STOPS = [0, 0.35, 0.72, 1] as const;
 
 interface PublicRoutineScreenProps {
   routineId: string;
@@ -710,7 +699,6 @@ export function PublicRoutineScreen({
             intensidad va arriba a la derecha, junto al nombre, como en la
             tarjeta del tablón y en Rutinas. */}
         <View style={styles.infoBlock}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.infoHead}>
             <Text style={styles.infoName}>{routine?.name ?? name}</Text>
             {!!routine && <RoutineIntensityPill level={level} />}
@@ -803,7 +791,7 @@ export function PublicRoutineScreen({
           </View>
         ) : error ? (
           <View style={styles.errorCard}>
-            <GradientFill accent={theme.colors.error} />
+            <CardTint accent={theme.colors.error} />
             <Text style={styles.muted}>{error}</Text>
             {!gone && (
               <Button
@@ -840,9 +828,9 @@ export function PublicRoutineScreen({
                   <Animated.View
                     key={day.id}
                     layout={layoutTransition}
-                    style={[styles.dayBlock, { borderColor: accent }]}
+                    style={styles.dayBlock}
                   >
-                    <GradientFill accent={accent} />
+                    <CardTint accent={accent} />
                     <Pressable
                       style={({ pressed }) => [
                         styles.dayHeader,
@@ -863,11 +851,7 @@ export function PublicRoutineScreen({
                       accessibilityState={{ expanded }}
                     >
                       <View style={styles.dayHeaderLeft}>
-                        <DayAccentIcon
-                          emoji={day.emoji}
-                          name={day.name}
-                          size={32}
-                        />
+                        <DayIconTile emoji={day.emoji} name={day.name} />
                         <View style={styles.dayTitleWrap}>
                           {/* El número del día como ceja, no como badge suelto
                           arriba a la derecha: es la referencia, no el titular. */}
@@ -902,7 +886,7 @@ export function PublicRoutineScreen({
                         <MaterialCommunityIcons
                           name={expanded ? 'chevron-up' : 'chevron-down'}
                           size={22}
-                          color={accent}
+                          color={theme.colors.textSecondary}
                         />
                       </View>
                     </Pressable>
@@ -932,18 +916,10 @@ export function PublicRoutineScreen({
                           day.dayNumber
                         }`}
                       >
-                        <LinearGradient
-                          colors={theme.gradients.heroStep}
-                          locations={STEP_SHADE_STOPS}
-                          start={{ x: 0, y: 1 }}
-                          end={{ x: 0, y: 0 }}
-                          style={StyleSheet.absoluteFill}
-                          pointerEvents="none"
-                        />
                         <MaterialCommunityIcons
                           name="chevron-up"
                           size={24}
-                          color={accent}
+                          color={theme.colors.textSecondary}
                         />
                       </Pressable>
                     )}
@@ -1282,16 +1258,14 @@ const makeStyles = () =>
     // "Desplegar todo": acción de la cabecera de los días.
     linkText: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
     },
     // Banner de cabecera con el mismo lenguaje que el de una rutina propia
     // (fondo dorado tenue), para que se lea como "ficha de rutina".
     infoBlock: {
-      backgroundColor: theme.colors.primaryMuted,
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.primary + '55',
       padding: theme.spacing.md,
       overflow: 'hidden',
       gap: 6,
@@ -1307,7 +1281,6 @@ const makeStyles = () =>
       flex: 1,
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.text,
       lineHeight: 31,
     },
@@ -1336,10 +1309,9 @@ const makeStyles = () =>
     },
     metaSpacer: { flex: 1 },
     dayBlock: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderLeftWidth: 4,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       gap: 10,
@@ -1360,7 +1332,6 @@ const makeStyles = () =>
     dayHeaderLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
       flex: 1,
       minWidth: 0,
     },
@@ -1371,23 +1342,20 @@ const makeStyles = () =>
     // "Día 3" como ceja: la referencia, no el titular (igual que en la ficha de
     // una rutina propia).
     dayEyebrow: {
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textMuted,
-      lineHeight: 14,
+      lineHeight: 17,
     },
     dayName: {
       fontSize: 18,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.text,
       lineHeight: 25,
     },
     dayCount: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     // Peldaño del pliegue al pie del bloque: los márgenes negativos valen el
@@ -1413,7 +1381,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.lg,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 12,
       ...theme.shadow.soft,
@@ -1421,7 +1389,7 @@ const makeStyles = () =>
     commentsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     commentsTitle: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     changesTitle: { flex: 1 },
@@ -1434,7 +1402,7 @@ const makeStyles = () =>
     commentAuthor: {
       flexShrink: 1,
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     commentTime: { fontSize: 12, color: theme.colors.textMuted },
@@ -1451,7 +1419,7 @@ const makeStyles = () =>
       minHeight: 44,
       maxHeight: 120,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.md,
       paddingHorizontal: 12,
       paddingVertical: 10,
@@ -1485,7 +1453,7 @@ const makeStyles = () =>
       padding: theme.spacing.md,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       gap: 12,
     },
     muted: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 },

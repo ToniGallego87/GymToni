@@ -2,13 +2,13 @@ import { subscribeTheme } from '@lib/themeStore';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
-  Text,
   Pressable,
   StyleSheet,
   LayoutChangeEvent,
   TextStyle,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme, getModeBackgroundColor } from '@lib/theme';
 import { requestThemeReveal } from '@lib/themeTransition';
@@ -18,18 +18,14 @@ import { useAccountLevel } from '@hooks/useAccountLevel';
 import { useBackIntercept } from '@hooks/useBackIntercept';
 import { LevelPill } from './LevelPill';
 import { GlassBlur } from './GlassBlur';
-import {
-  GLASS_TOP_BAR_BG,
-  GLASS_TOP_BAR_HAIRLINE,
-  GLASS_TOP_BAR_OVERLAY,
-} from './glassTokens';
+import { GLASS_TOP_BAR_BG } from './glassTokens';
 
 // Piezas de una barra ESTÁNDAR (una línea de título y una de subtítulo, que es
 // lo que llevan todas), con los mismos números que sus estilos de más abajo.
-const TOP_BAR_PADDING_TOP = 6;
-// `iconTitle`.lineHeight, y también el icono de los `titleElement` (24).
-const TOP_BAR_TITLE_LINE = 24;
-const TOP_BAR_SUBTITLE_GAP = 4; // `subtitle`.marginTop
+const TOP_BAR_PADDING_TOP = 8;
+// `iconTitle`.lineHeight (los `titleElement` miden lo mismo o menos).
+const TOP_BAR_TITLE_LINE = 28;
+const TOP_BAR_SUBTITLE_GAP = 1; // `subtitle`.marginTop
 const TOP_BAR_SUBTITLE_LINE = 19; // `subtitle`.lineHeight
 const TOP_BAR_PADDING_BOTTOM = theme.spacing.sm;
 
@@ -98,6 +94,10 @@ interface GlassTopBarProps {
    * solo para casos especiales (logo de Inicio, icono de día).
    */
   icon?: string;
+  /** Icono propio (la silueta del día) en la ficha, en vez de `icon`. */
+  iconElement?: React.ReactNode;
+  /** Color de la ficha: oro, o lavanda en las pantallas de cardio. */
+  tone?: 'strength' | 'cardio';
   titleElement?: React.ReactNode;
   subtitle?: string;
   /**
@@ -150,6 +150,8 @@ interface GlassTopBarProps {
 export function GlassTopBar({
   title,
   icon,
+  iconElement,
+  tone = 'strength',
   titleElement,
   subtitle,
   onSubtitlePress,
@@ -224,26 +226,39 @@ export function GlassTopBar({
         {/* Cristal esmerilado (modules/glass-blur): una captura por frame
             compartida con las demás barras. */}
         <GlassBlur tint={GLASS_TOP_BAR_BG} style={styles.topBarBlur} />
-        <View style={styles.topBarGlassOverlay} pointerEvents="none" />
         <View style={styles.topBarContent}>
           <View style={styles.topBarRow}>
+            {(!!icon || !!iconElement) && (
+              <View
+                style={[
+                  styles.iconTile,
+                  tone === 'cardio' && styles.iconTileCardio,
+                ]}
+              >
+                {iconElement ?? (
+                  <MaterialCommunityIcons
+                    name={icon as any}
+                    size={23}
+                    color={
+                      tone === 'cardio'
+                        ? theme.colors.cardio
+                        : theme.colors.primary
+                    }
+                  />
+                )}
+              </View>
+            )}
             <View style={styles.textWrap}>
               {titleElement ? (
                 <View style={styles.titleElementWrap}>{titleElement}</View>
               ) : icon ? (
-                <View style={styles.iconTitleRow}>
-                  <MaterialCommunityIcons
-                    name={icon as any}
-                    size={18}
-                    color={theme.colors.text}
-                  />
-                  <Text
-                    style={[styles.iconTitle, titleStyle]}
-                    numberOfLines={titleNumberOfLines}
-                  >
-                    {title}
-                  </Text>
-                </View>
+                <Text
+                  style={[styles.iconTitle, titleStyle]}
+                  numberOfLines={titleNumberOfLines}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {title}
+                </Text>
               ) : (
                 <Text
                   style={[styles.title, titleStyle]}
@@ -282,17 +297,18 @@ export function GlassTopBar({
                     numberOfLines={subtitleNumberOfLines}
                   >
                     {/* El espacio final es holgura: Android mide una línea al
-                        ancho justo del texto y, con la cursiva, alguno ("2
-                        sessions this week") no cabía por décimas, contaba dos
-                        y dejaba la barra más alta que las demás. */}
+                        ancho justo del texto y alguno ("2 sessions this
+                        week") no cabía por décimas, contaba dos y dejaba la
+                        barra más alta que las demás. */}
                     {`${subtitle} `}
                   </Text>
                 ))}
             </View>
             {rightElement}
-            {/* Nivel de la cuenta (solo el número), a la izquierda del menú
-                en TODAS las pantallas: es el acceso permanente a Logros. */}
-            {showMenu && showLevelPill && (
+            {/* Nivel de la cuenta (solo el número), a la izquierda del menú: el
+                acceso permanente a Logros. Cede su sitio al botón propio de la
+                pantalla (editar, «Hoy»): con los dos, el título no cabía. */}
+            {showMenu && showLevelPill && !rightElement && (
               <LevelPill
                 level={level.level}
                 compact
@@ -385,19 +401,11 @@ const makeStyles = () =>
       right: 0,
       zIndex: 25,
       justifyContent: 'flex-start',
-      // En día un filo sutil separa la barra del contenido que pasa por debajo;
-      // en noche el propio blur oscuro ya define el límite.
-      borderBottomWidth: theme.mode === 'light' ? StyleSheet.hairlineWidth : 0,
-      borderBottomColor: GLASS_TOP_BAR_HAIRLINE,
       backgroundColor: GLASS_TOP_BAR_BG,
       overflow: 'hidden',
     },
     topBarBlur: {
       ...StyleSheet.absoluteFillObject,
-    },
-    topBarGlassOverlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_TOP_BAR_OVERLAY,
     },
     topBarContent: {
       paddingHorizontal: theme.spacing.md,
@@ -409,7 +417,7 @@ const makeStyles = () =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      gap: 10,
+      gap: 8,
     },
     textWrap: {
       flex: 1,
@@ -419,30 +427,37 @@ const makeStyles = () =>
     },
     title: {
       fontSize: 28,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
-    iconTitleRow: {
-      flexDirection: 'row',
+    // El icono de la pantalla, en su ficha: a la izquierda de título y subtítulo.
+    iconTile: {
+      width: 44,
+      height: 44,
+      borderRadius: theme.borderRadius.sm,
       alignItems: 'center',
-      gap: 8,
+      justifyContent: 'center',
+      backgroundColor: theme.colors.primaryMuted,
+    },
+    iconTileCardio: {
+      backgroundColor: theme.colors.cardioMuted,
     },
     iconTitle: {
-      flexShrink: 1,
-      fontSize: 20,
-      fontWeight: '800',
+      fontSize: 23,
+      fontWeight: '700',
+      letterSpacing: -0.4,
       color: theme.colors.text,
-      lineHeight: 24,
+      lineHeight: 28,
     },
     subtitle: {
-      marginTop: 4,
+      marginTop: TOP_BAR_SUBTITLE_GAP,
       fontSize: 14,
+      fontWeight: '500',
       color: theme.colors.textSecondary,
-      fontStyle: 'italic',
       lineHeight: 19,
     },
     subtitleButton: {
-      marginTop: 4,
+      marginTop: TOP_BAR_SUBTITLE_GAP,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
@@ -456,13 +471,16 @@ const makeStyles = () =>
     subtitleLink: {
       fontSize: 14,
       color: theme.colors.primary,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 19,
     },
     topBarMenuButton: {
-      padding: 4,
-      marginRight: -4,
-      borderRadius: theme.borderRadius.sm,
+      width: 40,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.borderRadius.pill,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     topBarMenuButtonPressed: {
       opacity: 0.6,
@@ -476,13 +494,11 @@ const makeStyles = () =>
       right: theme.spacing.md,
       zIndex: 27,
       minWidth: 176,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      paddingVertical: 4,
+      paddingVertical: 6,
       overflow: 'hidden',
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
     },
     themeMenuItem: {
       flexDirection: 'row',
@@ -504,7 +520,7 @@ const makeStyles = () =>
     },
     themeMenuItemText: {
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       lineHeight: 20,
     },

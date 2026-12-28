@@ -5,11 +5,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkout } from '@hooks/useWorkout';
@@ -60,7 +59,6 @@ import {
   CatalogTagFilters,
   ExerciseGifButton,
   ExerciseHistoryList,
-  GradientFill,
   LoadMoreButton,
   SEGMENTED_FILTER_CHART_GAP,
   SectionLegend,
@@ -322,28 +320,23 @@ function buildSessionChart(
     // La primera barra no tiene con quién compararse: va en neutro. Era azul,
     // y el azul ya dice otra cosa en el resto de la app (descarga, semana
     // incompleta en Inicio).
-    const color = isLatest
-      ? theme.colors.primaryFill
-      : improved == null
-      ? theme.colors.textMuted
-      : improved
-      ? theme.colors.success
-      : theme.colors.error;
+    // Va en la cifra y no en la barra (como en Inicio y Cardio).
+    const trendColor =
+      improved == null
+        ? theme.colors.textSecondary
+        : improved
+        ? theme.colors.success
+        : theme.colors.error;
 
     return {
       key: point.session.logId,
       value: point.value,
       label: shortDayMonth(point.session.date),
       valueLabel: metric.fmt(point.value),
-      color,
+      color: isLatest ? theme.colors.primaryFill : theme.colors.accentLine,
       // La etiqueta es texto sobre la tarjeta: la última sesión necesita la
-      // tinta del oro, no su oro de línea (ver theme.ts), y la neutra el gris
-      // de texto, que contrasta más que el de la barra.
-      valueColor: isLatest
-        ? theme.colors.primary
-        : improved == null
-        ? theme.colors.textSecondary
-        : color,
+      // tinta del oro, no su oro de relleno (ver theme.ts).
+      valueColor: isLatest ? theme.colors.primary : trendColor,
       highlighted: isLatest,
     };
   });
@@ -602,7 +595,6 @@ export function ExerciseProgressScreen({
       >
         {exercises.length === 0 && (
           <View style={styles.emptyCard}>
-            <GradientFill accent={theme.colors.accentLine} />
             <MaterialCommunityIcons
               name="chart-line-variant"
               size={30}
@@ -767,7 +759,6 @@ export function ExerciseProgressScreen({
         {!!selected && (
           <>
             <View style={styles.chartCard}>
-              <GradientFill accent={theme.colors.accentLine} />
               <View style={styles.cardTitleRow}>
                 {/* El GIF del ejercicio en lugar del icono de gráfica, que era
                     el mismo para todos y no decía cuál estabas mirando. */}
@@ -958,9 +949,7 @@ export function ExerciseProgressScreen({
       <FloatingBackButton
         onPress={onBack}
         bottom={backBottom}
-        label={
-          backGoesToList ? `← ${t('Todos los ejercicios')}` : `← ${t('Volver')}`
-        }
+        label={backGoesToList ? t('Todos los ejercicios') : t('Volver')}
       />
 
       {!!selected && (
@@ -1156,7 +1145,6 @@ function ExerciseRow({
         .filter(Boolean)
         .join('. ')}
     >
-      <GradientFill accent={theme.colors.accentLine} />
       {/* La miniatura del GIF identifica la fila de un vistazo (antes por el
           dibujo que por el nombre en una lista de 30-40), pero es solo imagen:
           toda la fila abre la ficha. Cuando era un botón propio, un toque en
@@ -1258,7 +1246,6 @@ function RecordsCard({
 
   return (
     <View style={styles.recordsCard}>
-      <GradientFill accent={theme.colors.primaryLine} />
       <View style={styles.cardTitleRow}>
         <MaterialCommunityIcons
           name="medal-outline"
@@ -1295,7 +1282,6 @@ function HistoryCard({
   if (sessions.length === 0) return null;
   return (
     <View style={styles.recordsCard}>
-      <GradientFill accent={theme.colors.accentLine} />
       <View style={styles.cardTitleRow}>
         <MaterialCommunityIcons
           name="history"
@@ -1359,7 +1345,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     searchInput: {
       flex: 1,
@@ -1369,11 +1355,12 @@ const makeStyles = () =>
       padding: 0,
     },
     emptyCard: {
+      backgroundColor: theme.colors.surface,
       alignItems: 'center',
       gap: 10,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.lg,
       overflow: 'hidden',
       ...theme.shadow.soft,
@@ -1399,12 +1386,12 @@ const makeStyles = () =>
       paddingHorizontal: 10,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     sortButtonText: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     chartLegend: {
@@ -1427,16 +1414,17 @@ const makeStyles = () =>
     },
     legendText: {
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
     },
     exerciseRow: {
+      backgroundColor: theme.colors.surface,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       ...theme.shadow.soft,
@@ -1453,7 +1441,7 @@ const makeStyles = () =>
     },
     exerciseName: {
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 22,
     },
@@ -1468,7 +1456,6 @@ const makeStyles = () =>
     exerciseBestValue: {
       fontSize: 19,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.primary,
       lineHeight: 27,
     },
@@ -1477,15 +1464,16 @@ const makeStyles = () =>
     },
     exerciseBestLabel: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textMuted,
       lineHeight: 14,
     },
     chartCard: {
+      backgroundColor: theme.colors.surface,
       alignItems: 'center',
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       ...theme.shadow.soft,
@@ -1513,7 +1501,6 @@ const makeStyles = () =>
       flex: 1,
       fontSize: 21,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
     },
@@ -1532,9 +1519,10 @@ const makeStyles = () =>
       lineHeight: 19,
     },
     recordsCard: {
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 10,
       overflow: 'hidden',
@@ -1550,7 +1538,7 @@ const makeStyles = () =>
     },
     recordLabel: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 20,
     },
@@ -1562,7 +1550,6 @@ const makeStyles = () =>
     recordValue: {
       fontSize: 17,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.primary,
       lineHeight: 24,
     },

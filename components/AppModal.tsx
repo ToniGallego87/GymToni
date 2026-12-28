@@ -7,10 +7,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
+  TextInput,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 
@@ -195,15 +195,13 @@ const makeStyles = () =>
     },
     card: {
       backgroundColor: theme.colors.surface,
-      borderRadius: theme.borderRadius.lg,
+      borderRadius: theme.borderRadius.xl,
       padding: theme.spacing.lg,
       width: '100%',
       maxWidth: 340,
       // Nunca más alta que la pantalla: lo que sobra lo desplaza el cuerpo.
       flexShrink: 1,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
     },
     body: {
       flexGrow: 0,
@@ -228,18 +226,19 @@ const makeStyles = () =>
     },
     title: {
       flexShrink: 1,
-      fontSize: 18,
-      fontWeight: '800',
+      fontSize: 21,
+      fontWeight: '700',
+      letterSpacing: -0.3,
       color: theme.colors.text,
-      lineHeight: 24,
+      lineHeight: 27,
     },
     titleCentered: {
       textAlign: 'center',
     },
     message: {
-      fontSize: 14,
+      fontSize: 15,
       color: theme.colors.textSecondary,
-      lineHeight: 19,
+      lineHeight: 21,
     },
     messageCentered: {
       textAlign: 'center',

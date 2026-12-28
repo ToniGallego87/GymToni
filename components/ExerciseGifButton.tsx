@@ -269,17 +269,16 @@ const makeStyles = () =>
       height: 34,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
       alignItems: 'center',
       justifyContent: 'center',
       // Recorta la miniatura al radio del botón: el GIF llena el cuadro sin
-      // desbordar el borde dorado, que sigue diciendo que esto es pulsable.
+      // desbordar sus esquinas.
       overflow: 'hidden',
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
     },
-    // Sin toque propio, sin el borde dorado que dice "pulsable".
     buttonDecorative: {
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     // Los GIF del catálogo son opacos y "cover" llena el cuadro; el fondo solo
     // se ve mientras cargan, así que va el neutro de marcador (el mismo del

@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -14,7 +15,6 @@ import {
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
   BadgeMedal,
-  GradientFill,
   StretchScrollView,
   FitText,
 } from '@components';
@@ -48,7 +48,7 @@ const DETAIL_MEDAL_SIZE = 84;
  * sale de los logs al abrir (lib/badges): nada que guardar ni sincronizar.
  *
  * Muro de medallas, una tarjeta por tipo de logro con lo conseguido y su barra.
- * Conseguida: medalla de oro (el degradado de la marca, con tinta oscura) y la
+ * Conseguida: medalla de oro (con tinta oscura) y la
  * fecha. Por recuento y sin conseguir: medalla apagada con el anillo de lo que
  * llevas y '186/200'. De sí/no sin conseguir: apagada con un candado. Antes
  * eran casillas cuadradas y las conseguidas iban rellenas de oro con borde de
@@ -125,7 +125,6 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
         {/* Cabecera: el nivel de la cuenta (lo permanente) con su barra hasta
             el siguiente, las dos cifras que lo forman y la regla de puntos. */}
         <View style={styles.summaryCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           {/* Misma letra y estrella que la píldora de nivel (LevelPill) de
               fuera, a tamaño de titular: antes iba en la display y no casaba. */}
           <View style={styles.summaryValueRow}>
@@ -404,10 +403,10 @@ const makeStyles = () =>
     content: { paddingHorizontal: theme.spacing.md, gap: 16 },
 
     summaryCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: 14,
       alignItems: 'center',
@@ -421,7 +420,7 @@ const makeStyles = () =>
     },
     summaryValue: {
       fontSize: 28,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.4,
       color: theme.colors.primary,
       lineHeight: 38,
@@ -445,7 +444,7 @@ const makeStyles = () =>
     summaryStat: { flex: 1, alignItems: 'center' },
     summaryStatValue: {
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
@@ -462,7 +461,7 @@ const makeStyles = () =>
     summaryRule: {
       marginTop: 8,
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       letterSpacing: 0.4,
       color: theme.colors.textSecondary,
     },
@@ -475,7 +474,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingVertical: 12,
       paddingHorizontal: 14,
       ...theme.shadow.soft,
@@ -484,12 +483,12 @@ const makeStyles = () =>
     challengesRowText: {
       flex: 1,
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     challengesRowCount: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       fontVariant: ['tabular-nums'],
     },
@@ -506,7 +505,7 @@ const makeStyles = () =>
     levelFill: {
       height: '100%',
       borderRadius: 3,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryLine,
     },
 
     // Tarjeta de un tipo de logro: neutra; el oro lo ponen las medallas
@@ -515,7 +514,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 12,
       paddingTop: 14,
       paddingBottom: 6,
@@ -528,17 +527,15 @@ const makeStyles = () =>
       paddingHorizontal: 4,
     },
     groupTitle: {
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     // Mismo dibujo que el recuento de retos de Inicio: lo hecho grande en
     // color y "/total" pequeño en blanco.
     groupCount: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       fontVariant: ['tabular-nums'],
     },
@@ -559,7 +556,7 @@ const makeStyles = () =>
     groupFill: {
       height: '100%',
       borderRadius: 2,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryLine,
     },
     groupFillDone: { backgroundColor: theme.colors.success },
 
@@ -576,7 +573,7 @@ const makeStyles = () =>
     medalPressed: { opacity: 0.7 },
     medalName: {
       fontSize: 12,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 15,
       textAlign: 'center',
@@ -588,13 +585,13 @@ const makeStyles = () =>
     medalMeta: {
       marginTop: -4,
       fontSize: 11,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textMuted,
       fontVariant: ['tabular-nums'],
       lineHeight: 13,
     },
     medalMetaProgress: {
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
     },
 
@@ -622,11 +619,11 @@ const makeStyles = () =>
     progressFill: {
       height: '100%',
       borderRadius: 4,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryLine,
     },
     progressText: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
@@ -639,7 +636,7 @@ const makeStyles = () =>
     detailStatus: {
       fontSize: 13,
       color: theme.colors.textSecondary,
-      fontWeight: '600',
+      fontWeight: '500',
     },
     detailStatusUnlocked: { color: theme.colors.success },
   });

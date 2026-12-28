@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import {
@@ -180,7 +181,7 @@ const makeStyles = () =>
       width: '100%',
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
@@ -196,7 +197,7 @@ const makeStyles = () =>
     meta: {
       marginTop: 12,
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },

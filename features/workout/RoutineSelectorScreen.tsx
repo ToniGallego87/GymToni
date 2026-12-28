@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,8 +26,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientCtaButton,
-  GradientFill,
+  CtaButton,
   RoutineIntensityPill,
   RoutineOriginPill,
   StretchScrollView,
@@ -170,7 +170,7 @@ export function RoutineSelectorScreen({
         })}
 
         {!!onCreateRoutine && (
-          <GradientCtaButton
+          <CtaButton
             icon="plus"
             title={t('Nueva rutina')}
             onPress={onCreateRoutine}
@@ -295,8 +295,6 @@ function RoutineCard({
       })}
       accessibilityHint={t('Consultar detalles de esta rutina')}
     >
-      <GradientFill accent={theme.colors.primaryLine} />
-
       {/* Fila del nombre: a la derecha la intensidad (el dato) y, si procede,
           eliminar. Duplicar ya no vive aquí: está en el ⋯ de la ficha, con
           confirmación (un toque accidental creaba una rutina sin avisar). */}
@@ -408,7 +406,7 @@ const makeStyles = () =>
     },
     emptyTitle: {
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     emptyHint: {
@@ -417,18 +415,17 @@ const makeStyles = () =>
       textAlign: 'center',
     },
     routineCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       padding: 14,
       marginBottom: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderWidth: 3,
+      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
     routineCardViewed: {
       borderColor: theme.colors.primaryLine,
-      borderWidth: 3,
     },
     // Nombre y acciones de la rutina, alineados ARRIBA: centrados verticalmente
     // los iconos flotaban a media tarjeta, lejos de aquello a lo que se refieren.
@@ -467,7 +464,7 @@ const makeStyles = () =>
     },
     routineCardStatus: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     // La rutina que se entrena es la única que se tiñe: un acento, no tres.
@@ -486,10 +483,11 @@ const makeStyles = () =>
     // del estado.
     routineCardHomeText: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.primary,
     },
     routineCardHomeButton: {
+      backgroundColor: theme.colors.primaryMuted,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
@@ -497,13 +495,12 @@ const makeStyles = () =>
       paddingHorizontal: 10,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
     },
     routineCardName: {
       flex: 1,
       fontSize: 18,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 26,
     },
@@ -512,7 +509,7 @@ const makeStyles = () =>
       fontSize: 14,
       color: theme.colors.textSecondary,
     },
-    // "Nueva rutina": único CTA primario de la vista (GradientCtaButton dorado,
+    // "Nueva rutina": único CTA primario de la vista (CtaButton dorado,
     // como "Crear rutina"/"Guardar"). Antes había además un segundo botón dorado
     // ("Consultar detalles") que competía; ahora el detalle se abre tocando la
     // tarjeta, así que este queda como único héroe.

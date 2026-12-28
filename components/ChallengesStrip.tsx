@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -11,6 +12,8 @@ interface ChallengesStripProps {
   challenges: Challenge[];
   /** Abre el detalle de los retos (`ChallengesModal`). */
   onPress: () => void;
+  /** Oro en Inicio, lavanda en Cardio. */
+  tone?: 'strength' | 'cardio';
 }
 
 const RING_SIZE = 30;
@@ -25,7 +28,14 @@ const RING_SIZE = 30;
  * Mismo rótulo en las dos pestañas ("Retos de la semana"): cada una enseña los
  * suyos (fuerza o cardio), pero son la misma cosa.
  */
-export function ChallengesStrip({ challenges, onPress }: ChallengesStripProps) {
+export function ChallengesStrip({
+  challenges,
+  onPress,
+  tone = 'strength',
+}: ChallengesStripProps) {
+  const cardio = tone === 'cardio';
+  const ink = cardio ? theme.colors.cardio : theme.colors.primary;
+  const line = cardio ? theme.colors.cardioFill : theme.colors.primaryLine;
   const done = challenges.filter((c) => c.done).length;
   const total = challenges.length;
   const allDone = total > 0 && done === total;
@@ -41,13 +51,19 @@ export function ChallengesStrip({ challenges, onPress }: ChallengesStripProps) {
         total,
       })}`}
     >
-      {/* Insignia del bloque: bandera en un disco de oro tenue (verde si ya
+      {/* Insignia del bloque: bandera en una ficha tenue (verde si ya
           están todos), el mismo lenguaje que los iconos de sección. */}
-      <View style={[styles.badge, allDone && styles.badgeDone]}>
+      <View
+        style={[
+          styles.badge,
+          cardio && styles.badgeCardio,
+          allDone && styles.badgeDone,
+        ]}
+      >
         <MaterialCommunityIcons
           name={allDone ? 'trophy' : 'flag-checkered'}
           size={18}
-          color={allDone ? theme.colors.success : theme.colors.primary}
+          color={allDone ? theme.colors.success : ink}
         />
       </View>
 
@@ -62,7 +78,11 @@ export function ChallengesStrip({ challenges, onPress }: ChallengesStripProps) {
         {/* El dato: los superados grandes, el total y la palabra pequeños. */}
         <View style={styles.countRow}>
           <Text
-            style={[styles.countDone, allDone && styles.countDoneAll]}
+            style={[
+              styles.countDone,
+              { color: ink },
+              allDone && styles.countDoneAll,
+            ]}
             maxFontSizeMultiplier={1.2}
           >
             {done}
@@ -88,7 +108,7 @@ export function ChallengesStrip({ challenges, onPress }: ChallengesStripProps) {
             progress={c.target > 0 ? c.current / c.target : c.done ? 1 : 0}
             size={RING_SIZE}
             strokeWidth={3}
-            color={c.done ? theme.colors.success : theme.colors.primaryLine}
+            color={c.done ? theme.colors.success : line}
           >
             <MaterialCommunityIcons
               name={(c.done ? 'check-bold' : c.icon) as any}
@@ -122,36 +142,33 @@ const makeStyles = () =>
       gap: 12,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
       ...theme.shadow.soft,
     },
     pressed: {
       opacity: 0.8,
     },
     badge: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
+      width: 44,
+      height: 44,
+      borderRadius: theme.borderRadius.sm,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.primaryMuted,
     },
+    badgeCardio: {
+      backgroundColor: theme.colors.cardioMuted,
+    },
     badgeDone: {
-      backgroundColor: theme.colors.success + '22',
+      backgroundColor: theme.colors.successMuted,
     },
     summary: {
       flex: 1,
       minWidth: 0,
     },
-    // Rótulo de sección: versalitas pequeñas y espaciadas, como las cejas de
-    // la app ("Día 3"), para que se lea como título y no como dato.
     eyebrow: {
-      fontSize: 11,
-      fontWeight: '800',
-      lineHeight: 14,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
+      lineHeight: 17,
       color: theme.colors.textSecondary,
     },
     countRow: {
@@ -161,9 +178,8 @@ const makeStyles = () =>
     },
     countDone: {
       fontSize: 22,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 27,
-      color: theme.colors.primary,
       fontVariant: ['tabular-nums'],
     },
     countDoneAll: {
@@ -171,7 +187,7 @@ const makeStyles = () =>
     },
     countTotal: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 20,
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
@@ -180,7 +196,7 @@ const makeStyles = () =>
       flexShrink: 1,
       marginLeft: 6,
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: '500',
       lineHeight: 16,
       color: theme.colors.textSecondary,
     },

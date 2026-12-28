@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TextInput } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import { AppModal, Button, OptionToggle } from '@components';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
@@ -223,17 +224,15 @@ const makeStyles = () =>
     sectionLabel: {
       color: theme.colors.textSecondary,
       fontSize: 13,
-      fontWeight: '800',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
+      fontWeight: '600',
       marginTop: 4,
     },
     error: { color: theme.colors.error, fontSize: 13, lineHeight: 18 },
     input: {
-      backgroundColor: theme.colors.backgroundElevated,
+      backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: theme.colors.text,

@@ -2,6 +2,30 @@
 
 ## Sin publicar
 
+### Rediseño visual
+
+Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
+`antes-rediseno`.
+
+- **Superficies planas:** sin degradados, brillos ni contornos; tarjetas y
+  botones más redondos y cada nivel separado por su tono.
+- **Lavanda para el cardio, oro para la fuerza:** en heros, historial,
+  calendario, filtros y gráficas, para saber de un vistazo de qué va cada cosa.
+- **Letra nueva, Figtree**, en toda la app y sin rótulos en mayúsculas. Anton se
+  queda solo en el póster de hitos.
+- **Hero de Inicio y Cardio** con la silueta del día en grande y el progreso de
+  la semana por tramos; la cabecera de la semana, en dos renglones.
+- **Barra de pestañas en píldora** con la activa desplegada, "Volver" centrado y
+  título de pantalla con su icono en una ficha.
+- **Registro:** cifras de peso y reps más grandes y botón de añadir serie en
+  píldora.
+- **Calendario** con los días entrenados rellenos, y **gráficas** neutras en las
+  que solo destaca la barra actual; verde y rojo, solo en la cifra.
+- **Contraste del modo claro** revisado: el texto da al menos 4,5:1.
+- **Piezas:** `AppText`, `PressScale`, `DayIconTile` y `lib/fonts.ts` nuevas;
+  `GradientFill` pasa a `CardTint` y `GradientCtaButton` a `CtaButton`;
+  `theme.gradients` desaparece; prop `tone` en las piezas compartidas.
+
 ### Arquitectura
 
 - **Series leídas en un solo sitio** (`lib/parsers.ts`): `loggedSetsOf` (las
@@ -109,6 +133,8 @@
 
 ### Correcciones
 
+- **Registro con la letra grande del sistema:** los rótulos de peso y reps ya no
+  se cortan por debajo.
 - **Borrar una rutina con mucho historial, con cuenta:** la nube recibía todos
   los ids en una sola dirección, fallaba y la rutina reaparecía vacía en el
   otro móvil. Ahora va por lotes y por páginas (`fetchChildIds`, con test).

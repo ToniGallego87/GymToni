@@ -75,9 +75,10 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
 - Tokens glass compartidos desde `components/glassTokens.ts`
 - Colores SIEMPRE desde `theme.colors`; nada de hex sueltos en pantallas/componentes
   (los únicos hex viven en `lib/theme.ts` y `components/glassTokens.ts`)
-- Degradados desde `theme.gradients` (`primary`, `success`, `danger`, `warning`, `amber`, `sheen`);
-  no duplicar los tríos de color
-- Texto/iconos sobre fondo dorado (`primaryFill`/gradientes de oro): siempre `theme.colors.onGold`;
+- Superficies planas, sin degradados ni contornos (ver frontend-design.md →
+  "Lenguaje visual")
+- `Text`/`TextInput` siempre de `components/AppText`, no de `react-native`
+- Texto/iconos sobre fondo dorado (`primaryFill`): siempre `theme.colors.onGold`;
   sobre rellenos sólidos rojo/verde, `theme.colors.onDanger` (ver frontend-design.md)
 
 ### Patrones UI compartidos
@@ -182,7 +183,8 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
     `react-native-view-shot` (captura para el revelado del tema y el póster/vídeo
     de logros; no pinta nada).
   - Dibujo de bajo nivel: `react-native-svg` (iconos), `react-native-qrcode-svg`
-    (QR de compartir rutina) y `expo-linear-gradient` (degradados del tema).
+    (QR de compartir rutina). `expo-linear-gradient` ya no se usa: sigue
+    instalada mientras se decide si el rediseño se queda.
   - Capacidades del sistema: los módulos `expo-*` (SQLite, archivos, imágenes,
     notificaciones, compartir, enlaces…).
   - Almacenamiento clave/valor: `@react-native-async-storage/async-storage`.

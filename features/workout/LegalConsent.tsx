@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
+import { Text } from '@components/AppText';
 import { AppModal, Button, CheckRow } from '@components';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
@@ -205,7 +206,7 @@ const makeStyles = () =>
     },
     link: {
       color: theme.colors.primary,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     checks: {
       gap: 12,

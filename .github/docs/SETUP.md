@@ -181,7 +181,7 @@ GymToni/
 │   ├── AnchorMenu.tsx        ← Menú desplegable anclado a un botón ⋯ (acciones de la tarjeta de ejercicio)
 │   ├── ThemeRevealOverlay.tsx ← Cambio de tema: disco con pantallazo de la piel de destino (react-native-view-shot)
 │   ├── WhatsNewModal.tsx     ← Popup de novedades tras actualizar
-│   └── Toast.tsx, ConfettiBurst.tsx, GradientFill.tsx, AnimatedCounter.tsx, StretchScrollView.tsx…
+│   └── Toast.tsx, ConfettiBurst.tsx, AppText.tsx (letra de la app), CardTint.tsx, CtaButton.tsx, PressScale.tsx, DayIconTile.tsx, AnimatedCounter.tsx, StretchScrollView.tsx…
 ├── features/workout/         ← Pantallas + estado global
 │   ├── WorkoutContext.tsx    ← Provider + reducer + persistencia granular
 │   ├── HomeScreen.tsx        ← Inicio: héroe, progreso semanal e historial
@@ -214,7 +214,7 @@ GymToni/
 │   ├── useBackIntercept.ts   ← "Atrás" de Android atendido por la pantalla
 │   └── useDeferredReady.ts   ← Difiere el contenido pesado de una pantalla un frame
 ├── lib/                      ← Lógica compartida (ver ARCHITECTURE.md)
-│   ├── theme.ts              ← Colores, degradados, tipografía, spacing
+│   ├── theme.ts              ← Colores, tipografía, spacing (`fonts.ts`: pesos de Figtree)
 │   ├── storage.ts / persistence.ts / db/ ← Persistencia SQLite (nativo) / JSON (web)
 │   ├── cloud/               ← Nube: auth.ts, backup.ts, sync.ts (motor push/pull), social.ts (perfiles/seguir/tablón)
 │   ├── supabase.ts / supabaseConfig.ts ← Cliente Supabase (clave anon pública)
@@ -247,7 +247,7 @@ GymToni/
 ├── r/index.html              ← Página pública del QR del póster (GitHub Pages): abre la rutina en la app o lleva a Play.
 │                               Su URL es ROUTINE_WEB_BASE (lib/routineShare.ts): moverla rompe los QR ya compartidos
 ├── store-assets/             ← Ficha de Play: textos (listing/, es y en), icono, gráfico y capturas
-└── assets/                   ← Iconos, wordmark, fuente Anton
+└── assets/                   ← Iconos, wordmark, fuentes (Figtree en la app, Anton en el póster)
 ```
 
 ## Formato de entrada

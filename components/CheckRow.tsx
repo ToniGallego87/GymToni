@@ -4,11 +4,11 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  Text,
   TextStyle,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 
@@ -89,7 +89,7 @@ const makeStyles = () =>
     label: {
       flex: 1,
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       lineHeight: 19,
     },

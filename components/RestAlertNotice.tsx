@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -69,8 +70,8 @@ const makeStyles = () =>
       paddingHorizontal: 14,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.primaryMuted,
     },
     pressed: {
       opacity: 0.85,
@@ -79,7 +80,7 @@ const makeStyles = () =>
       flexShrink: 1,
       fontSize: 14,
       lineHeight: 19,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
     },
   });

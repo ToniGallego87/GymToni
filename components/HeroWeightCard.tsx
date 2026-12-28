@@ -1,15 +1,11 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { fmtNum, t } from '@lib/i18n';
+import { PressScale } from './PressScale';
 
 interface HeroWeightCardProps {
   /** Peso vigente (kg) o null si aún no se ha indicado ninguno. */
@@ -22,11 +18,9 @@ interface HeroWeightCardProps {
   footer?: { icon: string; text: string; warning?: boolean };
 }
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 /**
- * Peso vigente en la pantalla Peso; al pulsarla se edita. Comparte marco (oro y
- * márgenes) con HeroCard, de la que es hermana, pero se ajusta a su contenido:
+ * Peso vigente en la pantalla Peso; al pulsarla se edita. Comparte marco (oro
+ * plano) con HeroCard, de la que es hermana, pero se ajusta a su contenido:
  * la evolución con fechas va debajo, en su propia gráfica.
  */
 export function HeroWeightCard({
@@ -35,11 +29,6 @@ export function HeroWeightCard({
   onPress,
   footer,
 }: HeroWeightCardProps) {
-  const scale = useSharedValue(1);
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   // Bajo el peso: la diferencia con el anterior del histórico (o la invitación a
   // indicarlo si aún no hay ninguno).
   const prev = history.length >= 2 ? history[history.length - 2] : null;
@@ -54,104 +43,72 @@ export function HeroWeightCard({
         });
 
   return (
-    <AnimatedPressable
-      style={[styles.wrapper, pressStyle]}
+    <PressScale
+      style={styles.card}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${t('Tu peso')}. ${
         weight != null ? `${fmtNum(weight)} kg. ` : ''
       }${subline}`}
-      onPressIn={() => {
-        scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
-      }}
-      onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 260 });
-      }}
     >
-      <LinearGradient
-        colors={theme.gradients.primary}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        <LinearGradient
-          colors={theme.gradients.sheen}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={styles.sheen}
-          pointerEvents="none"
-        />
-
-        <View>
-          <Text style={styles.kicker}>{t('Tu peso')}</Text>
-          <View style={styles.mainRow}>
-            <MaterialCommunityIcons
-              name="scale-bathroom"
-              size={26}
-              color={theme.colors.onGold}
-            />
-            <Text style={styles.mainValue}>
-              {weight != null ? fmtNum(weight) : '—'}
-            </Text>
-            <Text style={styles.mainUnit}>kg</Text>
-          </View>
-          <Text style={styles.subline}>{subline}</Text>
-
-          {!!footer && (
-            <View style={styles.footerRow}>
-              <MaterialCommunityIcons
-                name={
-                  footer.icon as React.ComponentProps<
-                    typeof MaterialCommunityIcons
-                  >['name']
-                }
-                size={14}
-                color={theme.colors.onGold}
-                style={footer.warning ? undefined : styles.footerMuted}
-              />
-              <Text
-                style={[
-                  styles.footerText,
-                  footer.warning && styles.footerWarning,
-                ]}
-              >
-                {footer.text}
-              </Text>
-            </View>
-          )}
+      <View>
+        <Text style={styles.kicker}>{t('Tu peso')}</Text>
+        <View style={styles.mainRow}>
+          <Text style={[styles.mainValue, weight == null && styles.mainEmpty]}>
+            {weight != null ? fmtNum(weight) : t('Sin anotar')}
+          </Text>
+          {weight != null && <Text style={styles.mainUnit}>kg</Text>}
         </View>
-      </LinearGradient>
-    </AnimatedPressable>
+        <Text style={styles.subline}>{subline}</Text>
+
+        {!!footer && (
+          <View style={styles.footerRow}>
+            <MaterialCommunityIcons
+              name={
+                footer.icon as React.ComponentProps<
+                  typeof MaterialCommunityIcons
+                >['name']
+              }
+              size={14}
+              color={theme.colors.onGold}
+              style={footer.warning ? undefined : styles.footerMuted}
+            />
+            <Text
+              style={[
+                styles.footerText,
+                footer.warning && styles.footerWarning,
+              ]}
+            >
+              {footer.text}
+            </Text>
+          </View>
+        )}
+      </View>
+    </PressScale>
   );
 }
 
 const makeStyles = () =>
   StyleSheet.create({
-    wrapper: {
-      borderRadius: theme.borderRadius.lg,
-      ...theme.shadow.card,
-    },
-    gradient: {
-      borderRadius: theme.borderRadius.lg,
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-      justifyContent: 'center',
+    card: {
+      padding: 20,
+      borderRadius: theme.borderRadius.xl,
+      backgroundColor: theme.colors.primaryFill,
       overflow: 'hidden',
     },
     footerRow: {
-      marginTop: 8,
-      paddingTop: 8,
+      marginTop: 14,
+      paddingTop: 12,
       borderTopWidth: 1,
       borderTopColor: theme.colors.onGoldVeil,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
       gap: 5,
     },
     footerMuted: { opacity: 0.75 },
     footerText: {
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.onGold,
       opacity: 0.8,
     },
@@ -159,54 +116,42 @@ const makeStyles = () =>
     // del cardio empiezan a mentir.
     footerWarning: {
       opacity: 1,
-      fontWeight: '800',
-    },
-    sheen: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: '55%',
+      fontWeight: '700',
     },
     kicker: {
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 0.6,
-      textTransform: 'uppercase',
-      textAlign: 'center',
+      fontSize: 13,
+      fontWeight: '700',
       color: theme.colors.onGold,
       opacity: 0.75,
       marginBottom: 2,
     },
+    // Aún sin peso: palabras, no cifra.
+    mainEmpty: {
+      fontSize: 34,
+      lineHeight: 42,
+    },
     mainRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: 'baseline',
       gap: 6,
     },
     mainValue: {
       fontFamily: theme.fonts.display,
-      fontSize: 34,
-      // Display de dígitos: lineHeight corto con su compensación, verificado a
-      // ojo (ver la excepción en lib/__tests__/antonLineHeight.test.ts).
-      lineHeight: 44,
-      includeFontPadding: false,
-      transform: [{ translateY: 4 }],
+      fontSize: 52,
+      lineHeight: 59,
+      letterSpacing: -1.5,
       color: theme.colors.onGold,
     },
     mainUnit: {
-      fontSize: 16,
-      fontWeight: '800',
+      fontSize: 20,
+      fontWeight: '700',
       color: theme.colors.onGold,
       opacity: 0.8,
-      alignSelf: 'flex-end',
-      marginBottom: 4,
     },
     subline: {
       marginTop: 2,
       fontSize: 13,
-      fontWeight: '700',
-      textAlign: 'center',
+      fontWeight: '600',
       color: theme.colors.onGold,
       opacity: 0.85,
     },

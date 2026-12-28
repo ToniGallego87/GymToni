@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { theme } from '@lib/theme';
 import { niceDomain } from '@lib/chartDomain';
@@ -173,7 +174,7 @@ const makeStyles = () =>
       position: 'absolute',
       width: 60,
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       lineHeight: 16,
     },

@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -12,7 +13,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   OptionToggle,
   OptionToggleOption,
   StretchScrollView,
@@ -55,6 +56,7 @@ const MODE_OPTIONS: OptionToggleOption<CalendarMode>[] = [
       return t('Cardio');
     },
     icon: 'run-fast',
+    tone: 'cardio',
   },
 ];
 
@@ -438,7 +440,6 @@ export function CalendarScreen({
         ]}
       >
         <View style={styles.monthCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <Pressable
             style={[
               styles.monthNavButton,
@@ -572,20 +573,18 @@ export function CalendarScreen({
                   }}
                   style={[
                     styles.dayCell,
-                    hasCardio && styles.dayCellActive,
-                    hasCardio && { borderColor: theme.colors.accentLine },
+                    hasCardio && styles.dayCellCardio,
                     canLogCardio && styles.dayCellLoggable,
                     dateKey === todayKey && styles.dayCellToday,
                   ]}
                 >
                   {hasCardio ? (
                     <>
-                      <GradientFill accent={theme.colors.accentLine} />
                       <View style={styles.dayHeaderRow}>
                         <Text
                           style={[
                             styles.dayNumber,
-                            { color: theme.colors.white },
+                            { color: theme.colors.onCardio },
                           ]}
                           maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                         >
@@ -596,7 +595,7 @@ export function CalendarScreen({
                         <MaterialCommunityIcons
                           name={cardioDayIcon(cardio.cardioDay)}
                           size={28}
-                          color={theme.colors.white}
+                          color={theme.colors.onCardio}
                         />
                       </View>
                       {/* Misma pieza que "Sem 3" en fuerza. Con
@@ -607,7 +606,7 @@ export function CalendarScreen({
                         style={[
                           styles.dayWeekLabel,
                           styles.dayWeekNumber,
-                          { color: theme.colors.textSecondary },
+                          { color: theme.colors.onCardio },
                         ]}
                         maxLines={1}
                         minFontSize={9}
@@ -621,7 +620,7 @@ export function CalendarScreen({
                   ) : (
                     <>
                       {dateKey === todayKey && (
-                        <GradientFill accent={theme.colors.primaryLine} />
+                        <CardTint accent={theme.colors.primaryLine} />
                       )}
                       <Text
                         style={styles.dayNumber}
@@ -644,28 +643,23 @@ export function CalendarScreen({
               ? getDayById(primaryLog.dayId)
               : undefined;
             const hasLogs = !!primaryLog && !!primaryDay;
-
-            // Color de la celda = color del día de entrenamiento (emoji de la rutina).
-            const dayColor = primaryDay
-              ? getTrainingAccent(primaryDay)
-              : theme.colors.primaryLine;
-            // Día de una semana de descarga: el borde se pinta de azul (el mismo
-            // azul del deload en el resto de la app) para reconocerlo de un vistazo.
+            // Día de una semana de descarga: en azul (el mismo azul del deload en
+            // el resto de la app) para reconocerlo de un vistazo.
             const isDeloadDay = !!primaryLog?.isDeload;
-            const dayBorderColor = isDeloadDay
-              ? theme.colors.emoji_blue
-              : dayColor;
             const routineIndex = primaryLog
               ? state.routines.findIndex(
                   (r: WorkoutRoutine) => r.id === primaryLog.routineId
                 )
               : -1;
-            // La rutina activa mantiene el texto amarillo; las no activas, gris.
+            // Lo entrenado con la rutina activa se rellena de oro; lo de rutinas
+            // anteriores, en gris.
             const isActiveRoutine =
               !!primaryLog && primaryLog.routineId === state.activeRoutineId;
-            const routineChipColor = isActiveRoutine
-              ? theme.colors.primary
-              : theme.colors.textSecondary;
+            const dayInk = isDeloadDay
+              ? theme.colors.emoji_blue
+              : isActiveRoutine
+              ? theme.colors.onGold
+              : theme.colors.text;
             // Semana (bloque) dentro de la rutina.
             const weekNumber = primaryLog
               ? logToWeekBlock[primaryLog.id]
@@ -706,32 +700,29 @@ export function CalendarScreen({
                 }
                 style={[
                   styles.dayCell,
-                  hasLogs && styles.dayCellActive,
-                  hasLogs && { borderColor: dayBorderColor },
+                  hasLogs &&
+                    (isDeloadDay
+                      ? styles.dayCellDeload
+                      : isActiveRoutine
+                      ? styles.dayCellTrained
+                      : styles.dayCellOldRoutine),
                   canLogForgotten && styles.dayCellLoggable,
                   dateKey === todayKey && styles.dayCellToday,
                 ]}
               >
                 {hasLogs ? (
                   <>
-                    <GradientFill accent={dayColor} />
                     {/* Cabecera: número de día (izq) + chip de rutina (der). */}
                     <View style={styles.dayHeaderRow}>
                       <Text
-                        style={[
-                          styles.dayNumber,
-                          { color: theme.colors.white },
-                        ]}
+                        style={[styles.dayNumber, { color: dayInk }]}
                         maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                       >
                         {dayNumber}
                       </Text>
                       {showRoutineChip && routineIndex >= 0 && (
                         <Text
-                          style={[
-                            styles.dayRoutineChip,
-                            { color: routineChipColor },
-                          ]}
+                          style={[styles.dayRoutineChip, { color: dayInk }]}
                           numberOfLines={1}
                           maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
                         >
@@ -745,7 +736,7 @@ export function CalendarScreen({
                         emoji={primaryDay?.emoji}
                         name={primaryDay?.name}
                         size={30}
-                        color={theme.colors.white}
+                        color={dayInk}
                       />
                     </View>
                     {/* Pie: semana (bloque) dentro de la rutina. Rotulada
@@ -760,7 +751,7 @@ export function CalendarScreen({
                         style={[
                           styles.dayWeekLabel,
                           styles.dayWeekNumber,
-                          { color: theme.colors.textSecondary },
+                          { color: dayInk },
                         ]}
                         maxLines={1}
                         minFontSize={9}
@@ -777,7 +768,7 @@ export function CalendarScreen({
                 ) : (
                   <>
                     {dateKey === todayKey && (
-                      <GradientFill accent={theme.colors.primaryLine} />
+                      <CardTint accent={theme.colors.primaryLine} />
                     )}
                     <Text
                       style={styles.dayNumber}
@@ -918,10 +909,10 @@ const makeStyles = () =>
       marginTop: 0,
     },
     monthCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
@@ -935,14 +926,9 @@ const makeStyles = () =>
     monthTitle: {
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
       color: theme.colors.text,
       lineHeight: 31,
-      // Anton pega el glifo al borde superior de su caja; sin esto el mes/año
-      // queda descentrado frente a las flechas (mismo patrón que HeroCard).
-      includeFontPadding: false,
       textAlignVertical: 'center',
-      transform: [{ translateY: 2 }],
     },
     monthNavButton: {
       minWidth: 48,
@@ -963,7 +949,7 @@ const makeStyles = () =>
       textAlign: 'center',
       color: theme.colors.textSecondary,
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 18,
     },
     grid: {
@@ -972,19 +958,20 @@ const makeStyles = () =>
       gap: 6,
       justifyContent: 'space-between',
     },
+    // Un día sin nada es solo su número: el color queda para lo entrenado, y el
+    // mes se lee como un mapa.
     dayCell: {
       flex: 1,
       minWidth: '12.8%',
       // Altura FIJA (no mínima) para que las filas midan lo mismo en los modos
       // fuerza y cardio, independientemente del contenido de cada celda.
       height: 80,
-      backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       // Explícito: la misma casilla pasa de vacía (discontinuo) a entrenada al
       // cambiar de modo o de mes, y Android no lo quita solo.
       borderStyle: 'solid',
-      borderRadius: theme.borderRadius.md,
+      borderRadius: 16,
       paddingVertical: 7,
       paddingHorizontal: 6,
       alignItems: 'stretch',
@@ -994,13 +981,21 @@ const makeStyles = () =>
     dayCellEmpty: {
       opacity: 0,
     },
-    dayCellActive: {
-      ...theme.shadow.soft,
+    dayCellTrained: {
+      backgroundColor: theme.colors.primaryFill,
     },
-    // Día pasado vacío que se puede apuntar: discontinuo = "hueco por rellenar".
+    dayCellOldRoutine: {
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    dayCellDeload: {
+      backgroundColor: theme.colors.emoji_blueMuted,
+    },
+    dayCellCardio: {
+      backgroundColor: theme.colors.cardioFill,
+    },
+    // Día pasado vacío que se puede apuntar: casilla con su "+".
     dayCellLoggable: {
-      borderStyle: 'dashed',
-      borderColor: theme.colors.textMuted,
+      backgroundColor: theme.colors.surface,
     },
     dayCellToday: {
       borderWidth: 2.5,
@@ -1014,7 +1009,7 @@ const makeStyles = () =>
     },
     dayNumber: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 16,
     },
@@ -1024,11 +1019,10 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    // Rutina (R1, R2...): texto suelto en la esquina superior derecha. Amarillo
-    // si es la rutina activa, gris en el resto (color inline).
+    // Rutina (R1, R2...): texto suelto en la esquina superior derecha.
     dayRoutineChip: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.2,
       lineHeight: 13,
       textAlign: 'center',
@@ -1042,7 +1036,6 @@ const makeStyles = () =>
     dayWeekLabel: {
       fontFamily: theme.fonts.display,
       fontSize: 15,
-      letterSpacing: 0.5,
       lineHeight: 21,
       textAlign: 'center',
       textAlignVertical: 'center',
@@ -1079,7 +1072,7 @@ const makeStyles = () =>
       paddingVertical: 2,
       overflow: 'hidden',
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.2,
       lineHeight: 15,
     },
@@ -1115,7 +1108,7 @@ const makeStyles = () =>
     },
     emptyTitle: {
       fontSize: 20,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       marginBottom: 6,
     },

@@ -1,13 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -24,8 +18,9 @@ interface LevelPillProps {
 /**
  * Píldora "Nivel N": el nivel de la cuenta (lib/level.ts), junto al nombre en
  * el perfil propio y en el público de los demás, y en compacto ("N") en la
- * barra superior de todas las pantallas, como acceso a Logros. Oro vivo con
- * tinta oscura, como las insignias: es lo que se enseña.
+ * barra superior de todas las pantallas, como acceso a Logros. Oro vivo en el
+ * perfil; en la barra, neutra con la estrella de oro: está en todas las
+ * pantallas y no puede competir con la acción principal de cada una.
  *
  * La compacta (la de la barra) además se anima al cerrarse un popup de premio
  * (`lib/levelPulse`): un latido que la agranda y la blanquea para que se vea
@@ -125,7 +120,7 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
         <MaterialCommunityIcons
           name="star-four-points"
           size={compact ? 16 : 12}
-          color={theme.colors.onGold}
+          color={compact ? theme.colors.primary : theme.colors.onGold}
         />
       </Animated.View>
       <Text style={[styles.text, compact && styles.textCompact]}>
@@ -271,12 +266,10 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryFill,
-      borderWidth: 1,
-      borderColor: theme.colors.primaryFillDark,
       overflow: 'hidden',
     },
     // En la barra superior: más grande (es un botón, no una etiqueta) y
@@ -285,8 +278,10 @@ const makeStyles = () =>
     pillCompact: {
       alignSelf: 'center',
       gap: 5,
-      paddingHorizontal: 11,
-      paddingVertical: 6,
+      height: 40,
+      paddingHorizontal: 13,
+      paddingVertical: 0,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     // Blanco literal (no `theme.colors.white`, que en tema claro es la tinta
     // oscura): la píldora se va blanqueando según crece y recupera su oro al
@@ -302,7 +297,7 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    // Misma piel que la píldora (oro y tinta oscura): al encoger dentro de
+    // Misma piel que la píldora del perfil (oro y tinta oscura): al encoger dentro de
     // ella se confunde con ella, que es la idea de "fundirse".
     flyingChip: {
       position: 'absolute',
@@ -310,13 +305,11 @@ const makeStyles = () =>
       paddingVertical: 3,
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryFill,
-      borderWidth: 1,
-      borderColor: theme.colors.primaryFillDark,
       ...theme.shadow.soft,
     },
     flyingChipText: {
       fontSize: 13,
-      fontWeight: '900',
+      fontWeight: '800',
       color: theme.colors.onGold,
       letterSpacing: 0.3,
     },
@@ -330,13 +323,14 @@ const makeStyles = () =>
     textCompact: {
       fontSize: 15,
       lineHeight: 18,
+      color: theme.colors.text,
     },
     pressed: {
       opacity: 0.8,
     },
     text: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.4,
       color: theme.colors.onGold,
     },

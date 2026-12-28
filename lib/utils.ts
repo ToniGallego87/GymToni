@@ -117,6 +117,15 @@ export function weekdayDayMonth(
  * de `shortDayMonth`, con los mismos dos consumidores que lo tenían repetido
  * (Progreso por ejercicio y Logros).
  */
+/** "ene 2026": mes y año, para decir desde cuándo sin alargar una línea. */
+export function monthYear(dateStr: string): string {
+  return new Date(
+    Number(dateStr.slice(0, 4)),
+    Number(dateStr.slice(5, 7)) - 1,
+    1
+  ).toLocaleDateString(dateLocale, { month: 'short', year: 'numeric' });
+}
+
 export function longDate(dateStr: string): string {
   return dateFromKey(dateStr)
     .toLocaleDateString(dateLocale, {

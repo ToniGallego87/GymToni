@@ -145,7 +145,11 @@ de carpeta (junctions) en su propio `.claude/`.
 - Uso con una mano, navegación simple
 - Evitar modales innecesarios y formularios largos
 - Sistema glass: usar tokens de `glassTokens.ts`
-- Colores y degradados SIEMPRE desde `theme.ts` (`theme.colors`, `theme.gradients`); no hex sueltos en pantallas
+- Superficies planas separadas por tono: sin degradados, contornos ni mayúsculas
+  de adorno. Oro = fuerza y acción principal; lavanda (`cardio*`) = cardio
+- Texto: `Text`/`TextInput` de `components/AppText` (Figtree), no los de
+  `react-native`
+- Colores SIEMPRE desde `theme.ts` (`theme.colors`); no hex sueltos en pantallas
 - Modales: SIEMPRE `AppModal` (overlay/tarjeta/título/pie), con `Button` en las
   acciones. Nunca montar un `Modal` + overlay a mano
 - Confirmaciones (eliminar/importar/limpiar): `ConfirmModal` (es `AppModal` + cancelar/confirmar).

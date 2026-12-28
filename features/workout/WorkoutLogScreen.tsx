@@ -5,13 +5,12 @@ import {
   ActivityIndicator,
   AppState,
   View,
-  Text,
   StyleSheet,
-  TextInput,
   Pressable,
   LayoutChangeEvent,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import Animated, {
   Easing,
   LayoutAnimationConfig,
@@ -56,7 +55,7 @@ import {
   FloatingBackButton,
   FLOATING_BACK_BUTTON_HEIGHT,
   getFloatingBackButtonMetrics,
-  GradientFill,
+  CardTint,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
@@ -2129,7 +2128,7 @@ export function WorkoutLogScreen({
                 style={styles.completedCard}
                 onLayout={noteCardTop(COMPLETED_CARD_KEY)}
               >
-                <GradientFill accent={theme.colors.success} />
+                <CardTint accent={theme.colors.success} />
                 <View style={styles.completedRow}>
                   <MaterialCommunityIcons
                     name="check-circle"
@@ -2195,9 +2194,7 @@ export function WorkoutLogScreen({
             escribir, "Hecho" para cerrar el teclado. Sin escribir, se pide
             con el botón de debajo, igual en fuerza y en cardio. */}
             {sessionNoteOpen ? (
-              <View
-                style={[styles.sessionNoteCard, { borderLeftColor: dayAccent }]}
-              >
+              <View style={styles.sessionNoteCard}>
                 <View style={styles.sessionNoteHeader}>
                   <MaterialCommunityIcons
                     name="note-text-outline"
@@ -2299,29 +2296,26 @@ export function WorkoutLogScreen({
           ejercicios que rellenar, así que no hay nada más que decir. */}
       <GlassTopBar
         title={cardioOnly ? t('Cardio') : getDisplayDayName(selectedDay.name)}
+        tone={cardioOnly ? 'cardio' : 'strength'}
+        icon={cardioOnly ? 'run-fast' : undefined}
+        iconElement={
+          cardioOnly ? undefined : (
+            <DayAccentIcon
+              emoji={selectedDay.emoji}
+              name={selectedDay.name}
+              size={30}
+              color={theme.colors.primary}
+            />
+          )
+        }
         titleElement={
-          <View style={styles.topBarTitleRow}>
-            {cardioOnly ? (
-              <MaterialCommunityIcons
-                name="run-fast"
-                size={24}
-                color={theme.colors.white}
-              />
-            ) : (
-              <DayAccentIcon
-                emoji={selectedDay.emoji}
-                name={selectedDay.name}
-                size={24}
-              />
-            )}
-            <FitText
-              key={cardioOnly ? 'cardio' : selectedDay.name}
-              style={styles.topBarTitleText}
-              minFontSize={12}
-            >
-              {cardioOnly ? t('Cardio') : getDisplayDayName(selectedDay.name)}
-            </FitText>
-          </View>
+          <FitText
+            key={cardioOnly ? 'cardio' : selectedDay.name}
+            style={styles.topBarTitleText}
+            minFontSize={12}
+          >
+            {cardioOnly ? t('Cardio') : getDisplayDayName(selectedDay.name)}
+          </FitText>
         }
         subtitle={[
           getSubtitleDate(),
@@ -2550,9 +2544,7 @@ const makeStyles = () =>
       marginTop: 15,
       padding: 16,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.successMuted,
       overflow: 'hidden',
       gap: 10,
       ...theme.shadow.soft,
@@ -2565,12 +2557,12 @@ const makeStyles = () =>
     completedText: {
       flex: 1,
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     completedSummary: {
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
@@ -2581,7 +2573,7 @@ const makeStyles = () =>
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.inputBg,
     },
     cardioChallenges: {
@@ -2591,9 +2583,7 @@ const makeStyles = () =>
     // "Retos que has avanzado": mismo rótulo en el remate de fuerza y en cardio.
     sessionChallengesTitle: {
       fontSize: 13,
-      fontWeight: '800',
-      letterSpacing: 0.6,
-      textTransform: 'uppercase',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     completedChallengeRow: {
@@ -2604,12 +2594,12 @@ const makeStyles = () =>
     completedChallengeName: {
       flex: 1,
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     completedChallengeValue: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
@@ -2622,9 +2612,7 @@ const makeStyles = () =>
       padding: 16,
       gap: 10,
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      borderLeftWidth: 5,
-      borderLeftColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
       ...theme.shadow.soft,
     },
     sessionNoteHeader: {
@@ -2635,7 +2623,7 @@ const makeStyles = () =>
     sessionNoteTitle: {
       flex: 1,
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     // Borrar y "Hecho" a la derecha del título.
@@ -2663,14 +2651,14 @@ const makeStyles = () =>
     sessionNoteDoneText: {
       color: theme.colors.onGold,
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     sessionNoteInput: {
       minHeight: 64,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: 12,
       color: theme.colors.text,
       fontSize: 14,
@@ -2682,31 +2670,25 @@ const makeStyles = () =>
       justifyContent: 'center',
       gap: 8,
       marginVertical: 12,
-      paddingVertical: 14,
+      paddingVertical: 15,
       paddingHorizontal: 16,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1.5,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.pill,
+      backgroundColor: theme.colors.primaryMuted,
     },
     addSessionNoteText: {
       color: theme.colors.primary,
-      fontWeight: '800',
+      fontWeight: '700',
       fontSize: 15,
     },
     buttonPressed: {
       opacity: 0.85,
     },
-    topBarTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
     topBarTitleText: {
-      fontSize: 20,
-      fontWeight: '800',
+      fontSize: 21,
+      fontWeight: '700',
+      letterSpacing: -0.3,
       color: theme.colors.text,
-      lineHeight: 24,
+      lineHeight: 26,
     },
   });
 

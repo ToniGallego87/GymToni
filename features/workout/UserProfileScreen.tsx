@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from '@components/AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +14,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
   LevelPill,
   LoadMoreButton,
   PublicRoutineCard,
@@ -600,11 +600,10 @@ export function UserProfileScreen({
       >
         {/* La identidad es la ÚNICA tarjeta dorada de la pantalla: sus rutinas
             y su actividad van en superficie neutra. Antes las tres llevaban el
-            mismo gradiente y la persona no pesaba más que su tercera rutina.
+            mismo relleno y la persona no pesaba más que su tercera rutina.
             El nombre no se repite aquí: vive en la barra superior, que es fija
             y siempre visible. */}
         <View style={styles.card}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.headerRow}>
             <Avatar uri={profile?.avatar_url} size={72} loading={loading} />
             <View style={styles.headerInfo}>
@@ -914,7 +913,7 @@ const makeStyles = () =>
       padding: 20,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       gap: 12,
     },
     cardPressed: { opacity: 0.85 },
@@ -947,7 +946,7 @@ const makeStyles = () =>
     selfHint: {
       color: theme.colors.textMuted,
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       marginTop: 6,
     },
     // La actividad va algo más separada: es otra sección, con su cabecera.

@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { ExerciseSession } from '@lib/exerciseProgress';
 import { getEstimatedOneRepMax } from '@lib/progress';
 import { animateLayout } from '@lib/layoutAnimation';
@@ -142,7 +143,7 @@ const makeStyles = () =>
     },
     date: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 20,
     },
@@ -157,18 +158,18 @@ const makeStyles = () =>
     },
     deloadText: {
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.emoji_blue,
     },
     sets: {
       fontSize: 15,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
       lineHeight: 21,
     },
     bestSet: {
       color: theme.colors.primary,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     pressed: {
       opacity: 0.8,

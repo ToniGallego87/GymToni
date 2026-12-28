@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
-  TextInput,
   InteractionManager,
   FlatList,
   RefreshControl,
 } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,7 +18,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   SegmentedFilter,
   PublicRoutineCard,
   PublicRoutineCardSkeleton,
@@ -782,7 +781,6 @@ export function CommunityScreen({
           accessibilityRole="button"
           accessibilityLabel={t('Ver mi perfil público')}
         >
-          <GradientFill accent={theme.colors.primaryLine} />
           <Avatar uri={myProfile?.avatar_url ?? null} size={44} />
           <View style={styles.meInfo}>
             <Text style={styles.meName} numberOfLines={1}>
@@ -847,7 +845,6 @@ export function CommunityScreen({
           qué desbloquea la cuenta y se descubría a golpes, toast a toast. */}
       {!user && !!onOpenAccount && (
         <View style={styles.meCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <MaterialCommunityIcons
             name="account-plus-outline"
             size={30}
@@ -875,7 +872,6 @@ export function CommunityScreen({
           comentarios nuevos si los hay) y descarta su aviso. */}
       {newsItems.length > 0 && (
         <View style={styles.newsCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.newsHead}>
             <MaterialCommunityIcons
               name="bell-ring-outline"
@@ -1167,7 +1163,6 @@ export function CommunityScreen({
     </View>
   ) : error?.offline ? (
     <View style={styles.card}>
-      <GradientFill accent={theme.colors.primaryLine} />
       <Text style={styles.emptyTitle}>{t('Sin conexión')}</Text>
       <Text style={styles.hint}>
         {t(
@@ -1182,7 +1177,7 @@ export function CommunityScreen({
     </View>
   ) : error ? (
     <View style={styles.card}>
-      <GradientFill accent={theme.colors.error} />
+      <CardTint accent={theme.colors.error} />
       <Text style={styles.hint}>{error.message}</Text>
       <Button
         title={t('Reintentar')}
@@ -1192,7 +1187,6 @@ export function CommunityScreen({
     </View>
   ) : intensity !== 'all' && items.length > 0 ? (
     <View style={styles.card}>
-      <GradientFill accent={theme.colors.primaryLine} />
       <Text style={styles.emptyTitle}>
         {t('Sin rutinas de esa intensidad')}
       </Text>
@@ -1204,7 +1198,6 @@ export function CommunityScreen({
     </View>
   ) : (
     <View style={styles.card}>
-      <GradientFill accent={theme.colors.primaryLine} />
       <Text style={styles.emptyTitle}>
         {tab === 'popular'
           ? t('Aún no hay rutinas')
@@ -1361,14 +1354,14 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
     },
     meInfo: { flex: 1, minWidth: 0 },
     meName: {
       color: theme.colors.text,
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 21,
     },
     meHint: { color: theme.colors.textMuted, fontSize: 12, marginTop: 1 },
@@ -1396,12 +1389,12 @@ const makeStyles = () =>
     newBadgeText: {
       color: theme.colors.onGold,
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     meCountValue: {
       color: theme.colors.primary,
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 21,
     },
     meCountLabel: { color: theme.colors.textMuted, fontSize: 11 },
@@ -1410,9 +1403,7 @@ const makeStyles = () =>
     newsCard: {
       borderRadius: theme.borderRadius.md,
       overflow: 'hidden',
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryMuted,
       paddingHorizontal: 14,
       paddingTop: 10,
       paddingBottom: 4,
@@ -1424,12 +1415,10 @@ const makeStyles = () =>
       marginBottom: 2,
     },
     newsTitle: {
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.primary,
-      lineHeight: 14,
+      lineHeight: 17,
     },
     newsRow: {
       flexDirection: 'row',
@@ -1446,7 +1435,7 @@ const makeStyles = () =>
     newsRowName: {
       color: theme.colors.text,
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     newsRowDetail: {
       color: theme.colors.textSecondary,
@@ -1465,7 +1454,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     searchInput: {
       flex: 1,
@@ -1481,7 +1470,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.lg,
       backgroundColor: theme.colors.surfaceAlt,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     resultsHead: {
       flexDirection: 'row',
@@ -1492,7 +1481,7 @@ const makeStyles = () =>
       flex: 1,
       color: theme.colors.text,
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     resultsClose: {
       width: 32,
@@ -1508,12 +1497,10 @@ const makeStyles = () =>
     // Rótulo de sección/filtro: dice qué es lo que viene debajo. Mismo
     // tratamiento que la ceja "Día N" de la ficha de una rutina.
     sectionEyebrow: {
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textMuted,
-      lineHeight: 14,
+      lineHeight: 17,
     },
     // Filtro de intensidad: rótulo + chips, no un segundo raíl segmentado.
     // El activo toma el color de su tramo (contorno y velo), como la píldora.
@@ -1527,10 +1514,10 @@ const makeStyles = () =>
       paddingHorizontal: 13,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
-    filterChipText: { fontSize: 13, fontWeight: '800', letterSpacing: 0.1 },
+    filterChipText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.1 },
     // Raíl de pestañas + botones de buscar e intensidad en la misma línea.
     railRow: {
       flexDirection: 'row',
@@ -1548,7 +1535,7 @@ const makeStyles = () =>
       justifyContent: 'center',
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     railButtonActive: {
       borderColor: theme.colors.primaryLine,
@@ -1571,7 +1558,7 @@ const makeStyles = () =>
       padding: 14,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       gap: 10,
     },
     userRow: {
@@ -1582,16 +1569,16 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     userName: {
       flex: 1,
       color: theme.colors.text,
       fontSize: 16,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     pressed: { opacity: 0.6 },
-    emptyTitle: { color: theme.colors.text, fontSize: 18, fontWeight: '800' },
+    emptyTitle: { color: theme.colors.text, fontSize: 18, fontWeight: '700' },
     hint: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 },
     muted: { color: theme.colors.textMuted, fontSize: 14 },
     skeletonList: { gap: 12 },

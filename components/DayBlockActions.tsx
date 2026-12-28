@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 
@@ -72,6 +73,7 @@ const makeStyles = () =>
       marginTop: 2,
     },
     button: {
+      backgroundColor: theme.colors.surfaceAlt,
       flexGrow: 1,
       minHeight: 44,
       flexDirection: 'row',
@@ -82,14 +84,14 @@ const makeStyles = () =>
       paddingVertical: 8,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     pressed: {
       opacity: 0.75,
     },
     text: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 17,
     },
     duplicateText: {

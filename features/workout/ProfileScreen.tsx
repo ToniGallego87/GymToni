@@ -1,13 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  useWindowDimensions,
-} from 'react-native';
+import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -17,7 +12,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
   LevelPill,
   SignOutConfirmModal,
   getMenuTileWidth,
@@ -41,7 +35,7 @@ import { fmtNum, t, useLanguageVersion } from '@lib/i18n';
 import { currentBodyWeight, useBodyWeight } from '@lib/bodyWeight';
 import { buildLocalActivity } from '@lib/activity';
 import { useChallengeWins } from '@lib/level';
-import { logDateKey, longDate, shortDayMonth } from '@lib/utils';
+import { logDateKey, monthYear, shortDayMonth } from '@lib/utils';
 
 interface ProfileScreenProps {
   onOpenRoutines?: () => void;
@@ -297,7 +291,6 @@ export function ProfileScreen({
       >
         {/* ── Quién eres ──────────────────────────────────────────────────── */}
         <View style={styles.identityCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           {/* Editar (o completar) el perfil público: solo con cuenta, que es
               donde vive. Arriba a la derecha de la tarjeta, junto al nombre.
               Mientras no se sabe si hay perfil, espera desactivado. A su
@@ -485,8 +478,8 @@ export function ProfileScreen({
         icon="account-circle-outline"
         subtitle={
           firstLogDate
-            ? t('Entrenando desde el {date}', {
-                date: longDate(firstLogDate),
+            ? t('Entrenando desde {date}', {
+                date: monthYear(firstLogDate),
               })
             : undefined
         }
@@ -524,10 +517,10 @@ const makeStyles = () =>
 
     // Cabecera: foto + nombre + bio, y debajo las cifras, en una sola tarjeta.
     identityCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 14,
       overflow: 'hidden',
@@ -564,7 +557,6 @@ const makeStyles = () =>
     identityName: {
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
     },
@@ -591,14 +583,13 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
     },
     // Rojo de salida (el mismo velo que los avisos de error), no oro.
     signOutButton: {
       backgroundColor: theme.colors.errorMuted,
-      borderColor: theme.colors.error,
     },
 
     // Números. Sin título propio ni icono: los rótulos ya nombran cada cifra.
@@ -617,7 +608,6 @@ const makeStyles = () =>
     summaryValue: {
       fontSize: 24,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
       color: theme.colors.primary,
       lineHeight: 33,
     },
@@ -655,7 +645,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: MENU_TILE_PADDING,
       ...theme.shadow.soft,
     },
@@ -663,7 +653,7 @@ const makeStyles = () =>
       opacity: 0.8,
     },
     menuLabel: {
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 20,
       textAlign: 'center',

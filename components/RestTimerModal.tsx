@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { restDurationLabel } from '@lib/utils';

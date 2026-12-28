@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -123,16 +124,15 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: 12,
       ...theme.shadow.soft,
     },
     challengeRowDone: {
       backgroundColor: theme.colors.primaryMuted,
-      borderColor: theme.colors.primaryLine,
       shadowOpacity: 0,
       elevation: 0,
     },
@@ -156,18 +156,18 @@ const makeStyles = () =>
     challengeName: {
       flex: 1,
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 20,
     },
     challengePeriod: {
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     challengeXp: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       backgroundColor: theme.colors.primaryMuted,
       borderRadius: theme.borderRadius.pill,
@@ -186,7 +186,7 @@ const makeStyles = () =>
     },
     challengeProgress: {
       fontSize: 12,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
@@ -194,13 +194,13 @@ const makeStyles = () =>
       height: 8,
       marginTop: 4,
       borderRadius: 4,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.accentLine,
       overflow: 'hidden',
     },
     progressFill: {
       height: '100%',
       borderRadius: 4,
-      backgroundColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryLine,
     },
     progressFillDone: {
       backgroundColor: theme.colors.success,

@@ -4,16 +4,16 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { routineIntensity } from '@lib/routines';
 import { Avatar } from './Avatar';
 import { FitText } from './FitText';
-import { GradientFill } from './GradientFill';
+import { CardTint } from './CardTint';
 import {
   RoutineIntensityPill,
   RoutineIntensityPillSkeleton,
@@ -111,7 +111,6 @@ export function PublicRoutineCard({
           : item.name
       }
     >
-      <GradientFill accent={theme.colors.primaryLine} />
       {/* Cabecera: la foto del autor, el nombre con su firma debajo y la
           intensidad a la derecha. */}
       <View style={styles.cardHead}>
@@ -261,7 +260,7 @@ const makeStyles = () =>
       padding: 14,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       gap: 10,
     },
     cardPressed: { opacity: 0.85 },
@@ -281,14 +280,14 @@ const makeStyles = () =>
     routineName: {
       color: theme.colors.text,
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 24,
     },
     authorLine: { alignSelf: 'flex-start' },
     authorText: {
       color: theme.colors.textSecondary,
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
     },
     description: {
       color: theme.colors.textSecondary,

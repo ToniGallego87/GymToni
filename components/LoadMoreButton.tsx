@@ -4,10 +4,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   StyleProp,
   StyleSheet,
-  Text,
   TouchableOpacity,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 
@@ -80,16 +80,15 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
+      minHeight: 48,
       paddingVertical: 12,
       marginTop: 2,
-      borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.surface,
     },
     text: {
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
   });

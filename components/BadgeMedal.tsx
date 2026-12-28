@@ -1,7 +1,6 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { ProgressRing } from './ProgressRing';
@@ -27,7 +26,7 @@ interface BadgeMedalProps {
 
 /**
  * La medalla de un logro, la MISMA en la lista de Logros y en su detalle.
- * Conseguida: círculo con el degradado de oro de la marca y el icono en su
+ * Conseguida: círculo del oro de la marca y el icono en su
  * tinta. Sin conseguir: círculo apagado con el icono en gris; si es por
  * recuento, con el anillo de lo que llevas alrededor, y si es de sí/no, con un
  * candado.
@@ -46,12 +45,7 @@ export function BadgeMedal({
   if (unlocked) {
     return (
       <View style={[styles.box, box]}>
-        <LinearGradient
-          colors={theme.gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.medal, circle, styles.unlocked]}
-        >
+        <View style={[styles.medal, circle, styles.unlocked]}>
           <MaterialCommunityIcons
             name={icon as IconName}
             size={iconSize}
@@ -60,7 +54,7 @@ export function BadgeMedal({
             importantForAccessibility="no"
             accessibilityElementsHidden
           />
-        </LinearGradient>
+        </View>
       </View>
     );
   }
@@ -83,7 +77,7 @@ export function BadgeMedal({
           progress={progress}
           size={ring}
           strokeWidth={Math.max(3, Math.round(size * STROKE_RATIO))}
-          color={theme.colors.primary}
+          color={theme.colors.primaryLine}
         >
           {locked}
         </ProgressRing>
@@ -128,13 +122,10 @@ const makeStyles = () =>
       justifyContent: 'center',
     },
     unlocked: {
-      borderWidth: 2,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryFill,
     },
     locked: {
       backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
     },
     iconLocked: { opacity: 0.6 },
     lockBadge: {
@@ -142,8 +133,6 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
     },
   });
 

@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, View, Text, StyleSheet } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -281,15 +282,16 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
     },
     shareButton: {
+      backgroundColor: theme.colors.surface,
       paddingVertical: 6,
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     shareButtonText: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.primary,
     },
     pressed: { opacity: 0.6 },
@@ -301,7 +303,7 @@ const makeStyles = () =>
     },
     emptyTitle: {
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     emptyText: {

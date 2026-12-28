@@ -2,17 +2,11 @@ import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import { theme } from '@lib/theme';
-import {
-  GLASS_FLOATING_BG,
-  GLASS_FLOATING_BORDER,
-  GLASS_FLOATING_HIGHLIGHT,
-  GLASS_FLOATING_INNER_STROKE,
-  GLASS_FLOATING_OVERLAY,
-} from './glassTokens';
+import { GLASS_FLOATING_BG } from './glassTokens';
 import { GlassBlur } from './GlassBlur';
 
-export const FLOATING_GLASS_BAR_HEIGHT = 70;
-export const FLOATING_GLASS_BAR_MARGIN = 12;
+export const FLOATING_GLASS_BAR_HEIGHT = 64;
+export const FLOATING_GLASS_BAR_MARGIN = 14;
 export const FLOATING_PRIMARY_NAV_MIN_INSET = 0;
 export const FLOATING_PRIMARY_NAV_SCROLL_EXTRA_PADDING = 28;
 
@@ -53,9 +47,6 @@ export function FloatingGlassBar({
       ]}
     >
       <GlassBlur tint={GLASS_FLOATING_BG} style={styles.blur} />
-      <View style={styles.overlay} />
-      <View style={styles.topHighlight} />
-      <View style={styles.innerStroke} />
       <View style={styles.content}>{children}</View>
     </View>
   );
@@ -66,56 +57,20 @@ const makeStyles = () =>
     container: {
       position: 'absolute',
       zIndex: 30,
-      borderRadius: 24,
+      borderRadius: theme.borderRadius.pill,
       backgroundColor: GLASS_FLOATING_BG,
-      borderWidth: 1,
-      borderColor: GLASS_FLOATING_BORDER,
       overflow: 'hidden',
       justifyContent: 'center',
-      // En día la sombra negra intensa se veía como una mancha gris bajo la
-      // barra; se suaviza y azula igual que theme.shadow (mismo color de tinta,
-      // tomado del token para no duplicar el hex por tema).
-      shadowColor: theme.shadow.card.shadowColor,
-      shadowOffset: { width: 0, height: 14 },
-      shadowOpacity: theme.mode === 'light' ? 0.12 : 0.16,
-      shadowRadius: 28,
-      elevation: theme.mode === 'light' ? 8 : 14,
+      ...theme.shadow.floating,
     },
     blur: {
       ...StyleSheet.absoluteFillObject,
     },
-    overlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_FLOATING_OVERLAY,
-      pointerEvents: 'none',
-    },
-    topHighlight: {
-      position: 'absolute',
-      left: 14,
-      right: 14,
-      top: 0,
-      height: 1,
-      backgroundColor: GLASS_FLOATING_HIGHLIGHT,
-      opacity: 0.9,
-      pointerEvents: 'none',
-    },
-    innerStroke: {
-      position: 'absolute',
-      left: 1,
-      right: 1,
-      top: 1,
-      bottom: 1,
-      borderRadius: 23,
-      borderWidth: 1,
-      borderColor: GLASS_FLOATING_INNER_STROKE,
-      pointerEvents: 'none',
-    },
     content: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
+      paddingHorizontal: 7,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 2,
     },
   });
 

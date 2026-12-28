@@ -13,19 +13,13 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   OptionToggle,
   Toast,
   StretchScrollView,
 } from '@components';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  Platform,
-  Pressable,
-} from 'react-native';
+import { View, StyleSheet, Platform, Pressable } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import { LEGAL_VERSION, LegalDocId } from '@data/legal';
 import { LegalModal } from './LegalScreen';
 import { LegalAcceptanceChecks } from './LegalConsent';
@@ -789,7 +783,6 @@ export function DataScreen({
         <Text style={styles.sectionLabel}>{t('Tu cuenta')}</Text>
 
         <View style={styles.actionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.titleRow}>
             <MaterialCommunityIcons
               name="cloud-outline"
@@ -1037,7 +1030,6 @@ export function DataScreen({
 
         {!hasNoData && canBackup && (
           <View style={styles.actionCard}>
-            <GradientFill accent={theme.colors.primaryLine} />
             <View style={styles.titleRow}>
               <MaterialCommunityIcons
                 name="backup-restore"
@@ -1086,7 +1078,6 @@ export function DataScreen({
         {/* Va aunque la app esté vacía: es justo cuando más falta hace. */}
         {autoBackups.length > 0 && (
           <View style={styles.actionCard}>
-            <GradientFill accent={theme.colors.primaryLine} />
             <View style={styles.titleRow}>
               <MaterialCommunityIcons
                 name="history"
@@ -1134,7 +1125,6 @@ export function DataScreen({
         <Text style={styles.sectionLabel}>{t('Fichero')}</Text>
 
         <View style={styles.actionCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.titleRow}>
             <MaterialCommunityIcons
               name="file-swap-outline"
@@ -1183,7 +1173,6 @@ export function DataScreen({
             para que no se confunda con las copias de cada día. */}
         {!!user && (
           <View style={styles.actionCard}>
-            <GradientFill accent={theme.colors.primaryLine} />
             <Pressable
               onPress={() => setShowCloudRepair((v) => !v)}
               style={({ pressed }) => [
@@ -1267,8 +1256,8 @@ export function DataScreen({
         )}
 
         {!hasNoData && (
-          <View style={[styles.actionCard, styles.dangerCard]}>
-            <GradientFill accent={theme.colors.error} />
+          <View style={styles.actionCard}>
+            <CardTint accent={theme.colors.error} />
             <View style={styles.titleRow}>
               <MaterialCommunityIcons
                 name="delete-outline"
@@ -1299,8 +1288,8 @@ export function DataScreen({
         )}
 
         {signedIn && (
-          <View style={[styles.actionCard, styles.dangerCard]}>
-            <GradientFill accent={theme.colors.error} />
+          <View style={styles.actionCard}>
+            <CardTint accent={theme.colors.error} />
             <View style={styles.titleRow}>
               <MaterialCommunityIcons
                 name="account-remove-outline"
@@ -1591,9 +1580,7 @@ const makeStyles = () =>
     // sin meter otra tarjeta en medio.
     sectionLabel: {
       fontSize: 13,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontWeight: '600',
       color: theme.colors.textMuted,
       marginBottom: -8,
     },
@@ -1603,10 +1590,10 @@ const makeStyles = () =>
       gap: 8,
     },
     actionCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 10,
       overflow: 'hidden',
@@ -1625,16 +1612,8 @@ const makeStyles = () =>
       flexShrink: 1,
       fontSize: 21,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
-      // Anton pega el glifo al borde superior de su caja, así que en una fila
-      // centrada el texto se veía más bajo que el icono que lo acompaña. Mismo
-      // remedio que el resto de la app (ver lib/textStyles.ts): quitar el
-      // relleno de fuente y empujar el glifo, sin agrandar la caja de línea.
-      includeFontPadding: false,
-      textAlignVertical: 'center',
-      transform: [{ translateY: Platform.OS === 'android' ? 3 : 5 }],
     },
     actionSubtitle: {
       fontSize: 14,
@@ -1644,17 +1623,17 @@ const makeStyles = () =>
     email: {
       color: theme.colors.text,
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     metaLine: {
       fontSize: 13,
       color: theme.colors.textSecondary,
     },
     input: {
-      backgroundColor: theme.colors.backgroundElevated,
+      backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: theme.colors.text,
@@ -1665,7 +1644,7 @@ const makeStyles = () =>
     codeInput: {
       textAlign: 'center',
       fontSize: 24,
-      fontWeight: '700',
+      fontWeight: '600',
       letterSpacing: 6,
     },
     backupRow: {
@@ -1678,15 +1657,12 @@ const makeStyles = () =>
     },
     backupDate: {
       fontSize: 16,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     emailHighlight: {
       color: theme.colors.text,
-      fontWeight: '700',
-    },
-    dangerCard: {
-      borderColor: theme.colors.error,
+      fontWeight: '600',
     },
     buttonRow: {
       flexDirection: 'row',
@@ -1712,7 +1688,7 @@ const makeStyles = () =>
     },
     textLinkText: {
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.primary,
       textAlign: 'center',
     },

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, TextStyle, StyleProp } from 'react-native';
+import { TextStyle, StyleProp } from 'react-native';
+import { Text } from './AppText';
 import { localizeDecimals } from '@lib/i18n';
 
 interface AnimatedCounterProps {

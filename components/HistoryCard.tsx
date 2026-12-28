@@ -1,13 +1,16 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { dayNameText } from '@lib/textStyles';
-import { GradientFill } from './GradientFill';
+import { CardTint } from './CardTint';
 
 interface HistoryCardProps {
-  /** Aro dorado + degradado del día de hoy (mismo tratamiento en Inicio y Cardio). */
+  /** Aro y tinte del día de hoy (mismo tratamiento en Inicio y Cardio). */
   isToday?: boolean;
+  /** Color del día de hoy: oro, o lavanda en Cardio. */
+  tone?: 'strength' | 'cardio';
   /** Hoy ya completado: aro y tinte en verde (hecho) en vez del dorado de
    * "por hacer / a medias". Solo tiene efecto junto a `isToday`. */
   isCompleted?: boolean;
@@ -25,29 +28,30 @@ interface HistoryCardProps {
  */
 export function HistoryCard({
   isToday,
+  tone = 'strength',
   isCompleted,
   onPress,
   accessibilityLabel,
   children,
 }: HistoryCardProps) {
   const todayDone = !!isToday && !!isCompleted;
+  const todayAccent = todayDone
+    ? theme.colors.success
+    : tone === 'cardio'
+    ? theme.colors.cardioFill
+    : theme.colors.primaryLine;
   return (
     <Pressable
       style={({ pressed }: { pressed: boolean }) => [
         styles.card,
-        isToday && styles.cardToday,
-        todayDone && styles.cardTodayDone,
+        isToday && [styles.cardToday, { borderColor: todayAccent }],
         pressed && styles.cardPressed,
       ]}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
     >
-      {isToday && (
-        <GradientFill
-          accent={todayDone ? theme.colors.success : theme.colors.primaryLine}
-        />
-      )}
+      {isToday && <CardTint accent={todayAccent} />}
       {children}
     </Pressable>
   );
@@ -125,21 +129,15 @@ const makeStyles = () =>
     card: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      paddingVertical: 10,
-      paddingHorizontal: theme.spacing.md,
-      marginTop: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      marginTop: 6,
       justifyContent: 'center',
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
     cardToday: {
-      borderColor: theme.colors.primaryLine,
-      borderWidth: 2.5,
-    },
-    cardTodayDone: {
-      borderColor: theme.colors.success,
+      borderWidth: 2,
     },
     cardPressed: {
       opacity: 0.8,
@@ -157,15 +155,15 @@ const makeStyles = () =>
     headerDate: {
       flexShrink: 1,
       fontSize: 14,
-      fontWeight: '600',
+      fontWeight: '500',
       lineHeight: 18,
       color: theme.colors.textSecondary,
     },
     headerTotal: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 18,
-      color: theme.colors.primary,
+      color: theme.colors.text,
     },
     row: {
       flexDirection: 'row',
@@ -183,8 +181,13 @@ const makeStyles = () =>
       minWidth: 0,
     },
     accent: {
-      marginLeft: -4,
+      width: 52,
+      height: 52,
       marginRight: 12,
+      borderRadius: theme.borderRadius.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.surfaceAlt,
     },
     info: {
       flex: 1,
@@ -195,8 +198,8 @@ const makeStyles = () =>
     date: {
       fontSize: 14,
       color: theme.colors.textSecondary,
-      marginTop: 2,
-      lineHeight: 16,
+      marginTop: 1,
+      lineHeight: 18,
       fontWeight: '500',
     },
     right: {

@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import Animated from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
@@ -13,12 +14,7 @@ import {
 } from '@lib/restTimerStore';
 import { useRestFillStyle } from '@lib/restFill';
 import { formatRestTime } from '@lib/utils';
-import {
-  GLASS_BACK_BUTTON_BORDER,
-  GLASS_BACK_BUTTON_OVERLAY,
-  GLASS_BACK_BUTTON_TEXT,
-  GLASS_REST_TIMER_BG,
-} from './glassTokens';
+import { GLASS_NOTICE_BG, GLASS_NOTICE_TEXT } from './glassTokens';
 import { GlassBlur } from './GlassBlur';
 
 // Dibujo de la × que salta el descanso (el botón mide 44): se pulsa con el
@@ -122,10 +118,9 @@ export function RestTimerCard({
       {...pan.panHandlers}
     >
       {/* Cristal oscuro como "Volver", pero más denso (ver
-          GLASS_REST_TIMER_BG): deja intuir la lista sin competir con la cuenta
+          GLASS_NOTICE_BG): deja intuir la lista sin competir con la cuenta
           atrás. */}
-      <GlassBlur tint={GLASS_REST_TIMER_BG} style={styles.blur} />
-      <View style={styles.overlay} pointerEvents="none" />
+      <GlassBlur tint={GLASS_NOTICE_BG} style={styles.blur} />
       {/* El paso del descanso se pinta como un relleno que cruza la tarjeta de
           IZQUIERDA a DERECHA (llena = se acabó): se lee de reojo y no se
           confunde con el cronómetro del ejercicio, que son dígitos lisos dentro
@@ -194,7 +189,7 @@ export function RestTimerCard({
             <MaterialCommunityIcons
               name="close-circle"
               size={CLOSE_SIZE}
-              color={GLASS_BACK_BUTTON_TEXT}
+              color={GLASS_NOTICE_TEXT}
             />
           </Pressable>
         </View>
@@ -206,7 +201,7 @@ export function RestTimerCard({
 const makeStyles = () =>
   StyleSheet.create({
     // Cristal translúcido con blur, piel de "Volver" pero más denso
-    // (GLASS_REST_TIMER_BG). Sin `elevation`: un fondo con transparencias y
+    // (GLASS_NOTICE_BG). Sin `elevation`: un fondo con transparencias y
     // elevación pinta en Android un rectángulo de esquinas vivas dentro del
     // redondeo (ver frontend-design.md).
     card: {
@@ -214,17 +209,11 @@ const makeStyles = () =>
       left: 16,
       right: 16,
       borderRadius: theme.borderRadius.lg,
-      backgroundColor: GLASS_REST_TIMER_BG,
-      borderWidth: 1,
-      borderColor: GLASS_BACK_BUTTON_BORDER,
+      backgroundColor: GLASS_NOTICE_BG,
       overflow: 'hidden',
     },
     blur: {
       ...StyleSheet.absoluteFillObject,
-    },
-    overlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_BACK_BUTTON_OVERLAY,
     },
     // Lo consumido del descanso, pegado al borde izquierdo y detrás del
     // contenido.
@@ -235,7 +224,7 @@ const makeStyles = () =>
       bottom: 0,
       // Tinta clara del cristal: en día `accentLine` es gris y no se vería
       // sobre el cristal oscuro.
-      backgroundColor: GLASS_BACK_BUTTON_TEXT + '3D',
+      backgroundColor: GLASS_NOTICE_TEXT + '3D',
     },
     content: {
       borderRadius: theme.borderRadius.lg,
@@ -257,7 +246,7 @@ const makeStyles = () =>
       width: 40,
       height: 4,
       borderRadius: 2,
-      backgroundColor: GLASS_BACK_BUTTON_TEXT,
+      backgroundColor: GLASS_NOTICE_TEXT,
       opacity: 0.55,
     },
     // Fila única del descanso: reloj, qué se espera, "+30 s" y la ×.
@@ -271,15 +260,15 @@ const makeStyles = () =>
     time: {
       fontSize: 30,
       lineHeight: 36,
-      fontWeight: '800',
-      color: GLASS_BACK_BUTTON_TEXT,
+      fontWeight: '700',
+      color: GLASS_NOTICE_TEXT,
       fontVariant: ['tabular-nums'],
     },
     caption: {
       flex: 1,
       fontSize: 13,
-      fontWeight: '700',
-      color: GLASS_BACK_BUTTON_TEXT,
+      fontWeight: '600',
+      color: GLASS_NOTICE_TEXT,
       lineHeight: 17,
     },
     // "+30s" en oro macizo: es lo ÚNICO que se pulsa dentro del bloque (el
@@ -296,7 +285,7 @@ const makeStyles = () =>
     },
     extendText: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.onGold,
     },
     // Sin borde ni fondo propios (la forma la pone el icono), con el área de

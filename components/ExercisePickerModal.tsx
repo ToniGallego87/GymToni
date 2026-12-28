@@ -6,10 +6,9 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { Text, TextInput } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -269,7 +268,7 @@ const makeStyles = () =>
     headerTitle: {
       flex: 1,
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     closeButton: {
@@ -277,10 +276,10 @@ const makeStyles = () =>
       height: 38,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     searchRow: {
       flexDirection: 'row',
@@ -291,7 +290,7 @@ const makeStyles = () =>
       height: 46,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.inputBg,
     },
     searchInput: {
@@ -306,11 +305,9 @@ const makeStyles = () =>
     count: {
       marginTop: 12,
       marginBottom: 4,
-      fontSize: 12,
-      fontWeight: '700',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.3,
     },
     list: {
       gap: 8,
@@ -329,7 +326,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: 8,
     },
     thumb: {
@@ -346,7 +343,7 @@ const makeStyles = () =>
     rowName: {
       color: theme.colors.text,
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 18,
     },
     rowMeta: {
@@ -359,10 +356,10 @@ const makeStyles = () =>
       height: 44,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     empty: {
       marginTop: 40,

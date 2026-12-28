@@ -2,13 +2,12 @@ import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
 import {
   Pressable,
-  Text,
   View,
   StyleSheet,
   GestureResponderEvent,
   ViewStyle,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 
 interface ButtonProps {
@@ -28,40 +27,32 @@ export function Button({
   style,
   size = 'medium',
 }: ButtonProps) {
-  // Degradado por variante: da sensación de volumen (claro arriba → oscuro
-  // abajo), igual que el botón "Guardar" de registrar un día. En render para
-  // leer los gradientes del tema VIVO (cambio de tema en caliente).
-  const GRADIENTS: Record<'primary' | 'danger', [string, string, string]> = {
-    primary: theme.gradients.primary,
-    danger: theme.gradients.danger,
-  };
-  const isFilled = !disabled && (variant === 'primary' || variant === 'danger');
-
-  const getFlatBackgroundColor = () => {
-    if (disabled) return theme.colors.lightGray;
-    if (variant === 'secondary') return theme.colors.surface;
+  const getBackgroundColor = () => {
+    if (disabled) return theme.colors.surfaceAlt;
+    if (variant === 'secondary') return theme.colors.surfaceAlt;
+    if (variant === 'danger') return theme.colors.error;
     return theme.colors.primaryFill;
   };
 
   const getTextColor = () => {
-    if (variant === 'secondary' && !disabled) return theme.colors.text;
-    // Cada relleno tiene su tinta: oscura sobre el oro vivo (onGold) y blanca
-    // sobre el rojo profundo de día (onDanger). Ver theme.ts.
-    if (variant === 'danger' || disabled) return theme.colors.onDanger;
+    if (disabled) return theme.colors.textMuted;
+    if (variant === 'secondary') return theme.colors.text;
+    // Cada relleno tiene su tinta (ver theme.ts).
+    if (variant === 'danger') return theme.colors.onDanger;
     return theme.colors.onGold;
   };
 
   const getPadding = () => {
     switch (size) {
       case 'small':
-        return { paddingVertical: 8, paddingHorizontal: 12 };
+        return { paddingVertical: 9, paddingHorizontal: 14 };
       case 'large':
-        return { paddingVertical: 14, paddingHorizontal: 24 };
+        return { paddingVertical: 16, paddingHorizontal: 24 };
       default:
         // Horizontal contenido (12, no 16): en filas de 3 botones dentro de un
         // modal cada botón se reparte 1/3 del ancho y una etiqueta larga como
         // "Cancelar" se quedaba sin sitio y saltaba a dos líneas ("Cancela\nr").
-        return { paddingVertical: 12, paddingHorizontal: 12 };
+        return { paddingVertical: 14, paddingHorizontal: 12 };
     }
   };
 
@@ -83,33 +74,9 @@ export function Button({
         style={[
           styles.inner,
           getPadding(),
-          {
-            backgroundColor: isFilled
-              ? 'transparent'
-              : getFlatBackgroundColor(),
-            borderColor:
-              variant === 'secondary' ? theme.colors.border : 'transparent',
-            borderWidth: variant === 'secondary' ? 1 : 0,
-          },
+          { backgroundColor: getBackgroundColor() },
         ]}
       >
-        {isFilled && (
-          <>
-            <LinearGradient
-              colors={GRADIENTS[variant === 'danger' ? 'danger' : 'primary']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              colors={theme.gradients.sheen}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={styles.sheen}
-              pointerEvents="none"
-            />
-          </>
-        )}
         <Text
           // La etiqueta de un botón es SIEMPRE de una línea: nunca debe partirse
           // en dos (como el "Cancela / r" de las notas). Si aun así no cupiera,
@@ -136,28 +103,20 @@ export function Button({
 const makeStyles = () =>
   StyleSheet.create({
     button: {
-      borderRadius: theme.borderRadius.md,
-      ...theme.shadow.card,
+      borderRadius: theme.borderRadius.pill,
     },
     inner: {
-      borderRadius: theme.borderRadius.md,
+      borderRadius: theme.borderRadius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    sheen: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: '55%',
-    },
     text: {
-      fontWeight: '800',
+      fontWeight: '700',
     },
     pressed: {
-      opacity: 0.92,
-      transform: [{ scale: 0.99 }],
+      opacity: 0.9,
+      transform: [{ scale: 0.98 }],
     },
   });
 

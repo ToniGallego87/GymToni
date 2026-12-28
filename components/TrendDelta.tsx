@@ -115,7 +115,7 @@ const makeStyles = () =>
     },
     text: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 18,
     },
   });

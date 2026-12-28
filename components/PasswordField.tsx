@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { t } from '@lib/i18n';
 import { theme } from '@lib/theme';
@@ -94,10 +95,10 @@ const makeStyles = () =>
       opacity: 0,
     },
     input: {
-      backgroundColor: theme.colors.backgroundElevated,
+      backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingRight: 48,
       paddingVertical: 12,

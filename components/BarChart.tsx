@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useRef } from 'react';
-import { PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { niceDomain } from '@lib/chartDomain';
 import { theme } from '@lib/theme';
 
@@ -275,8 +276,7 @@ const makeStyles = () =>
     axisLine: {
       position: 'absolute',
       height: 1,
-      backgroundColor: theme.colors.veryLightGray,
-      opacity: 0.65,
+      backgroundColor: theme.colors.accentLine,
     },
     plotLayer: {
       position: 'absolute',
@@ -285,27 +285,27 @@ const makeStyles = () =>
     },
     bar: {
       position: 'absolute',
-      borderRadius: 6,
+      borderRadius: 9,
     },
     valueLabel: {
       position: 'absolute',
       width: VALUE_LABEL_WIDTH,
       textAlign: 'center',
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 14,
     },
     xLabel: {
       position: 'absolute',
       textAlign: 'center',
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       lineHeight: 16,
     },
     xLabelHighlighted: {
-      color: theme.colors.primary,
-      fontWeight: '800',
+      color: theme.colors.text,
+      fontWeight: '700',
     },
     yLabel: {
       position: 'absolute',

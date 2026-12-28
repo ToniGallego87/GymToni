@@ -1,13 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  Pressable,
-  Platform,
-} from 'react-native';
+import { View, StyleSheet, Pressable, Platform } from 'react-native';
+import { Text, TextInput } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { canonicalDecimals, fmtNum, localizeDecimals, t } from '@lib/i18n';
@@ -401,7 +395,7 @@ export function CardioInputField({
           series de fuerza, que crecen bajo el botón). La cabecera dice el total
           del día en vez de repetir "Cardio", que ya lo dice la barra. */}
       {isExpanded && (
-        <View style={[styles.container, { borderLeftColor: accent }]}>
+        <View style={styles.container}>
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <MaterialCommunityIcons
@@ -633,9 +627,7 @@ const makeStyles = () =>
       marginVertical: 12,
       padding: 16,
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      borderLeftWidth: 5,
-      borderLeftColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
       ...theme.shadow.soft,
     },
     header: {
@@ -651,7 +643,7 @@ const makeStyles = () =>
     title: {
       flexShrink: 1,
       fontSize: 17,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       lineHeight: 22,
     },
@@ -667,7 +659,7 @@ const makeStyles = () =>
       gap: 12,
       paddingTop: 12,
       marginTop: 12,
-      borderTopWidth: 2,
+      borderTopWidth: 1,
       borderTopColor: theme.colors.border,
     },
     cardioEntryInfo: {
@@ -676,18 +668,15 @@ const makeStyles = () =>
     cardioEntryName: {
       fontSize: 17,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.text,
       lineHeight: 24,
-      includeFontPadding: false,
       textAlignVertical: 'center',
-      transform: [{ translateY: Platform.OS === 'android' ? 2 : 4 }],
     },
     // Kcal de una entrada, a la derecha de sus resultados.
     cardioEntryKcal: {
       fontSize: 13,
-      fontWeight: '800',
-      color: theme.colors.primary,
+      fontWeight: '700',
+      color: theme.colors.cardio,
     },
     cardioEntryResults: {
       fontSize: 13,
@@ -706,9 +695,7 @@ const makeStyles = () =>
     pickerTitle: {
       color: theme.colors.textSecondary,
       fontSize: 13,
-      fontWeight: '800',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
+      fontWeight: '600',
       marginBottom: 2,
     },
     tileGrid: {
@@ -733,13 +720,13 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: MENU_TILE_PADDING,
       ...theme.shadow.soft,
     },
     tileLabel: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 16,
       textAlign: 'center',
@@ -747,7 +734,7 @@ const makeStyles = () =>
     customTypeInput: {
       backgroundColor: theme.colors.inputBg,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.md,
       paddingHorizontal: 14,
       paddingVertical: 12,
@@ -773,27 +760,26 @@ const makeStyles = () =>
       flex: 1,
     },
     labelCardio: {
-      fontSize: 12,
-      fontWeight: '700',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       marginBottom: 6,
-      textTransform: 'uppercase',
     },
     // Kcal estimadas bajo los campos del popup; en tono de aviso sin velocidad.
     kcalPreview: {
       marginTop: 10,
       fontSize: 14,
-      fontWeight: '800',
-      color: theme.colors.primary,
+      fontWeight: '700',
+      color: theme.colors.cardio,
     },
     kcalPreviewWarning: {
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.warning,
     },
     inputCardio: {
       backgroundColor: theme.colors.inputBg,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.sm,
       paddingHorizontal: 12,
       paddingVertical: 10,

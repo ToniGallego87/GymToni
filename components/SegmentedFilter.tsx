@@ -5,10 +5,10 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { GymIconName } from '@lib/gymIcons';
@@ -43,6 +43,8 @@ interface SegmentedFilterProps<T extends string | undefined> {
    * raíl a scrollear y lo moverían al cambiar de opción.
    */
   labelMode?: 'always' | 'below';
+  /** Color de lo elegido: oro, o lavanda en Cardio. */
+  tone?: 'strength' | 'cardio';
 }
 
 /**
@@ -66,6 +68,7 @@ export function SegmentedFilter<T extends string | undefined>({
   onChange,
   style,
   labelMode = 'always',
+  tone = 'strength',
 }: SegmentedFilterProps<T>) {
   const iconsOnly = labelMode === 'below';
   const activeLabel = options.find((option) => option.id === value)?.label;
@@ -74,7 +77,11 @@ export function SegmentedFilter<T extends string | undefined>({
     const active = option.id === value;
     // El segmento activo es relleno de oro: su tinta es la del oro, no la del
     // texto normal (ver theme.ts).
-    const color = active ? theme.colors.onGold : theme.colors.textSecondary;
+    const color = !active
+      ? theme.colors.textSecondary
+      : tone === 'cardio'
+      ? theme.colors.onCardio
+      : theme.colors.onGold;
 
     // Sin icono no se puede esconder la etiqueta: el chip quedaría vacío.
     const hasIcon = !!option.gymIcon || !!option.icon;
@@ -87,6 +94,7 @@ export function SegmentedFilter<T extends string | undefined>({
           styles.chip,
           !showLabel && styles.chipIconOnly,
           active && styles.chipActive,
+          active && tone === 'cardio' && styles.chipActiveCardio,
           pressed && styles.chipPressed,
         ]}
         onPress={() => {
@@ -157,16 +165,14 @@ const makeStyles = () =>
     track: {
       padding: 4,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.inputBg,
     },
     // El nombre de la opción activa, fuera del raíl: dentro del chip cambiaría el
     // ancho de los iconos a cada pulsación.
     activeLabel: {
       marginTop: 8,
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.2,
       color: theme.colors.text,
       textAlign: 'center',
@@ -192,7 +198,7 @@ const makeStyles = () =>
       minHeight: 40,
       paddingVertical: 9,
       paddingHorizontal: 9,
-      borderRadius: theme.borderRadius.sm,
+      borderRadius: theme.borderRadius.md - 4,
     },
     // A partes iguales: llenan el raíl y no se mueven al cambiar de opción.
     chipIconOnly: {
@@ -203,13 +209,15 @@ const makeStyles = () =>
     chipActive: {
       backgroundColor: theme.colors.primaryFill,
     },
+    chipActiveCardio: {
+      backgroundColor: theme.colors.cardioFill,
+    },
     chipPressed: {
       opacity: 0.75,
     },
     chipText: {
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 0.1,
+      fontSize: 13,
+      fontWeight: '700',
     },
   });
 

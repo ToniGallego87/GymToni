@@ -1,11 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -243,7 +238,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     identity: {
       flex: 1,
@@ -256,9 +251,9 @@ const makeStyles = () =>
       flex: 1,
       color: theme.colors.text,
       fontSize: 16,
-      fontWeight: '700',
+      fontWeight: '600',
     },
-    namePrivate: { color: theme.colors.textSecondary, fontStyle: 'italic' },
+    namePrivate: { color: theme.colors.textSecondary },
     pressed: { opacity: 0.6 },
     muted: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 },
   });

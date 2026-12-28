@@ -4,10 +4,10 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 
@@ -142,13 +142,12 @@ const makeStyles = () =>
     menu: {
       position: 'absolute',
       width: MENU_WIDTH,
-      backgroundColor: theme.colors.surface,
+      // Un tono por encima de las tarjetas: se abre sobre ellas.
+      backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
       paddingVertical: 4,
       overflow: 'hidden',
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
     },
     item: {
       flexDirection: 'row',
@@ -158,12 +157,12 @@ const makeStyles = () =>
       paddingHorizontal: 14,
     },
     itemPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.border,
     },
     itemText: {
       flex: 1,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       lineHeight: 20,
     },

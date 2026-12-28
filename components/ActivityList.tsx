@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -33,7 +34,9 @@ interface ActivityListProps {
   canOpenDay?: (item: ActivityItem) => boolean;
   onOpenDay?: (item: ActivityItem) => void;
   /** Actividad propia: mejora de ese entreno frente al anterior del día. */
-  dayTrend?: (item: ActivityItem) => { percent: number; isImproved: boolean } | null;
+  dayTrend?: (
+    item: ActivityItem
+  ) => { percent: number; isImproved: boolean } | null;
   /** Actividad propia: el récord abre el Progreso de su ejercicio. */
   onOpenRecord?: (item: ActivityItem) => void;
 }
@@ -260,10 +263,7 @@ export function ActivityList({
           accessibilityLabel={label}
         >
           <View
-            style={[
-              styles.iconWrap,
-              { backgroundColor: KIND_TINT[kind]() },
-            ]}
+            style={[styles.iconWrap, { backgroundColor: KIND_TINT[kind]() }]}
           >
             <MaterialCommunityIcons
               name={kind === 'day' ? 'calendar-check' : 'trophy'}
@@ -347,7 +347,7 @@ const makeStyles = () =>
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
       overflow: 'hidden',
     },
@@ -382,13 +382,13 @@ const makeStyles = () =>
     title: {
       color: theme.colors.text,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 20,
     },
     meta: {
       color: theme.colors.textSecondary,
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       marginTop: 1,
     },
     dayIcons: {
@@ -406,7 +406,7 @@ const makeStyles = () =>
     detail: {
       color: theme.colors.emoji_orange,
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       fontVariant: ['tabular-nums'],
     },
     trend: {

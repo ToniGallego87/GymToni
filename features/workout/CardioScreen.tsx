@@ -1,13 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  useWindowDimensions,
-} from 'react-native';
+import { View, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { Text } from '@components/AppText';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,7 +49,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   HeroCard,
   HistoryCard,
   HistoryCardHeader,
@@ -230,7 +225,7 @@ const METRIC_OPTIONS: SegmentedOption<string>[] = CHART_METRICS.map(
 );
 
 // Traduce los meses a barras de la métrica seleccionada: color por tendencia
-// (mes vs mes anterior) y el mes en curso en amarillo. El dibujo lo hace
+// de la cifra (mes vs mes anterior) y el mes en curso en lavanda. El dibujo lo hace
 // <BarChart/> (compartido con la gráfica de progreso de Inicio).
 function buildMetricChart(
   months: CardioMonth[],
@@ -257,23 +252,22 @@ function buildMetricChart(
     const isCurrent = point.month.isCurrent;
     const prev = index > 0 ? points[index - 1].value : null;
     const improved = prev == null ? null : point.value >= prev;
-    const color = isCurrent
-      ? theme.colors.primaryFill
-      : improved == null
-      ? theme.colors.emoji_blue
-      : improved
-      ? theme.colors.success
-      : theme.colors.error;
+    // El color de la tendencia va en la CIFRA, no en la barra: una fila de
+    // barras rojas y verdes se leía como una alarma.
+    const trendColor =
+      improved == null
+        ? theme.colors.textSecondary
+        : improved
+        ? theme.colors.success
+        : theme.colors.error;
 
     return {
       key: point.month.monthKey,
       value: point.value,
       label: monthLabel(point.month),
       valueLabel: metric.fmt(point.value),
-      color,
-      // La etiqueta es texto sobre la tarjeta: el mes en curso necesita la
-      // tinta, no el oro de línea de su barra (ver theme.ts).
-      valueColor: isCurrent ? theme.colors.primary : color,
+      color: isCurrent ? theme.colors.cardioFill : theme.colors.accentLine,
+      valueColor: isCurrent ? theme.colors.cardio : trendColor,
       highlighted: isCurrent,
     };
   });
@@ -401,7 +395,7 @@ export function CardioScreen({
   // tocarla suma otra sesión). Sin kcal (entradas sin velocidad), los minutos.
   const todayCardio = days.find((d) => d.isToday);
   const heroTitle = !todayCardio
-    ? t('Insertar cardio')
+    ? t('Aún sin cardio')
     : todayCardio.totalKcal > 0
     ? `${Math.round(todayCardio.totalKcal)} kcal`
     : `${Math.round(todayCardio.totalMinutes)} min`;
@@ -514,19 +508,23 @@ export function CardioScreen({
             a la vista. Antes era un carrusel de dos tarjetas que dejaba los
             retos tras una flecha. El peso corporal vive en Perfil → Peso. */}
         <HeroCard
-          variant="start"
-          icon="run-fast"
+          tone="cardio"
+          eyebrow={t('Hoy')}
           // Con cardio hoy, el título es lo que llevas (el dato con el que se
-          // comparan las tres referencias de debajo); tocarla sigue sumando, y
-          // la píldora "+ Añadir" lo dice.
+          // comparan las tres referencias de debajo); tocarla sigue sumando.
           title={heroTitle}
-          titleLabel={todayCardio ? t('Hoy') : undefined}
-          addHint={todayCardio ? t('Añadir') : undefined}
-          onPress={() => onInsertCardioOnly?.()}
-          // Referencias diarias de kcal bajo la acción, en cuanto hay cardio.
           stats={days.length > 0 ? heroStats : undefined}
+          cta={{
+            icon: 'plus',
+            label: todayCardio ? t('Añadir más') : t('Apuntar cardio'),
+          }}
+          art={(size, color) => (
+            <MaterialCommunityIcons name="run-fast" size={size} color={color} />
+          )}
+          onPress={() => onInsertCardioOnly?.()}
         />
         <ChallengesStrip
+          tone="cardio"
           challenges={heroChallenges}
           onPress={() => setShowChallenges(true)}
         />
@@ -548,7 +546,7 @@ export function CardioScreen({
             <MaterialCommunityIcons
               name="scale-bathroom"
               size={16}
-              color={theme.colors.primary}
+              color={theme.colors.cardio}
             />
             <Text style={styles.weightHintText}>
               {t('kcal estimadas con {kg} kg · Pon tu peso', {
@@ -558,7 +556,7 @@ export function CardioScreen({
             <MaterialCommunityIcons
               name="chevron-right"
               size={16}
-              color={theme.colors.primary}
+              color={theme.colors.cardio}
             />
           </Pressable>
         )}
@@ -611,6 +609,7 @@ export function CardioScreen({
               }}
               options={METRIC_OPTIONS}
               labelMode="below"
+              tone="cardio"
               value={metric.id}
               onChange={(id) => {
                 const next = CHART_METRICS.findIndex((m) => m.id === id);
@@ -636,16 +635,16 @@ export function CardioScreen({
             // Colapsadas de entrada, también la semana en curso (mismo criterio
             // que el historial de Inicio).
             const isExpanded = expandedWeeks[week.weekKey] ?? false;
-            // Tarjeta: acento estructural salvo la semana en curso (amarilla). El
+            // Tarjeta: acento estructural salvo la semana en curso (lavanda). El
             // verde/rojo solo se usa en el dato de subida/bajada (kcalDelta).
             const accent = week.isCurrent
-              ? theme.colors.primaryLine
+              ? theme.colors.cardioFill
               : theme.colors.accentLine;
 
             return (
               <View key={week.weekKey} style={styles.weekBlock}>
                 <Pressable
-                  style={[styles.weekHeader, { borderColor: accent }]}
+                  style={styles.weekHeader}
                   onPress={() => {
                     // Sin animateLayout: la altura la anima <Collapsible/> (mismo
                     // motor que Inicio); un LayoutAnimation encima competiría.
@@ -672,7 +671,7 @@ export function CardioScreen({
                   ].join('. ')}
                   accessibilityState={{ expanded: isExpanded }}
                 >
-                  <GradientFill accent={accent} />
+                  <CardTint accent={accent} />
                   <View style={styles.weekTitleRow}>
                     <Text
                       style={[styles.weekTitle, { color: theme.colors.white }]}
@@ -720,6 +719,7 @@ export function CardioScreen({
                       return (
                         <HistoryCard
                           key={day.date}
+                          tone="cardio"
                           isToday={isToday}
                           onPress={() => handleDayPress(day)}
                         >
@@ -800,6 +800,7 @@ export function CardioScreen({
       <GlassTopBar
         title={t('Cardio')}
         icon="run-fast"
+        tone="cardio"
         subtitle={weekSessionsSubtitle}
         topInset={insets.top}
         onLayout={onTopBarLayout}
@@ -833,16 +834,16 @@ const makeStyles = () =>
       paddingVertical: 7,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.cardioMuted,
     },
     weightHintPressed: { opacity: 0.7 },
     weightHintText: {
       fontSize: 13,
-      fontWeight: '700',
-      color: theme.colors.primary,
+      fontWeight: '600',
+      color: theme.colors.cardio,
     },
-    // Solo márgenes: la piel de la tarjeta (borde, degradado, paddings y el
+    // Solo márgenes: la piel de la tarjeta (fondo, paddings y el
     // centrado de la gráfica) vive en `ChartCard`, compartida con Inicio.
     progressCard: {
       // Margen propio por tarjeta (misma estrategia que Inicio): el scroll no
@@ -865,11 +866,10 @@ const makeStyles = () =>
       marginBottom: 10,
     },
     weekHeader: {
-      borderRadius: theme.borderRadius.sm,
-      borderLeftWidth: 5,
-      paddingVertical: 14,
-      paddingHorizontal: 14,
-      minHeight: 52,
+      borderRadius: theme.borderRadius.md,
+      paddingVertical: 16,
+      paddingHorizontal: 16,
+      minHeight: 60,
       overflow: 'hidden',
       backgroundColor: theme.colors.surface,
       flexDirection: 'row',
@@ -912,8 +912,6 @@ const makeStyles = () =>
       borderRadius: WEEK_DOT_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1.5,
-      borderColor: theme.colors.textMuted + '99',
       backgroundColor: theme.colors.surfaceAlt,
     },
     // "×2": insignia blanca abajo a la derecha (en oro competía con el
@@ -932,14 +930,14 @@ const makeStyles = () =>
     },
     weekDotBadgeText: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 13,
       color: theme.colors.background,
       includeFontPadding: false,
     },
     weekDotMore: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textSecondary,
       includeFontPadding: false,
     },
@@ -952,7 +950,7 @@ const makeStyles = () =>
     // son `HistoryCard`/`HistoryCardRow`, compartidos con Inicio.
     dailyKcal: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     dailyResults: {

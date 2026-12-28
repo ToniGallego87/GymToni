@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { getToday } from '@lib/utils';
@@ -256,7 +257,7 @@ const makeStyles = () =>
     },
     monthTitle: {
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     weekHeader: {
@@ -268,7 +269,7 @@ const makeStyles = () =>
       textAlign: 'center',
       color: theme.colors.textSecondary,
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     grid: {
       flexDirection: 'row',
@@ -308,7 +309,7 @@ const makeStyles = () =>
     },
     dayText: {
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       // Android añade padding de fuente que descentra el glifo hacia arriba;
       // se anula para que quede centrado en la caja.
@@ -331,11 +332,11 @@ const makeStyles = () =>
     },
     dayTextSelected: {
       color: theme.colors.onGold,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     dayTextOriginal: {
       color: theme.colors.primaryLight,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     footerRow: {
       flexDirection: 'row',

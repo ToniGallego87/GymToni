@@ -1,11 +1,9 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   View,
-  Text,
   StyleSheet,
-  Pressable,
+  Text,
   Platform,
   AppState,
   findNodeHandle,
@@ -19,17 +17,12 @@ import { StatusBar } from 'expo-status-bar';
 import { Asset } from 'expo-asset';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
 import type Svg from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AchievementPoster,
+  DISPLAY_FONT,
   NAME_FONT,
   NAME_LETTER_SPACING,
   POSTER_WIDTH,
@@ -47,6 +40,7 @@ import {
 } from '@components/AchievementPoster';
 import {
   Button,
+  CtaButton,
   FloatingBackButton,
   getFloatingBackButtonMetrics,
   GlassTopBar,
@@ -85,6 +79,8 @@ interface WeekAchievementScreenProps {
 // Resolución y cadencia del vídeo exportado (16:9 vertical, aptos para H.264).
 const VIDEO_WIDTH = 720;
 const VIDEO_HEIGHT = 1280;
+// Botón de compartir y su separación con el póster.
+const SHARE_AREA_HEIGHT = 80;
 const VIDEO_FPS = 30; // 30 fps para que la animación se vea fluida (sin trompicones).
 // Fotogramas CLAVE que se capturan (la animación 0→1): capturar es lo lento.
 // Entre cada dos, el codificador genera 3 intermedios → (31 - 1) × 4 + 1 = 121
@@ -145,61 +141,6 @@ async function loadImageDataUri(moduleRef: number): Promise<string> {
 // Wordmark de la app (logo + "GymToni"). En nativo se pasa tal cual al póster.
 const TITLE_ASSET = require('../../assets/title.png');
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-function ShareButton({
-  onPress,
-  busy,
-  label,
-}: {
-  onPress: () => void;
-  busy: boolean;
-  label: string;
-}) {
-  const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  return (
-    <AnimatedPressable
-      style={[styles.shareWrapper, animatedStyle]}
-      onPress={onPress}
-      disabled={busy}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: busy, busy }}
-      onPressIn={() => {
-        scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
-      }}
-      onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 260 });
-      }}
-    >
-      <LinearGradient
-        colors={theme.gradients.primary}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.shareGradient}
-      >
-        <LinearGradient
-          colors={theme.gradients.sheen}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={styles.shareSheen}
-          pointerEvents="none"
-        />
-        <MaterialCommunityIcons
-          name={busy ? 'progress-download' : 'share-variant'}
-          size={22}
-          color={theme.colors.onGold}
-        />
-        <Text style={styles.shareText}>{label}</Text>
-      </LinearGradient>
-    </AnimatedPressable>
-  );
-}
-
 export function WeekAchievementScreen({
   achievements,
   routine,
@@ -208,7 +149,7 @@ export function WeekAchievementScreen({
   const routineName = routine?.name;
   const { user } = useSession();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Quién completó la semana: el póster lleva su nombre y su foto.
   const { profile } = useMyProfile();
   // Ancho real del nombre en Anton, medido con un texto de la app (fuera de
@@ -343,7 +284,22 @@ export function WeekAchievementScreen({
   const { bottom: floatingBackBottom, scrollBottomPadding } =
     getFloatingBackButtonMetrics(insets.bottom);
 
-  const previewWidth = Math.min(windowWidth - theme.spacing.md * 2, 460);
+  // Entero en pantalla junto al botón de compartir: a todo el ancho, en móviles
+  // que no son muy altos el botón quedaba detrás de "Volver".
+  const freeHeight =
+    windowHeight -
+    topBarHeight -
+    GLASS_TOP_BAR_CONTENT_GAP -
+    scrollBottomPadding -
+    SHARE_AREA_HEIGHT;
+  const previewWidth = Math.max(
+    240,
+    Math.min(
+      windowWidth - theme.spacing.md * 2,
+      (freeHeight * POSTER_WIDTH) / POSTER_HEIGHT,
+      460
+    )
+  );
   const previewHeight = (previewWidth * POSTER_HEIGHT) / POSTER_WIDTH;
   // El vídeo se captura de un póster aparte, fuera de pantalla, que mide
   // justo VIDEO_WIDTH × VIDEO_HEIGHT píxeles: react-native-svg pinta a los
@@ -696,10 +652,12 @@ export function WeekAchievementScreen({
           {previewPoster}
         </View>
 
-        <ShareButton
+        <CtaButton
+          style={styles.shareButton}
+          icon={busy || videoBusy ? 'progress-download' : 'share-variant'}
+          title={mainLabel}
           onPress={handleShareMain}
           busy={busy || videoBusy}
-          label={mainLabel}
         />
         {isVideoEncoderAvailable && (
           <Button
@@ -714,7 +672,7 @@ export function WeekAchievementScreen({
       </StretchScrollView>
 
       <GlassTopBar
-        title={t('Hitos de la semana')}
+        title={t('Hitos')}
         icon="trophy-variant"
         subtitle={
           routineName
@@ -806,17 +764,17 @@ const makeStyles = () =>
       left: -5000,
       top: 0,
     },
+    // Con el `Text` de React Native y no el de la app: aquí se mide la letra
+    // del póster, que no es la de las pantallas.
     measureText: {
-      fontFamily: theme.fonts.display,
+      fontFamily: DISPLAY_FONT,
       fontSize: NAME_FONT,
       letterSpacing: NAME_LETTER_SPACING,
-      includeFontPadding: false,
     },
     measureQrTitle: {
-      fontFamily: theme.fonts.display,
+      fontFamily: DISPLAY_FONT,
       fontSize: QR_TITLE_FONT,
       letterSpacing: QR_TITLE_LETTER_SPACING,
-      includeFontPadding: false,
     },
     measureQrRoutine: {
       fontSize: QR_ROUTINE_FONT,
@@ -846,34 +804,8 @@ const makeStyles = () =>
       // principal para que se lean como una pareja.
       marginTop: -8,
     },
-    shareWrapper: {
+    shareButton: {
       alignSelf: 'stretch',
-      borderRadius: theme.borderRadius.lg,
-      ...theme.shadow.card,
-    },
-    shareGradient: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 10,
-      borderRadius: theme.borderRadius.lg,
-      paddingVertical: 18,
-      paddingHorizontal: 24,
-      overflow: 'hidden',
-    },
-    shareSheen: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: '55%',
-    },
-    shareText: {
-      color: theme.colors.onGold,
-      fontFamily: theme.fonts.display,
-      fontSize: 22,
-      letterSpacing: 0.5,
-      lineHeight: 31,
     },
   });
 

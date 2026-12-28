@@ -78,7 +78,7 @@ Recorre los seis bloques. Ignora un punto que no aplique al cambio; no lo rellen
   identidad de ejercicio con `lib/exerciseIdentity.ts` (nunca por id); números con
   `fmtNum`/`localizeDecimals` (`lib/i18n.ts`); textos con `t()`.
 - **UI**: lo de `AGENTS.md` → "Diseño UI" y `CONVENTIONS.md` → "Patrones UI compartidos":
-  `theme.colors`/`theme.gradients` y `glassTokens`, `makeStyles()` + `subscribeTheme`,
+  `theme.colors` y `glassTokens`, `Text` de `AppText`, `makeStyles()` + `subscribeTheme`,
   `AppModal`/`ConfirmModal`/`Button`/`Avatar`/`BarChart`/`SegmentedFilter`/`OptionToggle`/
   `ValueStepper`, título por la prop `icon` de `GlassTopBar`, separación con
   `useGlassTopBarHeight` + `GLASS_TOP_BAR_CONTENT_GAP`, nada escondido tras un long-press, scroll

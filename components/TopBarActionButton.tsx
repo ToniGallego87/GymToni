@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 
@@ -56,35 +57,32 @@ export function TopBarActionButton({
 
 const makeStyles = () =>
   StyleSheet.create({
-    // Lectura = superficie con borde y tinta dorada; activo = oro de relleno
+    // Lectura = superficie con tinta dorada; activo = oro de relleno
     // con tinta oscura.
     button: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
       paddingHorizontal: 12,
-      height: 34,
+      height: 40,
       borderRadius: theme.borderRadius.pill,
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     // Redondo: mismo alto que el rotulado, sin texto.
     buttonIconOnly: {
-      width: 34,
+      width: 40,
       paddingHorizontal: 0,
       justifyContent: 'center',
     },
     buttonActive: {
       backgroundColor: theme.colors.primaryFill,
-      borderColor: theme.colors.primaryFillDark,
     },
     pressed: {
       opacity: 0.8,
     },
     text: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       lineHeight: 16,
     },

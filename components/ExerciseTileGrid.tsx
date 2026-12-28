@@ -12,10 +12,10 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import Animated, {
   interpolate,
   runOnJS,
@@ -365,11 +365,7 @@ function TileName({
     <View style={[styles.nameBox, { height }]}>
       <FitText
         key={trimmed}
-        style={[
-          styles.name,
-          !trimmed && styles.nameEmpty,
-          link && styles.nameLink,
-        ]}
+        style={[styles.name, !trimmed && styles.nameEmpty]}
         maxHeight={height}
         fontSize={compact ? COMPACT_NAME_FONT_SIZE : NAME_FONT_SIZE}
         lineHeight={lineHeight}
@@ -437,7 +433,7 @@ function GifPlaceholder({
       <MaterialCommunityIcons
         name="dumbbell"
         size={compact ? 22 : 30}
-        color={accent}
+        color={theme.colors.textSecondary}
         style={styles.placeholderIcon}
       />
     </View>
@@ -877,7 +873,7 @@ function WheelAddTile({ onPress }: { onPress: () => void }) {
             <MaterialCommunityIcons
               name="plus"
               size={30}
-              color={theme.colors.primary}
+              color={theme.colors.onGold}
             />
           </View>
           <Text style={[styles.addLabel, styles.nameCompact]} numberOfLines={2}>
@@ -1131,7 +1127,7 @@ function AddTile({ onPress }: { onPress: () => void }) {
             <MaterialCommunityIcons
               name="plus"
               size={28}
-              color={theme.colors.primary}
+              color={theme.colors.onGold}
             />
           </View>
         </View>
@@ -1160,12 +1156,15 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: 8,
       ...theme.shadow.soft,
     },
+    // Rejilla (ficha de rutina, crear rutina): va dentro de una tarjeta, así que
+    // la casilla se hunde al tono del lienzo para distinguirse de ella.
     tileFlex: {
       flex: 1,
+      backgroundColor: theme.colors.background,
     },
     // Registro: la casilla elegida, con borde de oro más grueso (el padding
     // cede lo que gana el borde para que la casilla no crezca).
@@ -1225,7 +1224,7 @@ const makeStyles = () =>
       justifyContent: 'center',
       gap: 10,
     },
-    // El marco fijo: el mismo borde de oro que el panel de debajo.
+    // El marco fijo de la elegida.
     wheelFrame: {
       position: 'absolute',
       top: WHEEL_SHADOW_ROOM,
@@ -1272,7 +1271,7 @@ const makeStyles = () =>
     },
     setsCompact: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: COMPACT_FOOT_HEIGHT,
     },
     countRow: {
@@ -1281,7 +1280,7 @@ const makeStyles = () =>
     },
     countDone: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       fontVariant: ['tabular-nums'],
     },
@@ -1294,7 +1293,7 @@ const makeStyles = () =>
     },
     countTotal: {
       fontSize: 11,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
@@ -1325,12 +1324,13 @@ const makeStyles = () =>
     noImprovement: {
       flexShrink: 1,
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: COMPACT_FOOT_HEIGHT,
       color: theme.colors.warning,
     },
     // En edición el asa y las acciones van a ras de los bordes de la casilla.
     tileEditing: {
+      backgroundColor: theme.colors.background,
       paddingTop: 0,
       paddingBottom: 0,
       gap: 0,
@@ -1389,7 +1389,7 @@ const makeStyles = () =>
     },
     name: {
       fontSize: NAME_FONT_SIZE,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: NAME_LINE_HEIGHT,
       color: theme.colors.text,
       textAlign: 'center',
@@ -1397,9 +1397,6 @@ const makeStyles = () =>
     nameCompact: {
       fontSize: COMPACT_NAME_FONT_SIZE,
       lineHeight: COMPACT_NAME_LINE_HEIGHT,
-    },
-    nameLink: {
-      color: theme.colors.primary,
     },
     evolutionLink: {
       alignSelf: 'stretch',
@@ -1415,12 +1412,11 @@ const makeStyles = () =>
     },
     nameEmpty: {
       color: theme.colors.textSecondary,
-      fontStyle: 'italic',
-      fontWeight: '600',
+      fontWeight: '500',
     },
     sets: {
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 13,
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
@@ -1448,15 +1444,13 @@ const makeStyles = () =>
       backgroundColor: theme.colors.border,
     },
     addTile: {
-      borderStyle: 'dashed',
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.primaryMuted,
       shadowOpacity: 0,
       elevation: 0,
     },
     addLabel: {
       fontSize: NAME_FONT_SIZE,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: NAME_LINE_HEIGHT,
       color: theme.colors.primary,
       textAlign: 'center',
@@ -1465,8 +1459,7 @@ const makeStyles = () =>
       width: 48,
       height: 48,
       borderRadius: 24,
-      borderWidth: 1.5,
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryFill,
       alignItems: 'center',
       justifyContent: 'center',
     },

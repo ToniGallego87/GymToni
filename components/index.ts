@@ -1,5 +1,5 @@
 export { HeroCard } from './HeroCard';
-export type { HeroVariant, HeroCardStat } from './HeroCard';
+export type { HeroCardProps, HeroCardStat } from './HeroCard';
 export { StatsStrip } from './StatsStrip';
 export { SectionLegend } from './SectionLegend';
 export { ActivityList } from './ActivityList';
@@ -17,7 +17,8 @@ export {
   POSTER_WIDTH,
   POSTER_HEIGHT,
 } from './AchievementPoster';
-export { GradientFill } from './GradientFill';
+export { CardTint } from './CardTint';
+export { PressScale } from './PressScale';
 export { HistoryCard, HistoryCardHeader, HistoryCardRow } from './HistoryCard';
 export { Avatar } from './Avatar';
 // AnimatedCounter no se re-exporta: solo lo consume TrendDelta por ruta relativa.
@@ -26,6 +27,7 @@ export { BarChart, getChartWidth } from './BarChart';
 export { SplashFade } from './SplashFade';
 export { BadgeMedal } from './BadgeMedal';
 export type { BarChartPoint } from './BarChart';
+export { DayIconTile } from './DayIconTile';
 export { DayAccentIcon } from './DayAccentIcon';
 export { WeekDaysRow } from './WeekDaysRow';
 export {
@@ -38,7 +40,7 @@ export {
 } from './GymIcon';
 export type { GymIconName } from './GymIcon';
 export { GymIconGrid } from './GymIconGrid';
-export { GradientCtaButton } from './GradientCtaButton';
+export { CtaButton } from './CtaButton';
 export { ExerciseResultDisplay } from './ExerciseResultDisplay';
 export { ExerciseInputField } from './ExerciseInputField';
 export { FitText } from './FitText';

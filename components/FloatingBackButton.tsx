@@ -1,27 +1,21 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
-import {
-  GLASS_BACK_BUTTON_BG,
-  GLASS_BACK_BUTTON_BORDER,
-  GLASS_BACK_BUTTON_OVERLAY,
-  GLASS_BACK_BUTTON_TEXT,
-} from './glassTokens';
+import { GLASS_FLOATING_BG } from './glassTokens';
 import { GlassBlur } from './GlassBlur';
 import {
   FLOATING_GLASS_BAR_HEIGHT,
-  FLOATING_GLASS_BAR_MARGIN,
   getFloatingPrimaryNavMetrics,
 } from './FloatingGlassBar';
 
-// Mismo hueco exacto que la barra de pestañas (alto, márgenes y distancia al
-// canto): al ir de una pestaña a una subpantalla, "Volver" ocupa el sitio de
-// la barra sin saltar. Antes era más bajo (58), con otro margen y otro suelo
-// de inset, y quedaba a distinta altura.
+// La misma línea que la barra de pestañas (alto y distancia al canto): al ir de
+// una pestaña a una subpantalla, "Volver" sale donde ya estaba el pulgar.
 export const FLOATING_BACK_BUTTON_HEIGHT = FLOATING_GLASS_BAR_HEIGHT;
-export const FLOATING_BACK_BUTTON_MARGIN = FLOATING_GLASS_BAR_MARGIN;
+const PILL_HEIGHT = 56;
 
 /**
  * Posición del botón "Volver" y padding inferior que necesita el scroll de la
@@ -41,69 +35,75 @@ interface FloatingBackButtonProps {
 export function FloatingBackButton({
   onPress,
   bottom,
-  label = `← ${t('Volver')}`,
+  label = t('Volver'),
 }: FloatingBackButtonProps) {
-  // En ambos temas el botón es cristal oscuro TRANSLÚCIDO con texto claro: el
-  // blur de tinte oscuro sobre el fondo claro deja un ahumado que se lee sin
-  // opacar el contenido de detrás (antes en día era una píldora oscura sólida).
-  // La variante de cada tema vive en los tokens `GLASS_BACK_BUTTON_*`.
+  // Una píldora a su medida y no una barra a todo el ancho: a los lados se ve la
+  // lista que sigue por debajo. El contenedor deja pasar los toques.
   return (
-    <Pressable
+    <View
       style={[
-        styles.floatingBackButton,
+        styles.row,
         {
-          left: FLOATING_BACK_BUTTON_MARGIN,
-          right: FLOATING_BACK_BUTTON_MARGIN,
           bottom,
           height: FLOATING_BACK_BUTTON_HEIGHT,
         },
       ]}
-      onPress={onPress}
-      accessibilityRole="button"
-      // Sin la flecha, que TalkBack leería como "flecha izquierda".
-      accessibilityLabel={label.replace(/^←\s*/, '')}
+      pointerEvents="box-none"
     >
-      <GlassBlur tint={GLASS_BACK_BUTTON_BG} style={styles.floatingBackBlur} />
-      <View style={styles.floatingBackGlassOverlay} />
-      <Text style={styles.backButtonText} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
+      <Pressable
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        onPress={onPress}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <GlassBlur tint={GLASS_FLOATING_BG} style={styles.blur} />
+        <MaterialCommunityIcons
+          name="arrow-left"
+          size={22}
+          color={theme.colors.text}
+        />
+        <Text style={styles.text} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          {label}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
 const makeStyles = () =>
   StyleSheet.create({
-    floatingBackButton: {
+    row: {
       position: 'absolute',
+      left: 0,
+      right: 0,
       zIndex: 30,
-      borderRadius: 24,
-      justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: GLASS_BACK_BUTTON_BG,
-      borderWidth: 1,
-      borderColor: GLASS_BACK_BUTTON_BORDER,
+      justifyContent: 'center',
+    },
+    button: {
+      height: PILL_HEIGHT,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingLeft: 20,
+      paddingRight: 26,
+      borderRadius: theme.borderRadius.pill,
+      backgroundColor: GLASS_FLOATING_BG,
       overflow: 'hidden',
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
     },
-    floatingBackBlur: {
+    blur: {
       ...StyleSheet.absoluteFillObject,
     },
-    floatingBackGlassOverlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_BACK_BUTTON_OVERLAY,
-      pointerEvents: 'none',
+    pressed: {
+      opacity: 0.75,
     },
-    backButtonText: {
-      // A todo el ancho, no al del texto: Android lo medía justo y, al cambiar
-      // de idioma, "← Back" saltaba a dos líneas.
-      alignSelf: 'stretch',
-      textAlign: 'center',
-      color: GLASS_BACK_BUTTON_TEXT,
-      fontWeight: '800',
+    text: {
+      color: theme.colors.text,
+      fontWeight: '700',
       fontSize: 16,
-      lineHeight: 20,
-      letterSpacing: 0.2,
+      lineHeight: 21,
     },
   });
 

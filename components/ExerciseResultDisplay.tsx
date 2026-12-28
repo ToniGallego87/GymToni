@@ -1,13 +1,14 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ParsedSet } from '../types';
 import { formatParsedSet, isTimeBasedReps, loggedSetsOf } from '@lib/parsers';
 import { getSetPerformanceScore } from '@lib/progress';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
-import { GradientFill } from './GradientFill';
+import { CardTint } from './CardTint';
 import { ExerciseGifButton } from './ExerciseGifButton';
 import { TrendDelta } from './TrendDelta';
 
@@ -26,7 +27,7 @@ interface ExerciseResultDisplayProps {
   targetSets?: number;
   targetReps?: string | number;
   isDetail?: boolean;
-  // Color de acento del día. Tiñe el degradado de fondo en detalle.
+  // Color del estado de la tarjeta (CardTint); el neutro no tiñe.
   accent?: string;
   // Fija un GIF al ejercicio de la rutina desde el buscador (botón Asignar).
   onAssignGif?: (catalogId: string) => void;
@@ -154,7 +155,7 @@ export function ExerciseResultDisplay({
 
   return (
     <View style={[styles.container, extra && styles.containerExtra]}>
-      {isDetail && <GradientFill accent={accent} />}
+      {isDetail && <CardTint accent={accent} />}
 
       {/* Cabecera: nombre del ejercicio + objetivo y mejora a la derecha. */}
       <View style={styles.header}>
@@ -187,7 +188,7 @@ export function ExerciseResultDisplay({
             {/* El icono va DENTRO del texto (los iconos de vector-icons son
                 Text): así acompaña a la última palabra aunque el nombre ocupe
                 dos líneas, en vez de quedarse colgado al margen. */}
-            <Text style={[styles.exerciseName, styles.exerciseNameLink]}>
+            <Text style={styles.exerciseName}>
               {exerciseName}{' '}
               <MaterialCommunityIcons
                 name="chart-line"
@@ -310,10 +311,10 @@ export function ExerciseResultDisplay({
 const makeStyles = () =>
   StyleSheet.create({
     container: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingVertical: 12,
       marginVertical: 5,
@@ -334,7 +335,7 @@ const makeStyles = () =>
     },
     extraTagText: {
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.emoji_blue,
     },
     header: {
@@ -344,15 +345,12 @@ const makeStyles = () =>
       marginBottom: 8,
     },
 
-    // Misma fuente que el título de cada ejercicio en la vista de inserción
-    // (ExerciseInputField): display (Anton).
     exerciseName: {
       flex: 1,
-      fontSize: 19,
-      fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
+      fontSize: 18,
+      fontWeight: '700',
       color: theme.colors.text,
-      lineHeight: 27,
+      lineHeight: 24,
     },
 
     // Nombre pulsable (→ evolución del ejercicio): fila nombre + icono de
@@ -364,15 +362,10 @@ const makeStyles = () =>
     nameButtonPressed: {
       opacity: 0.7,
     },
-    exerciseNameLink: {
-      color: theme.colors.primary,
-    },
-    // Quita el borde dorado que `ExerciseGifButton` trae por defecto (allí sí
-    // corresponde: en el registro el GIF es la referencia de cómo se hace).
-    // Tan alto como dos líneas del nombre (2 x lineHeight 27), para que el
+    // Tan alto como dos líneas del nombre, para que el
     // GIF se vea y no quede como un sello al lado de un título a dos líneas.
     gifButtonNeutral: {
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       width: 54,
       height: 54,
     },
@@ -385,12 +378,10 @@ const makeStyles = () =>
 
     columnLabel: {
       flex: 1,
-      fontSize: 12,
+      fontSize: 13,
       color: theme.colors.textMuted,
-      textTransform: 'uppercase',
-      fontWeight: '700',
-      letterSpacing: 0.8,
-      lineHeight: 15,
+      fontWeight: '600',
+      lineHeight: 17,
     },
 
     columnLeft: {
@@ -404,7 +395,7 @@ const makeStyles = () =>
     // Objetivo de la rutina ("Plan 3×5-8"), bajo el nombre.
     planText: {
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
       lineHeight: 18,
       marginTop: -2,
@@ -430,7 +421,7 @@ const makeStyles = () =>
     setValue: {
       flex: 1,
       fontSize: 18,
-      fontWeight: '700',
+      fontWeight: '600',
       fontVariant: ['tabular-nums'],
       lineHeight: 23,
     },
@@ -453,7 +444,7 @@ const makeStyles = () =>
       minWidth: 44,
       textAlign: 'center',
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 23,
     },
 
@@ -473,7 +464,6 @@ const makeStyles = () =>
       flex: 1,
       fontSize: 12,
       color: theme.colors.textSecondary,
-      fontStyle: 'italic',
       lineHeight: 17,
     },
   });

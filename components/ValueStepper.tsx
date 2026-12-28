@@ -4,10 +4,10 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 
@@ -70,7 +70,7 @@ export function ValueStepper({
       <MaterialCommunityIcons
         name={direction === 'left' ? 'chevron-left' : 'chevron-right'}
         size={26}
-        color={disabled ? theme.colors.textMuted : theme.colors.primary}
+        color={disabled ? theme.colors.textMuted : theme.colors.text}
       />
     </Pressable>
   );
@@ -97,37 +97,32 @@ const makeStyles = () =>
     row: {
       flexDirection: 'row',
       alignItems: 'stretch',
-      gap: 10,
+      gap: 4,
+      padding: 4,
+      borderRadius: theme.borderRadius.md,
+      backgroundColor: theme.colors.inputBg,
     },
     arrow: {
       width: 56,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.primaryMuted,
+      borderRadius: theme.borderRadius.md - 4,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     // En el tope, la flecha se queda en la piel neutra del segmentado apagado:
     // sigue estando (nada se mueve de sitio) pero ya no invita a pulsarla.
     arrowDisabled: {
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: 'transparent',
     },
     valueBox: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 14,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
+      paddingVertical: 10,
     },
     value: {
       fontSize: 20,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
       color: theme.colors.text,
       lineHeight: 28,
       fontVariant: ['tabular-nums'],

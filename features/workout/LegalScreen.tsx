@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -7,7 +8,6 @@ import {
   getFloatingBackButtonMetrics,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
-  GradientFill,
   StretchScrollView,
   useGlassTopBarHeight,
 } from '@components';
@@ -57,7 +57,6 @@ export function LegalScreen({ doc, onBack }: LegalScreenProps) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.summaryCard}>
-          <GradientFill accent={theme.colors.primaryLine} />
           <Text style={styles.summary}>{content.summary}</Text>
         </View>
 
@@ -83,6 +82,7 @@ export function LegalScreen({ doc, onBack }: LegalScreenProps) {
 
       <GlassTopBar
         title={content.title}
+        titleStyle={styles.barTitle}
         subtitle={content.updated}
         icon={
           doc === 'privacy' ? 'shield-account-outline' : 'file-document-outline'
@@ -128,17 +128,23 @@ const makeStyles = () =>
       paddingHorizontal: theme.spacing.md,
       gap: 18,
     },
+    // "Política de privacidad" entera junto al nivel y al menú.
+    barTitle: {
+      fontSize: 18,
+      lineHeight: 24,
+    },
     summaryCard: {
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
     summary: {
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 22,
       color: theme.colors.text,
     },
@@ -147,7 +153,7 @@ const makeStyles = () =>
     },
     heading: {
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 22,
       color: theme.colors.text,
     },

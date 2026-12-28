@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
@@ -365,9 +366,9 @@ const makeStyles = () =>
     // relleno; añadida pasa al velo de `buttonSaved`. El borde se resta del
     // padding para que no cambie de alto entre los dos estados.
     buttonCta: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.primaryMuted,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 9,
       paddingVertical: 5,
     },
@@ -380,13 +381,13 @@ const makeStyles = () =>
     label: {
       color: theme.colors.textSecondary,
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     labelSaved: { color: theme.colors.primary },
     likeCount: {
       color: theme.colors.textSecondary,
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     pressed: { opacity: 0.7 },
     originPill: {
@@ -402,7 +403,7 @@ const makeStyles = () =>
     originText: {
       color: theme.colors.textSecondary,
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
     },
   });
 

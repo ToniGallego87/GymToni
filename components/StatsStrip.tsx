@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 /** Una referencia de la fila (valor + rótulo: "11.200" / "semana pasada"). */
@@ -87,19 +88,19 @@ const makeStyles = () =>
     },
     mainValue: {
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
     mainUnit: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     meta: {
       flexShrink: 1,
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
     },
     refsRow: {
@@ -117,13 +118,13 @@ const makeStyles = () =>
     },
     refValue: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
     refLabel: {
       fontSize: 11,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
       marginTop: 1,
     },

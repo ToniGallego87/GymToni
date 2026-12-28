@@ -2,10 +2,10 @@ import React, { useContext, useRef, useState } from 'react';
 import {
   NativeSyntheticEvent,
   StyleSheet,
-  Text,
   TextLayoutEventData,
   TextProps,
 } from 'react-native';
+import { Text } from './AppText';
 import { breaksWord, startTextFit, stepTextFit } from '@lib/textFit';
 import { NarrowWindowContext } from './FullSizeLayoutLock';
 

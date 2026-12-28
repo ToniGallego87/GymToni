@@ -3,14 +3,13 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   View,
-  Text,
-  TextInput,
   StyleSheet,
   Pressable,
   Keyboard,
   InputAccessoryView,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from './AppText';
 import Animated, {
   Easing,
   LayoutAnimationConfig,
@@ -42,7 +41,7 @@ import {
   targetRepRange,
 } from '@lib/exerciseProgress';
 import { groupPlates, platesPerSide } from '@lib/plates';
-import { GradientFill } from './GradientFill';
+import { CardTint } from './CardTint';
 import { TrendDelta } from './TrendDelta';
 import { AnchorMenu, AnchorMenuItem } from './AnchorMenu';
 import { fadeIn, fadeOut, layoutTransition } from '@lib/layoutAnimation';
@@ -60,12 +59,13 @@ const SERIE_REMOVE_SIZE = 16;
 
 // Medidas de un campo (rótulo, hueco y la caja de la cifra): con ellas se centra
 // el "×" a la altura de las cifras, no de las flechas de debajo.
-const INPUT_LABEL_HEIGHT = 16;
-// Su alto es fijo (el "×" se centra con él): con la letra del sistema grande el
-// rótulo se cortaba por debajo.
+// Su alto es fijo (el "×" se centra con él), con sitio para la línea ya ampliada
+// (16 × 1,2): justo a 16, la letra grande del sistema se cortaba por debajo.
+const INPUT_LABEL_HEIGHT = 20;
+const INPUT_LABEL_LINE = 16;
 const INPUT_LABEL_MAX_FONT_SCALE = 1.2;
-const INPUT_FIELD_GAP = 7;
-const INPUT_HEIGHT = 56;
+const INPUT_FIELD_GAP = 3;
+const INPUT_HEIGHT = 66;
 const TIMES_GLYPH_LINE = 28;
 // Línea de la nota del ejercicio: su alto mínimo (una línea).
 const NOTE_LINE_HEIGHT = 18;
@@ -429,6 +429,8 @@ export function ExerciseInputField({
   // Al completarse (todas las series hechas) la tarjeta se tiñe de verde para
   // marcarla como terminada.
   const cardAccent = isMaxSetsReached ? theme.colors.success : accent;
+  // Tinta de iconos y series: `accent` es una línea neutra, no se leería.
+  const cardInk = isMaxSetsReached ? theme.colors.success : theme.colors.text;
 
   // Series de la sesión anterior (`previousLog`): la que enseña "Anterior" y
   // de la que sale la sugerencia. En descarga esa línea no se ve y es la última
@@ -740,7 +742,7 @@ export function ExerciseInputField({
           const isRecord = !!recordSetIndexes?.has(idx);
           const isExtraSet = !!set.extra && !isRecord;
           const setText = formatParsedSet(set, isTimeBased);
-          const ink = isRecord ? theme.colors.background : cardAccent;
+          const ink = isRecord ? theme.colors.background : cardInk;
           return (
             <Animated.View
               key={idx}
@@ -758,11 +760,16 @@ export function ExerciseInputField({
                   // Récord en blanco (tinta invertida), no en dorado: el
                   // dorado es el botón de añadir, justo encima.
                   isExtraSet
-                    ? [styles.serieTagExtra, { borderColor: cardAccent }]
+                    ? [
+                        styles.serieTagExtra,
+                        { borderColor: theme.colors.textMuted },
+                      ]
                     : {
                         backgroundColor: isRecord
                           ? theme.colors.white
-                          : cardAccent + '2E',
+                          : isMaxSetsReached
+                          ? theme.colors.successMuted
+                          : theme.colors.surfaceAlt,
                       },
                   idx === editingIndex && styles.serieTagEditing,
                   pressed && styles.buttonPressed,
@@ -824,7 +831,7 @@ export function ExerciseInputField({
                     isRecord
                       ? theme.colors.background
                       : isExtraSet
-                      ? cardAccent
+                      ? cardInk
                       : theme.colors.white
                   }
                 />
@@ -846,7 +853,6 @@ export function ExerciseInputField({
       ref={actionsButtonRef}
       style={({ pressed }) => [
         styles.headerAction,
-        { borderColor: cardAccent + '40' },
         pressed && styles.buttonPressed,
       ]}
       onPress={() => setShowActions(true)}
@@ -857,7 +863,7 @@ export function ExerciseInputField({
       <MaterialCommunityIcons
         name="dots-horizontal"
         size={20}
-        color={cardAccent}
+        color={theme.colors.textSecondary}
       />
     </Pressable>
   );
@@ -867,7 +873,6 @@ export function ExerciseInputField({
     <Pressable
       style={({ pressed }) => [
         styles.headerAction,
-        { borderColor: cardAccent + '40' },
         pressed && styles.buttonPressed,
       ]}
       onPress={onOpenHistory}
@@ -878,7 +883,7 @@ export function ExerciseInputField({
       <MaterialCommunityIcons
         name="clipboard-text-clock-outline"
         size={18}
-        color={cardAccent}
+        color={theme.colors.textSecondary}
       />
     </Pressable>
   ) : null;
@@ -1027,15 +1032,14 @@ export function ExerciseInputField({
 
   return (
     <View style={styles.container}>
-      <GradientFill accent={cardAccent} />
+      <CardTint accent={cardAccent} />
 
       {/* Todo el contenido en una pieza, para animar su entrada de una vez
           (`contentEntering`); sus bloques no hacen su propio fundido al
           montarse (`skipEntering`), solo al aparecer después. */}
       <Animated.View entering={contentEntering}>
         <LayoutAnimationConfig skipEntering>
-          {/* Ni GIF ni título: los dice ya su casilla elegida (justo encima,
-              con el mismo borde de oro), que es además donde se reproduce el
+          {/* Ni GIF ni título: los dice ya su casilla elegida (justo encima), que es además donde se reproduce el
               GIF. La cabecera se queda en la vez anterior y el ⋯. */}
           <View style={styles.header}>
             <View style={styles.headerContext}>{contextBlock}</View>
@@ -1060,14 +1064,14 @@ export function ExerciseInputField({
               <MaterialCommunityIcons
                 name="pin-outline"
                 size={15}
-                color={cardAccent}
+                color={theme.colors.textSecondary}
                 style={styles.noteOwnIcon}
               />
               <TextInput
                 ref={noteInputRef}
                 style={[
                   styles.noteOwnInput,
-                  { color: cardAccent, height: noteHeight },
+                  { color: theme.colors.text, height: noteHeight },
                 ]}
                 value={notes ?? ''}
                 onChangeText={onNotesChange}
@@ -1505,23 +1509,19 @@ function StepButton({
         pressed && styles.stepBtnPressed,
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={24} color={accent} />
+      <MaterialCommunityIcons name={icon} size={26} color={theme.colors.text} />
     </Pressable>
   );
 }
 
 const makeStyles = () =>
   StyleSheet.create({
-    // El mismo borde de oro que su casilla elegida, para que se lea que van
-    // juntos.
     container: {
-      backgroundColor: 'transparent',
-      borderRadius: theme.borderRadius.md,
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.lg,
       marginTop: 8,
       marginBottom: 8,
-      padding: 13,
-      borderWidth: 3,
-      borderColor: theme.colors.primaryLine,
+      padding: 16,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
@@ -1534,7 +1534,7 @@ const makeStyles = () =>
       bottom: 0,
       borderWidth: 3,
       borderColor: theme.colors.emoji_blue,
-      borderRadius: theme.borderRadius.md - 3,
+      borderRadius: theme.borderRadius.lg,
     },
 
     // Cabecera: la vez anterior a la izquierda y el ⋯ a la derecha, arriba los
@@ -1555,10 +1555,10 @@ const makeStyles = () =>
       gap: 8,
     },
     headerAction: {
-      width: 34,
-      height: 34,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: theme.colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1601,7 +1601,7 @@ const makeStyles = () =>
       paddingLeft: 11,
       paddingRight: 22,
       paddingVertical: 10,
-      borderRadius: 12,
+      borderRadius: theme.borderRadius.sm,
       minWidth: 56,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1626,7 +1626,7 @@ const makeStyles = () =>
       paddingVertical: 8.5,
     },
     serieTagText: {
-      fontWeight: '800',
+      fontWeight: '700',
       fontSize: 15,
       letterSpacing: 0.2,
     },
@@ -1638,14 +1638,14 @@ const makeStyles = () =>
     },
     noImprovementText: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 18,
     },
 
     // Contexto (anterior o aviso de descarga): texto suelto, sin caja. Alto
     // mínimo el del ⋯ para que la línea quede centrada con él.
     contextBlock: {
-      minHeight: 34,
+      minHeight: 38,
       justifyContent: 'center',
       gap: 3,
     },
@@ -1655,11 +1655,9 @@ const makeStyles = () =>
       gap: 6,
     },
     contextLabel: {
-      fontSize: 11,
-      fontWeight: '800',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
     },
     contextLabelDeload: {
       color: theme.colors.emoji_blue,
@@ -1667,7 +1665,7 @@ const makeStyles = () =>
     contextValue: {
       fontSize: 14,
       color: theme.colors.text,
-      fontWeight: '700',
+      fontWeight: '600',
       fontVariant: ['tabular-nums'],
       flex: 1,
     },
@@ -1681,7 +1679,7 @@ const makeStyles = () =>
     contextFirstTime: {
       flex: 1,
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     // Origen de la referencia: bajo el dato, alineado con el rótulo.
@@ -1694,7 +1692,7 @@ const makeStyles = () =>
     referenceSourceText: {
       flex: 1,
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textMuted,
     },
     // Nota propia
@@ -1705,7 +1703,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
@@ -1721,7 +1719,6 @@ const makeStyles = () =>
       marginVertical: (NOTE_ACTION_SIZE - NOTE_LINE_HEIGHT) / 2,
       fontSize: 13,
       lineHeight: NOTE_LINE_HEIGHT,
-      fontStyle: 'italic',
     },
     // Borrar / terminar la nota: botones redondos pequeños a la derecha.
     noteAction: {
@@ -1766,28 +1763,26 @@ const makeStyles = () =>
     platesText: {
       flexShrink: 1,
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       textAlign: 'center',
       fontVariant: ['tabular-nums'],
     },
     progressionText: {
       color: theme.colors.success,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     inputField: {
       flex: 1,
       gap: INPUT_FIELD_GAP,
     },
     inputLabel: {
-      fontSize: 12,
+      fontSize: 13,
       // Alto fijo: si el rótulo encoge para caber, la casilla no sube.
-      lineHeight: INPUT_LABEL_HEIGHT,
+      lineHeight: INPUT_LABEL_LINE,
       height: INPUT_LABEL_HEIGHT,
-      fontWeight: '800',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
       textAlign: 'center',
     },
     // Un campo = una pieza: un solo contorno redondeado con la cifra arriba y
@@ -1795,22 +1790,19 @@ const makeStyles = () =>
     fieldBox: {
       borderRadius: theme.borderRadius.md,
       borderWidth: 1.5,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.background,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.inputBg,
       overflow: 'hidden',
     },
-    // La cifra en Anton, la letra de los números grandes de la app. Sin borde
-    // propio (lo pone `fieldBox`) y sin el relleno de fuente de Android, que la
-    // descentra en vertical.
+    // La cifra, lo más grande de la pantalla: se lee con el móvil en el banco.
+    // Sin borde propio (lo pone `fieldBox`).
     bigInput: {
       height: INPUT_HEIGHT,
       paddingVertical: 0,
       paddingHorizontal: 8,
-      fontSize: 30,
-      lineHeight: 42,
+      fontSize: 38,
+      lineHeight: 48,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
-      includeFontPadding: false,
       textAlign: 'center',
       textAlignVertical: 'center',
       color: theme.colors.text,
@@ -1819,13 +1811,11 @@ const makeStyles = () =>
     // el `hitSlop`), separados de la cifra y entre sí por un filete.
     stepperRow: {
       flexDirection: 'row',
-      height: 44,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
+      height: 46,
     },
     stepperDivider: {
       width: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: theme.colors.inputBg,
     },
     stepBtn: {
       flex: 1,
@@ -1841,7 +1831,7 @@ const makeStyles = () =>
     timesGlyph: {
       fontSize: 22,
       lineHeight: TIMES_GLYPH_LINE,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textMuted,
       marginTop:
         INPUT_LABEL_HEIGHT +
@@ -1852,8 +1842,8 @@ const makeStyles = () =>
 
     // Botón principal añadir
     addButton: {
-      minHeight: 52,
-      borderRadius: theme.borderRadius.md,
+      minHeight: 58,
+      borderRadius: theme.borderRadius.pill,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -1871,9 +1861,8 @@ const makeStyles = () =>
     },
     addButtonText: {
       color: theme.colors.onGold,
-      fontWeight: '800',
+      fontWeight: '700',
       fontSize: 17,
-      letterSpacing: 0.3,
     },
 
     buttonPressed: {
@@ -1895,12 +1884,12 @@ const makeStyles = () =>
       paddingHorizontal: 14,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.inputBg,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     extraSetText: {
       color: theme.colors.primary,
-      fontWeight: '800',
+      fontWeight: '700',
       fontSize: 14,
     },
 
@@ -1922,7 +1911,7 @@ const makeStyles = () =>
     // Tinta de texto, NO el oro: el oro es del descanso.
     stopwatchDisplay: {
       fontSize: 30,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       letterSpacing: 2,
       fontVariant: ['tabular-nums'],
@@ -1933,7 +1922,7 @@ const makeStyles = () =>
     stopwatchTarget: {
       flexShrink: 1,
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
@@ -1949,7 +1938,7 @@ const makeStyles = () =>
     },
     stopwatchUseText: {
       color: theme.colors.onGold,
-      fontWeight: '800',
+      fontWeight: '700',
       fontSize: 14,
     },
   });

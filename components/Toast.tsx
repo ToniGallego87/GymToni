@@ -1,24 +1,13 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect } from 'react';
-import {
-  Text,
-  StyleSheet,
-  Animated,
-  Easing,
-  Pressable,
-  View,
-} from 'react-native';
+import { StyleSheet, Animated, Easing, Pressable, View } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@lib/theme';
 import { GlassBlur } from './GlassBlur';
 import { ConfettiBurst } from './ConfettiBurst';
-import {
-  GLASS_BACK_BUTTON_BORDER,
-  GLASS_BACK_BUTTON_OVERLAY,
-  GLASS_BACK_BUTTON_TEXT,
-  GLASS_REST_TIMER_BG,
-} from './glassTokens';
+import { GLASS_NOTICE_BG, GLASS_NOTICE_TEXT } from './glassTokens';
 
 interface ToastProps {
   message: string;
@@ -200,8 +189,7 @@ export function Toast({
       pointerEvents={actionable ? 'auto' : 'none'}
       style={[styles.container, { opacity, bottom: resolvedBottom }]}
     >
-      <GlassBlur tint={GLASS_REST_TIMER_BG} style={styles.blur} />
-      <View style={styles.glassOverlay} pointerEvents="none" />
+      <GlassBlur tint={GLASS_NOTICE_BG} style={styles.blur} />
       <MaterialCommunityIcons name={statusIcon} size={22} color={accentColor} />
       {/* Región viva: TalkBack lee el aviso ("Serie borrada") al salir. */}
       <Text
@@ -244,20 +232,14 @@ const makeStyles = () =>
       paddingLeft: 16,
       paddingRight: 10,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: GLASS_BACK_BUTTON_BORDER,
       // Fondo de respaldo con el mismo tinte (si no hay desenfoque nativo).
-      backgroundColor: GLASS_REST_TIMER_BG,
+      backgroundColor: GLASS_NOTICE_BG,
       overflow: 'hidden',
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
       elevation: 24,
     },
     blur: {
       ...StyleSheet.absoluteFillObject,
-    },
-    glassOverlay: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: GLASS_BACK_BUTTON_OVERLAY,
     },
     // Velo oscuro detrás de la tarjeta: sobre el registro se perdía. Se funde
     // con ella (va en la misma capa con opacidad).
@@ -276,10 +258,9 @@ const makeStyles = () =>
       paddingTop: 18,
       paddingBottom: 18,
       paddingHorizontal: 28,
-      borderRadius: theme.borderRadius.lg,
-      borderWidth: 2,
+      borderRadius: theme.borderRadius.xl,
       backgroundColor: theme.colors.surface,
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
       elevation: 24,
     },
     centerIcon: {
@@ -290,28 +271,27 @@ const makeStyles = () =>
       justifyContent: 'center',
       marginBottom: 4,
     },
-    // El dato, en la fuente de los titulares (Anton), como las cifras grandes
+    // El dato, en la fuente de los titulares (display), como las cifras grandes
     // del registro.
     centerHeadline: {
       fontFamily: theme.fonts.display,
       fontSize: 34,
       lineHeight: 46,
-      letterSpacing: 0.5,
       textAlign: 'center',
     },
     centerDetail: {
       color: theme.colors.text,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       textAlign: 'center',
       lineHeight: 20,
     },
     // Tinta clara en ambos temas: el cristal es oscuro también de día.
     message: {
       flex: 1,
-      color: GLASS_BACK_BUTTON_TEXT,
+      color: GLASS_NOTICE_TEXT,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 20,
     },
     // La acción es un botón dorado a la derecha, como los primarios de la app:
@@ -325,7 +305,7 @@ const makeStyles = () =>
     actionText: {
       color: theme.colors.onGold,
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     pressed: { opacity: 0.7 },
   });

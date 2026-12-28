@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import PagerView from 'react-native-pager-view';
 import { useFonts } from 'expo-font';
+import { FONT_FAMILY } from '@lib/fonts';
 import * as Linking from 'expo-linking';
 import Constants from 'expo-constants';
 import * as NavigationBar from 'expo-navigation-bar';
@@ -734,9 +735,9 @@ function AppContent({ onReady }: { onReady: () => void }) {
   // Retira el splash (`SplashFade`, en la raíz) una vez los datos reales ya
   // están en pantalla, pero
   // NO en el mismo tick que se marca `hydrated`: se esperan dos frames para que
-  // el primer render con la UI real (incluida la fuente Anton) se pinte y MIDA
+  // el primer render con la UI real (incluida la fuente) se pinte y MIDA
   // antes de revelarlo. Si no, en algunos arranques en frío el splash se retiraba
-  // sobre un primer frame con las métricas de Anton aún sin asentar y el titular
+  // sobre un primer frame con las métricas de la fuente aún sin asentar y el titular
   // de la HeroCard salía recortado/mal dibujado.
   useEffect(() => {
     if (!hydrated) return;
@@ -2306,6 +2307,15 @@ function TabStateBoundary({
   );
 }
 
+// Un archivo por peso (ver lib/fonts.ts).
+const FONT_FILES = {
+  [FONT_FAMILY.regular]: require('../assets/fonts/Figtree-Regular.ttf'),
+  [FONT_FAMILY.medium]: require('../assets/fonts/Figtree-Medium.ttf'),
+  [FONT_FAMILY.semibold]: require('../assets/fonts/Figtree-SemiBold.ttf'),
+  [FONT_FAMILY.bold]: require('../assets/fonts/Figtree-Bold.ttf'),
+  [FONT_FAMILY.extrabold]: require('../assets/fonts/Figtree-ExtraBold.ttf'),
+};
+
 export default function App() {
   // Suscribe la RAÍZ del árbol al modo de tema: al cambiarlo (setThemeMode) todo
   // el árbol se re-renderiza y cada componente relee sus `styles` vivos (ningún
@@ -2315,6 +2325,8 @@ export default function App() {
   // árbol para que los t() inline y las fechas se repinten sin reiniciar.
   useLanguageVersion();
   const [fontsLoaded] = useFonts({
+    ...FONT_FILES,
+    // Solo el póster de hitos (AchievementPoster).
     Anton: require('../assets/fonts/Anton-Regular.ttf'),
   });
 

@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -14,7 +15,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
   HeroWeightCard,
   StretchScrollView,
   TrendDelta,
@@ -181,7 +181,6 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
 
         {rows.length > 0 && (
           <View style={styles.historyCard}>
-            <GradientFill accent={theme.colors.accentLine} />
             <Pressable
               style={({ pressed }) => [
                 styles.historyTitleRow,
@@ -262,7 +261,6 @@ export function BodyWeightScreen({ onBack }: BodyWeightScreenProps) {
             bajando?" sin leer filas. */}
         {segments.length >= 2 && (
           <View style={styles.chartCard}>
-            <GradientFill accent={theme.colors.primaryLine} />
             <View style={styles.historyTitleRow}>
               <MaterialCommunityIcons
                 name="chart-line"
@@ -395,17 +393,19 @@ const makeStyles = () =>
       lineHeight: 18,
     },
     historyCard: {
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
     chartCard: {
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       ...theme.shadow.soft,
@@ -413,7 +413,7 @@ const makeStyles = () =>
     historyTitlePressed: { opacity: 0.7 },
     historyCount: {
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
     },
     historyTitleRow: {
@@ -422,7 +422,7 @@ const makeStyles = () =>
       gap: 8,
       marginBottom: 4,
     },
-    // Centra el icono (18) en la línea del título Anton (lineHeight 30).
+    // Centra el icono (18) en la línea del título (lineHeight 30).
     historyTitleIcon: {
       marginTop: 4,
     },
@@ -430,10 +430,8 @@ const makeStyles = () =>
       flex: 1,
       fontSize: 21,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
-      includeFontPadding: false,
       textAlignVertical: 'center',
     },
     historyRow: {
@@ -458,7 +456,7 @@ const makeStyles = () =>
     },
     historyWeight: {
       fontSize: 17,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 22,
       fontVariant: ['tabular-nums'],
@@ -487,7 +485,6 @@ const makeStyles = () =>
       textAlign: 'center',
       fontSize: 40,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
       color: theme.colors.text,
       lineHeight: 56,
       borderBottomWidth: 2,
@@ -504,7 +501,7 @@ const makeStyles = () =>
     weightUnit: {
       marginBottom: 10,
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textSecondary,
       lineHeight: 20,
     },

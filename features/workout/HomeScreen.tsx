@@ -3,12 +3,12 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   useWindowDimensions,
   Image,
 } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkout } from '@hooks/useWorkout';
@@ -55,6 +55,7 @@ import {
   Collapsible,
   ConfirmModal,
   DayAccentIcon,
+  DayIconTile,
   getFloatingPrimaryNavMetrics,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
@@ -62,8 +63,8 @@ import {
   HeroCard,
   ChallengesStrip,
   StatsStrip,
-  HeroVariant,
-  GradientFill,
+  HeroCardProps,
+  CardTint,
   HistoryCard,
   HistoryCardRow,
   TrendDelta,
@@ -149,12 +150,12 @@ function buildProgressChart(points: WeekProgressPoint[]): {
 
   const bars = weeks.map((point) => {
     const isCurrentWeek = !!point.isCurrent;
-    // Amarillo solo para la semana en curso; azul para una semana anterior
+    // Oro solo para la semana en curso; cifra azul para una semana anterior
     // (no en curso) que quedó incompleta en días.
     const isPrevIncomplete = !isCurrentWeek && !!point.isIncomplete;
-    const color = isCurrentWeek
-      ? theme.colors.primaryFill
-      : isPrevIncomplete
+    // El color dice cómo fue, y va en la CIFRA: con las barras en rojo y verde
+    // la gráfica se leía como una alarma.
+    const trendColor = isPrevIncomplete
       ? theme.colors.emoji_blue
       : point.improvement >= 0
       ? theme.colors.success
@@ -167,10 +168,10 @@ function buildProgressChart(points: WeekProgressPoint[]): {
       valueLabel: `${point.improvement > 0 ? '+' : ''}${Math.round(
         point.improvement
       )}%`,
-      color,
+      color: isCurrentWeek ? theme.colors.primaryFill : theme.colors.accentLine,
       // La barra en curso es oro de RELLENO vivo; su etiqueta es texto y necesita
       // la tinta legible (ver theme.ts).
-      valueColor: isCurrentWeek ? theme.colors.primary : color,
+      valueColor: isCurrentWeek ? theme.colors.primary : trendColor,
       highlighted: isCurrentWeek,
     };
   });
@@ -378,10 +379,11 @@ export function HomeScreen({
   // entrenado). La hero lo NOMBRA y lleva directa a él, en vez de mandar
   // siempre a "Elige la sesión" para responder algo que la app ya sabe. Misma
   // fuente que esa pantalla, que lo marca en su lista.
-  const { nextDay: suggestedDay } = useMemo(
+  const weekState = useMemo(
     () => currentWeekDayState(displayedRoutine, state.logs, todayKey),
     [displayedRoutine, state.logs, todayKey]
   );
+  const suggestedDay = weekState.nextDay;
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { scrollBottomPadding: homeScrollBottomPadding } =
     getFloatingPrimaryNavMetrics(insets.bottom);
@@ -751,62 +753,76 @@ export function HomeScreen({
     return 0;
   })();
 
-  // Estado visual de la tarjeta principal según la situación de la rutina/día.
-  const getHeroState = (): {
-    variant: HeroVariant;
-    icon: string;
-    title: string;
-    titleIcon?: string;
-    subtitle?: string;
-    // Flecha arriba junto al subtítulo, solo cuando hay mejora que mostrar
-    // (completado, mejora). El glifo "↑" dentro del texto se veía mal con la
-    // tipografía display (Anton no tiene un buen trazo para él): un icono
-    // aparte, como el resto de flechas de la app (`TrendDelta`).
-    subtitleIcon?: string;
-    // El subtítulo NOMBRA el día que toca, así que puede llevar a cambiarlo.
-    // Solo en ese estado: los otros subtítulos de la hero dicen otra cosa
-    // ("Pulsa para compartir resultados", "Pulsa para cambiar la rutina") y
-    // hacerlos abrir el selector de día contradiría su propio texto.
-    subtitleIsDay?: boolean;
-  } => {
+  // Lo que dice la tarjeta principal según la situación de la rutina y del día.
+  // El título es siempre lo que se lee primero (el día, el resultado) y el
+  // botón, lo que hace tocarla.
+  const getHeroState = (): Pick<
+    HeroCardProps,
+    'eyebrow' | 'title' | 'subtitle' | 'progress' | 'cta' | 'secondary' | 'art'
+  > => {
     if (hasNoRoutines) {
       return {
-        variant: 'add',
-        icon: 'plus-thick',
+        eyebrow: t('Empezamos'),
         title: t('Añade una rutina'),
+        cta: { icon: 'plus', label: t('Crear rutina') },
       };
     }
     if (isRoutineOld && !isDisplayedRoutineActive) {
       return {
-        variant: 'closed',
-        icon: 'lock-outline',
-        title: t('Rutina cerrada'),
-        subtitle: t('Pulsa para cambiar la rutina'),
+        eyebrow: t('Rutina cerrada'),
+        title: displayedRoutine?.name ?? t('Rutina cerrada'),
+        cta: { icon: 'arrow-right', label: t('Cambiar de rutina') },
       };
     }
+
+    const weekTotal = activeDays.length;
+    const weekProgress = (done: number) => ({
+      done,
+      total: weekTotal,
+      label: t('{n} de {total} días esta semana', {
+        n: done,
+        total: weekTotal,
+      }),
+    });
+    const dayArt =
+      (day?: WorkoutDay): HeroCardProps['art'] =>
+      (size, color) => (
+        <DayAccentIcon
+          emoji={day?.emoji}
+          name={day?.name}
+          size={size}
+          color={color}
+        />
+      );
+    const dayLabel = (day: WorkoutDay) => `${t('Día')} ${day.dayNumber}`;
+
     if (isCurrentWeekCompletedToday) {
       return {
-        variant: 'week-completed',
-        icon: 'trophy-variant',
+        eyebrow: `${t('Semana')} ${currentWeekBlock}`,
         title: t('¡Semana completada!'),
-        subtitle: t('Pulsa para compartir resultados'),
+        progress: weekProgress(weekTotal),
+        cta: { icon: 'share-variant', label: t('Compartir resultados') },
+        art: (size, color) => (
+          <MaterialCommunityIcons
+            name="trophy-variant"
+            size={size}
+            color={color}
+          />
+        ),
       };
     }
     if (todayWorkoutStatus === 'in-progress') {
-      // El día que se está entrenando, igual que cuando aún no se ha empezado:
-      // es lo que la hero abre al tocarla. Sin "Cambiar": ya hay datos metidos
-      // en este día, así que cambiarlo no es una opción (se elige otro desde
+      // Sin "Cambiar": ya hay datos metidos en este día (se elige otro desde
       // "Elige la sesión", no desde aquí).
-      const inProgressDay = todayLog ? getDay(todayLog.dayId) : undefined;
+      const day = todayLog ? getDay(todayLog.dayId) : undefined;
       return {
-        variant: 'start',
-        icon: 'weight-lifter',
-        title: t('Continúa tu entrenamiento'),
-        subtitle: inProgressDay
-          ? `${t('Día')} ${inProgressDay.dayNumber} · ${getDisplayDayName(
-              inProgressDay.name
-            )}`
-          : undefined,
+        eyebrow: day ? `${t('En curso')} · ${dayLabel(day)}` : t('En curso'),
+        title: day
+          ? getDisplayDayName(day.name)
+          : t('Continúa tu entrenamiento'),
+        progress: weekProgress(Math.max(weekState.trained.size - 1, 0)),
+        cta: { icon: 'arrow-right', label: t('Continuar') },
+        art: dayArt(day),
       };
     }
     if (todayWorkoutStatus === 'completed') {
@@ -814,8 +830,8 @@ export function HomeScreen({
       // su tarjeta del historial), o "Sin mejora" si no se ha mejorado. La
       // primera vez con este día no hay con qué comparar: "Sin mejora" ahí
       // castigaba un entreno que solo marca la referencia. En descarga no se
-      // compara. Es la recompensa del momento y dice qué hay detrás del toque
-      // (abre el registro de hoy).
+      // compara. Es la recompensa del momento.
+      const day = todayLog ? getDay(todayLog.dayId) : undefined;
       const isDeload = !!todayLog?.isDeload;
       const isFirstTime =
         !!todayLog && !isDeload && !getPreviousFilledLogForSameDay(todayLog);
@@ -827,39 +843,46 @@ export function HomeScreen({
       const percentText = (improvement?.percent ?? 0).toFixed(1);
       const improved = !!improvement?.isImproved && Number(percentText) > 0;
       return {
-        variant: 'completed',
-        icon: 'check-bold',
-        title: t('Entrenamiento completado'),
-        subtitle: improved
-          ? t('{n} % de mejora', {
-              n: localizeDecimals(percentText),
-            })
+        eyebrow: day
+          ? `${t('Hecho')} · ${getDisplayDayName(day.name)}`
+          : t('Hecho'),
+        title: improved
+          ? `+${localizeDecimals(percentText)} %`
           : isDeload
           ? t('Semana de descarga')
           : isFirstTime
           ? t('Tu punto de partida')
-          : t('Sin mejora'),
-        subtitleIcon: improved ? 'arrow-up-bold' : undefined,
+          : t('Entrenamiento completado'),
+        subtitle: improved ? t('mejor que la vez anterior') : undefined,
+        progress: weekProgress(weekState.trained.size),
+        cta: { icon: 'arrow-right', label: t('Ver el entreno') },
+        art: dayArt(day),
       };
     }
+    if (!suggestedDay) {
+      return {
+        title: t('Empezar entrenamiento'),
+        cta: { icon: 'arrow-right', label: t('Empezar') },
+      };
+    }
+    // Qué día toca: lo nombra y lleva directa a él.
     return {
-      variant: 'start',
-      icon: 'weight-lifter',
-      title: t('Empezar entrenamiento'),
-      // Qué día toca. Antes la hero no lo decía y mandaba a "Elige la sesión" a
-      // responderlo de memoria; ahora lo nombra y lleva directa a él.
-      subtitle: suggestedDay
-        ? `${t('Día')} ${suggestedDay.dayNumber} · ${getDisplayDayName(
-            suggestedDay.name
-          )}`
+      eyebrow: `${t('Te toca')} · ${dayLabel(suggestedDay)}`,
+      title: getDisplayDayName(suggestedDay.name),
+      progress: weekProgress(weekState.trained.size),
+      cta: { icon: 'arrow-right', label: t('Empezar') },
+      secondary: onOpenDaySelector
+        ? {
+            icon: 'swap-horizontal',
+            label: t('Cambiar'),
+            accessibilityLabel: t('Elegir otro día'),
+            onPress: onOpenDaySelector,
+          }
         : undefined,
-      subtitleIsDay: !!suggestedDay,
+      art: dayArt(suggestedDay),
     };
   };
   const hero = getHeroState();
-  // Elegir otro día cuelga del subtítulo de la hero, y solo cuando ese
-  // subtítulo es el nombre del día que toca.
-  const canPickAnotherDay = !!hero.subtitleIsDay && !!onOpenDaySelector;
 
   // Racha de semanas completas (la semana en curso no la rompe) y días
   // entrenados en ella. Ocupa en la tarjeta de progreso el sitio de las cifras
@@ -875,7 +898,7 @@ export function HomeScreen({
   // de día del log contra la de hoy (ambas locales, `logDateKey`/`useToday`).
   // Antes los logs sin `date` se comparaban por su fecha FORMATEADA, así que
   // convivían dos criterios y de madrugada podían no coincidir: la tarjeta se
-  // marcaba como de hoy (con su ⋯ y su borde dorado) mientras la hero ya lo
+  // marcaba como de hoy (con su ⋯ y su tinte) mientras la hero ya lo
   // contaba como de ayer. Y es la marca que decide si tocarla EDITA el entreno.
   // El de anoche que sigue en curso (`useCurrentWorkout`) también cuenta.
   const isLogFromToday = (log: WorkoutLog): boolean =>
@@ -954,17 +977,8 @@ export function HomeScreen({
           // nuevo, y la hero sola no decía qué hace la app ni que la rutina se
           // puede traer de la Comunidad. Desaparece con la primera rutina.
           <>
-            <HeroCard
-              variant={hero.variant}
-              icon={hero.icon}
-              title={hero.title}
-              titleIcon={hero.titleIcon}
-              subtitle={hero.subtitle}
-              subtitleIcon={hero.subtitleIcon}
-              onPress={handleStartPress}
-            />
+            <HeroCard {...hero} onPress={handleStartPress} />
             <View style={styles.firstStepsCard}>
-              <GradientFill accent={theme.colors.accentLine} />
               <Text style={styles.firstStepsTitle}>{t('Primeros pasos')}</Text>
               {[
                 {
@@ -1015,21 +1029,7 @@ export function HomeScreen({
           // quedaba en la de empezar: los retos no se veían justo al decidir
           // entrenar. Las cifras de volumen viven en la tarjeta de progreso.
           <>
-            <HeroCard
-              variant={hero.variant}
-              icon={hero.icon}
-              title={hero.title}
-              titleIcon={hero.titleIcon}
-              subtitle={hero.subtitle}
-              subtitleIcon={hero.subtitleIcon}
-              onPress={handleStartPress}
-              // El subtítulo nombra el día que toca (tocar la tarjeta entra en
-              // él); su botón "Cambiar" abre "Elige la sesión" para coger otro.
-              onSubtitlePress={
-                canPickAnotherDay ? onOpenDaySelector : undefined
-              }
-              subtitleAccessibilityLabel={t('Elegir otro día')}
-            />
+            <HeroCard {...hero} onPress={handleStartPress} />
             <ChallengesStrip
               challenges={heroChallenges}
               onPress={() => setShowChallenges(true)}
@@ -1226,10 +1226,7 @@ export function HomeScreen({
                   // lo anima <Collapsible/> por su propia altura.
                   <View key={block} style={styles.weekBlock}>
                     <Pressable
-                      style={[
-                        styles.weekHeaderButton,
-                        { borderColor: weekAccent },
-                      ]}
+                      style={styles.weekHeaderButton}
                       onPress={() => {
                         // Sin LayoutAnimation: dentro del ScrollView anidado no
                         // refluía bien y las cabeceras tapaban los días. Render
@@ -1276,120 +1273,127 @@ export function HomeScreen({
                         .filter(Boolean)
                         .join(', ')}
                     >
-                      <GradientFill accent={weekAccent} />
+                      <CardTint accent={weekAccent} />
 
-                      <View style={styles.weekTitleRow}>
-                        <Text
-                          style={[
-                            styles.weekTitle,
-                            { color: theme.colors.white },
-                          ]}
-                          // Comparte fila con el % y los días de la semana: con
-                          // la letra del sistema grande se montaban.
-                          maxFontSizeMultiplier={1.15}
-                        >
-                          {t('Semana')} {block}
-                        </Text>
-                        {isDeloadWeek && (
-                          <Text style={styles.deloadLabel}>
-                            {t('Descarga')}
+                      <View style={styles.weekHeaderTop}>
+                        <View style={styles.weekTitleRow}>
+                          <Text
+                            style={[
+                              styles.weekTitle,
+                              { color: theme.colors.white },
+                            ]}
+                            // Comparte fila con el % y los días de la semana: con
+                            // la letra del sistema grande se montaban.
+                            maxFontSizeMultiplier={1.15}
+                          >
+                            {t('Semana')} {block}
                           </Text>
-                        )}
-                        {!isDeloadWeek && !!weekImprovement && (
-                          <TrendDelta
-                            value={weekImprovement.percent}
-                            improved={weekImprovement.isImproved}
-                          />
-                        )}
-                      </View>
-                      <View style={styles.weekMetaRow}>
-                        {/* La cabecera colapsada muestra solo lo esencial (días +
+                          {isDeloadWeek && (
+                            <Text style={styles.deloadLabel}>
+                              {t('Descarga')}
+                            </Text>
+                          )}
+                          {!isDeloadWeek && !!weekImprovement && (
+                            <TrendDelta
+                              value={weekImprovement.percent}
+                              improved={weekImprovement.isImproved}
+                            />
+                          )}
+                        </View>
+                        <View style={styles.weekMetaRow}>
+                          {/* La cabecera colapsada muestra solo lo esencial (días +
                             chevron). Descarga y "ver hitos" bajan al cuerpo
                             desplegado (weekActionsRow), donde caben como botones
                             etiquetados en vez de iconos sueltos junto al chevron. */}
-                        {/* Semana en curso: los días de la rutina dibujados, no
+                          {/* Semana en curso: los días de la rutina dibujados, no
                             "2 de 4 días". Encendido en verde lo hecho, con aro
                             dorado el que toca y apagado lo que falta: responde
                             "¿qué me queda?" sin abrir nada. La misma fila que
                             la cabecera de Elige la sesión. Con más de seis
                             días no caben junto al título y vuelve el texto. */}
-                        {isCurrentWeek &&
-                        activeDays.length > 0 &&
-                        activeDays.length <= 6 ? (
-                          <WeekDaysRow
-                            style={styles.weekDaysRow}
-                            days={activeDays}
-                            doneDayIds={
-                              new Set(weekLogs.map((l: WorkoutLog) => l.dayId))
-                            }
-                            // El aro dorado marca el día que TOCA INSERTAR.
-                            // Mientras hoy esté a medias o ya completado,
-                            // seguimos "dentro" de ese día: nadie se lleva el
-                            // dorado hasta que hoy vuelva a estar sin empezar.
-                            nextDayId={
-                              todayWorkoutStatus === 'none'
-                                ? suggestedDay?.id
-                                : undefined
-                            }
-                            // El día de HOY a medias no se enciende entero: se
-                            // va llenando con los ejercicios completados. Solo
-                            // se cierra al completarlos (o al pasar el día).
-                            inProgress={
-                              todayInProgress && todayLog
-                                ? {
-                                    dayId: todayLog.dayId,
-                                    progress: todayExerciseProgress ?? 0,
-                                  }
-                                : undefined
-                            }
-                            accessibilityLabel={t('{n} de {total} días', {
-                              n: weekLogs.length,
-                              total: activeDays.length,
-                            })}
-                          />
-                        ) : isCurrentWeek && activeDays.length > 0 ? (
-                          <Text style={styles.weekHeaderMeta}>
-                            {t('{n} de {total} días', {
-                              n: weekLogs.length,
-                              total: activeDays.length,
-                            })}
-                          </Text>
-                        ) : (
-                          /* Semana cerrada: el veredicto, no el recuento. Un
+                          {isCurrentWeek && activeDays.length > 0 ? (
+                            <Text style={styles.weekHeaderMeta}>
+                              {t('{n} de {total} días', {
+                                n: weekLogs.length,
+                                total: activeDays.length,
+                              })}
+                            </Text>
+                          ) : (
+                            /* Semana cerrada: el veredicto, no el recuento. Un
                              check verde si se hicieron todos los días de la
                              rutina y un aviso gris si faltó alguno (al
                              desplegar se ve cuál). Antes ponía "4 días", que
                              no decía si eran todos los que tocaban. */
+                            <MaterialCommunityIcons
+                              name={
+                                weekCompleted
+                                  ? 'check-circle'
+                                  : 'alert-circle-outline'
+                              }
+                              size={20}
+                              color={
+                                weekCompleted
+                                  ? theme.colors.success
+                                  : theme.colors.textSecondary
+                              }
+                              accessibilityLabel={
+                                weekCompleted
+                                  ? t('Semana completa: {n} días', {
+                                      n: weekLogs.length,
+                                    })
+                                  : t(
+                                      'Semana incompleta: {n} de {total} días',
+                                      {
+                                        n: weekLogs.length,
+                                        total: activeDays.length,
+                                      }
+                                    )
+                              }
+                            />
+                          )}
                           <MaterialCommunityIcons
-                            name={
-                              weekCompleted
-                                ? 'check-circle'
-                                : 'alert-circle-outline'
-                            }
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'}
                             size={20}
-                            color={
-                              weekCompleted
-                                ? theme.colors.success
-                                : theme.colors.textSecondary
-                            }
-                            accessibilityLabel={
-                              weekCompleted
-                                ? t('Semana completa: {n} días', {
-                                    n: weekLogs.length,
-                                  })
-                                : t('Semana incompleta: {n} de {total} días', {
-                                    n: weekLogs.length,
-                                    total: activeDays.length,
-                                  })
-                            }
+                            color={theme.colors.textSecondary}
                           />
-                        )}
-                        <MaterialCommunityIcons
-                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                          size={20}
-                          color={theme.colors.textSecondary}
-                        />
+                        </View>
                       </View>
+                      {/* Semana en curso: los días de la rutina dibujados, en su
+                          renglón. Encendido en oro lo hecho, con aro el que toca y
+                          apagado lo que falta: responde "¿qué me queda?" sin abrir
+                          nada. La misma fila que la cabecera de Elige la sesión. */}
+                      {isCurrentWeek && activeDays.length > 0 && (
+                        <WeekDaysRow
+                          days={activeDays}
+                          doneDayIds={
+                            new Set(weekLogs.map((l: WorkoutLog) => l.dayId))
+                          }
+                          // El aro dorado marca el día que TOCA INSERTAR.
+                          // Mientras hoy esté a medias o ya completado,
+                          // seguimos "dentro" de ese día: nadie se lleva el
+                          // dorado hasta que hoy vuelva a estar sin empezar.
+                          nextDayId={
+                            todayWorkoutStatus === 'none'
+                              ? suggestedDay?.id
+                              : undefined
+                          }
+                          // El día de HOY a medias no se enciende entero: se
+                          // va llenando con los ejercicios completados. Solo
+                          // se cierra al completarlos (o al pasar el día).
+                          inProgress={
+                            todayInProgress && todayLog
+                              ? {
+                                  dayId: todayLog.dayId,
+                                  progress: todayExerciseProgress ?? 0,
+                                }
+                              : undefined
+                          }
+                          accessibilityLabel={t('{n} de {total} días', {
+                            n: weekLogs.length,
+                            total: activeDays.length,
+                          })}
+                        />
+                      )}
                     </Pressable>
 
                     <Collapsible open={isExpanded}>
@@ -1500,13 +1504,11 @@ export function HomeScreen({
                             >
                               <View style={styles.historyLogHeader}>
                                 <View style={styles.historyLogLeft}>
-                                  <View style={styles.historyLogAccent}>
-                                    <DayAccentIcon
-                                      emoji={day.emoji}
-                                      name={day.name}
-                                      size={36}
-                                    />
-                                  </View>
+                                  <DayIconTile
+                                    emoji={day.emoji}
+                                    name={day.name}
+                                    state="next"
+                                  />
                                   <View style={styles.historyLogInfo}>
                                     <Text
                                       style={styles.historyLogDayName}
@@ -1563,19 +1565,12 @@ export function HomeScreen({
                             >
                               <View style={styles.historyLogHeader}>
                                 <View style={styles.historyLogLeft}>
-                                  <View
-                                    style={[
-                                      styles.historyLogAccent,
-                                      styles.historyLogAccentMissing,
-                                    ]}
-                                  >
-                                    <DayAccentIcon
-                                      emoji={day.emoji}
-                                      name={day.name}
-                                      size={36}
-                                      color={theme.colors.textMuted}
-                                    />
-                                  </View>
+                                  <DayIconTile
+                                    emoji={day.emoji}
+                                    name={day.name}
+                                    state="muted"
+                                    style={styles.historyLogAccentMissing}
+                                  />
                                   <View style={styles.historyLogInfo}>
                                     <Text
                                       style={[
@@ -1857,7 +1852,7 @@ const makeStyles = () =>
       height: 24,
       alignSelf: 'flex-start',
     },
-    // Solo márgenes: la piel de la tarjeta (borde, degradado, paddings y el
+    // Solo márgenes: la piel de la tarjeta (fondo, paddings y el
     // centrado de la gráfica) vive en `ChartCard`, compartida con Cardio.
     // Sin marginTop propio: la separa de los retos el marginBottom de la tira
     // (md), el mismo que separa los retos de la hero. Antes sumaba un xs y el
@@ -1876,13 +1871,13 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
     firstStepsTitle: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     firstStepRow: {
@@ -1900,7 +1895,7 @@ const makeStyles = () =>
     },
     firstStepNumberText: {
       fontSize: 12,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.onGold,
     },
     firstStepText: {
@@ -1928,7 +1923,7 @@ const makeStyles = () =>
       width: 104,
       marginLeft: 12,
       fontSize: 11,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
       lineHeight: 14,
       textAlign: 'right',
@@ -1946,19 +1941,22 @@ const makeStyles = () =>
       marginBottom: 10,
     },
     weekHeaderButton: {
-      paddingVertical: 14,
-      paddingHorizontal: 14,
-      minHeight: 52,
-      borderRadius: theme.borderRadius.sm,
+      paddingVertical: 16,
+      paddingHorizontal: 16,
+      minHeight: 60,
+      justifyContent: 'center',
+      gap: 14,
+      borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
-      borderLeftWidth: 5,
-      borderColor: theme.colors.primaryLine,
       overflow: 'hidden',
+      ...theme.shadow.soft,
+    },
+    // Título, tendencia y galón; los días de la semana van en su renglón.
+    weekHeaderTop: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
       gap: 8,
-      ...theme.shadow.soft,
     },
     weekTitleRow: {
       flexDirection: 'row',
@@ -1972,7 +1970,7 @@ const makeStyles = () =>
     // "Descarga" en azul en el hueco del %, para una semana de deload.
     deloadLabel: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.emoji_blue,
       backgroundColor: theme.colors.emoji_blueMuted,
       paddingHorizontal: 10,
@@ -1981,14 +1979,10 @@ const makeStyles = () =>
       overflow: 'hidden',
       lineHeight: 18,
     },
-    // Los días de la semana en curso, uno por disco pequeño.
-    weekDaysRow: {
-      marginRight: 2,
-    },
     weekHeaderMeta: {
       fontSize: 14,
       color: theme.colors.textSecondary,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 16,
     },
     weekAchievementButtonPressed: {
@@ -2009,23 +2003,23 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
+      minHeight: 44,
       paddingVertical: 10,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
+      borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.surface,
     },
     weekActionDeload: {
-      borderColor: theme.colors.emoji_blue,
+      backgroundColor: theme.colors.emoji_blueMuted,
     },
     weekActionDeloadActive: {
       backgroundColor: theme.colors.emoji_blueMuted,
     },
     weekActionAchievement: {
-      borderColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryMuted,
     },
     weekActionText: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     // Padding vertical menor que el horizontal y SIN `minHeight`: dentro solo
     // hay un icono de 36 y dos renglones, así que el alto lo fijaba el mínimo y
@@ -2039,7 +2033,7 @@ const makeStyles = () =>
       paddingHorizontal: theme.spacing.md,
       marginTop: 10,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       // Explícito: el hueco (a trazos) pasa a sesión al entrenarlo, y Android
       // no quita el trazo solo.
       borderStyle: 'solid',
@@ -2061,13 +2055,10 @@ const makeStyles = () =>
       shadowOpacity: 0,
       elevation: 0,
     },
-    // El día que toca, sin empezar: la caja del hueco (a trazos, sin sombra)
-    // pero en oro, el color de "lo siguiente" (como el aro de la cabecera).
+    // El día que toca, sin empezar: teñido de oro, el color de "lo siguiente"
+    // (como el aro de la cabecera).
     historyLogCardUpNext: {
       backgroundColor: theme.colors.primaryMuted,
-      borderStyle: 'dashed',
-      borderWidth: 2,
-      borderColor: theme.colors.primaryLine,
       shadowOpacity: 0,
       elevation: 0,
     },
@@ -2076,7 +2067,7 @@ const makeStyles = () =>
       color: theme.colors.primary,
       marginTop: 2,
       lineHeight: 16,
-      fontWeight: '700',
+      fontWeight: '600',
     },
     historyLogStart: {
       flexDirection: 'row',
@@ -2086,7 +2077,7 @@ const makeStyles = () =>
     historyLogStartText: {
       color: theme.colors.primary,
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
     },
     historyLogAccentMissing: {
       opacity: 0.55,
@@ -2099,7 +2090,7 @@ const makeStyles = () =>
       color: theme.colors.textMuted,
       marginTop: 2,
       lineHeight: 16,
-      fontWeight: '600',
+      fontWeight: '500',
     },
     historyLogHeader: {
       flexDirection: 'row',
@@ -2111,10 +2102,6 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'center',
       flex: 1,
-    },
-    historyLogAccent: {
-      marginLeft: -4,
-      marginRight: 12,
     },
     historyLogInfo: {
       flex: 1,

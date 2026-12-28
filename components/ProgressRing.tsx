@@ -30,7 +30,7 @@ export function ProgressRing({
   progress,
   size,
   strokeWidth = 8,
-  color = theme.colors.accentLine,
+  color = theme.colors.text,
   children,
 }: ProgressRingProps) {
   const clamped = Math.min(1, Math.max(0, progress));

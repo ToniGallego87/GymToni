@@ -1,11 +1,12 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 
 interface SectionLegendProps {
   /**
-   * Nombre de la sección ("Historial"), en versalitas. Se omite cuando algo
+   * Nombre de la sección ("Historial"), como titular. Se omite cuando algo
    * justo encima ya dice dónde estás —una pestaña activa, por ejemplo—: ahí
    * repetirlo es eco, y lo que aporta la línea es el `hint`.
    */
@@ -39,8 +40,8 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'baseline',
       justifyContent: 'space-between',
-      marginBottom: 8,
-      paddingHorizontal: 2,
+      marginBottom: 10,
+      paddingHorizontal: 4,
     },
     // Con un control a la derecha la línea se alinea al centro: la línea base
     // de un botón con icono no es la de un texto.
@@ -49,16 +50,16 @@ const makeStyles = () =>
       marginBottom: 0,
     },
     title: {
-      fontSize: 13,
-      fontWeight: '800',
-      color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
+      fontSize: 20,
+      fontWeight: '700',
+      lineHeight: 26,
+      letterSpacing: -0.3,
+      color: theme.colors.text,
     },
     hint: {
       flexShrink: 1,
       fontSize: 12,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textMuted,
     },
   });

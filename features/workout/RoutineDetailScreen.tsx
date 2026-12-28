@@ -2,9 +2,9 @@ import { subscribeTheme } from '@lib/themeStore';
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
-import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import Animated from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import {
   Button,
   ConfirmModal,
   DayAccentIcon,
+  DayIconTile,
   DayBlockActions,
   ExerciseEditorModal,
   ExerciseTileGrid,
@@ -23,7 +24,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   GymIconGrid,
   resolveDayIcon,
   RoutineIntensityPill,
@@ -98,11 +99,6 @@ import {
 // a veces como fantasma: la tarjeta crecía vacía y las filas de abajo se
 // pintaban encima. Sin salida animada el bloque encoge con su transición de
 // layout y el contenido aparece con el fundido de entrada.
-
-// Sombreado del "peldaño" del pliegue al pie de la tarjeta (mismos cortes que en
-// ExerciseInputField): intenso en el borde inferior y desvanecido hacia el
-// centro, para que la barra se lea como un escalón tallado y no como un botón.
-const STEP_SHADE_STOPS = [0, 0.35, 0.72, 1] as const;
 
 interface RoutineDetailScreenProps {
   routine: WorkoutRoutine;
@@ -277,8 +273,11 @@ export function RoutineDetailScreen({
     ? state.selectedRoutineId
     : state.activeRoutineId;
   const isOnHome = currentRoutine.id === homeRoutineId;
+  // La que entrenas ya es la de Inicio: solo se dice cuando no coinciden.
   const statusSubtitle = `${
-    isOnHome ? `${statusLabel} · ${t('En Inicio')}` : statusLabel
+    isOnHome && status !== 'active'
+      ? `${statusLabel} · ${t('En Inicio')}`
+      : statusLabel
   } · ${daysCount === 1 ? t('1 día') : t('{n} días', { n: daysCount })}`;
 
   // Filas de un día: el borrador si lo hay, y si no el plan tal cual.
@@ -797,13 +796,9 @@ export function RoutineDetailScreen({
         key={day.id}
         // Dentro de la lista arrastrable la fila ya se anima sola.
         layout={dragHandle ? undefined : layoutTransition}
-        style={[
-          styles.dayBlock,
-          !!dragHandle && styles.dayBlockSortable,
-          { borderColor: accent },
-        ]}
+        style={[styles.dayBlock, !!dragHandle && styles.dayBlockSortable]}
       >
-        <GradientFill accent={accent} />
+        <CardTint accent={accent} />
         <View
           style={[
             styles.dayHeader,
@@ -829,9 +824,7 @@ export function RoutineDetailScreen({
             accessibilityLabel={expanded ? t('Plegar día') : t('Desplegar día')}
             accessibilityState={{ expanded }}
           >
-            <View style={styles.dayIconButton}>
-              <DayAccentIcon emoji={day.emoji} name={day.name} size={32} />
-            </View>
+            <DayIconTile emoji={day.emoji} name={day.name} />
             <View style={styles.dayTitleWrap}>
               {/* El número del día baja a ceja: es la referencia, no el
                     titular. Antes iba en una píldora dorada que pesaba más
@@ -874,7 +867,7 @@ export function RoutineDetailScreen({
             <MaterialCommunityIcons
               name={expanded ? 'chevron-up' : 'chevron-down'}
               size={22}
-              color={accent}
+              color={theme.colors.textSecondary}
             />
           </Pressable>
           {isEditing && canEdit && (
@@ -1004,18 +997,10 @@ export function RoutineDetailScreen({
             accessibilityRole="button"
             accessibilityLabel={expanded ? t('Plegar día') : t('Desplegar día')}
           >
-            <LinearGradient
-              colors={theme.gradients.heroStep}
-              locations={STEP_SHADE_STOPS}
-              start={{ x: 0, y: 1 }}
-              end={{ x: 0, y: 0 }}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
             <MaterialCommunityIcons
               name="chevron-up"
               size={24}
-              color={accent}
+              color={theme.colors.textSecondary}
             />
           </Pressable>
         )}
@@ -1052,7 +1037,6 @@ export function RoutineDetailScreen({
           onPress={handleOpenInfoModal}
           disabled={!showsEditableName}
         >
-          <GradientFill accent={theme.colors.primaryLine} />
           <View style={styles.infoHead}>
             <Text style={styles.infoName}>{currentRoutine.name}</Text>
             {showsEditableName && (
@@ -1776,7 +1760,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.lg,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginBottom: 16,
       overflow: 'hidden',
@@ -1799,15 +1783,14 @@ const makeStyles = () =>
       paddingVertical: 8,
       paddingHorizontal: 4,
       borderRadius: theme.borderRadius.md,
-      backgroundColor: theme.colors.background,
+      backgroundColor: theme.colors.inputBg,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     infoStatValue: {
       fontSize: 22,
       lineHeight: 30,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
@@ -1819,7 +1802,7 @@ const makeStyles = () =>
     infoStatLabel: {
       textAlign: 'center',
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     // Enviar y visibilidad: dos botones iguales con icono y rótulo. Neutros;
@@ -1837,9 +1820,9 @@ const makeStyles = () =>
       justifyContent: 'center',
       gap: 8,
       borderRadius: theme.borderRadius.pill,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     infoActionOn: {
       backgroundColor: theme.colors.primaryFill,
@@ -1847,7 +1830,7 @@ const makeStyles = () =>
     },
     infoActionText: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
     },
     infoActionTextOn: {
@@ -1871,7 +1854,6 @@ const makeStyles = () =>
       flex: 1,
       fontSize: 26,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.text,
       lineHeight: 36,
     },
@@ -1881,9 +1863,9 @@ const makeStyles = () =>
       borderRadius: 17,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.surfaceAlt,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     // Editable = oro vivo con tinta oscura; bloqueada se queda neutra (candado).
     infoEditChipEditable: {
@@ -1940,16 +1922,16 @@ const makeStyles = () =>
       paddingVertical: 12,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.primaryMuted,
     },
     dayActionChipDisabled: {
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       opacity: 0.5,
     },
     dayActionText: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       lineHeight: 18,
     },
@@ -1957,6 +1939,7 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
     },
     archivedBlock: {
+      backgroundColor: theme.colors.surface,
       gap: 8,
       marginBottom: 12,
       padding: theme.spacing.md,
@@ -1972,7 +1955,7 @@ const makeStyles = () =>
     },
     archivedTitle: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.textSecondary,
     },
     archivedHint: {
@@ -1988,7 +1971,7 @@ const makeStyles = () =>
     archivedName: {
       flex: 1,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     archivedRestore: {
@@ -1999,14 +1982,13 @@ const makeStyles = () =>
       paddingVertical: 8,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.primaryMuted,
     },
     dayBlock: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderLeftWidth: 4,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginBottom: 12,
       overflow: 'hidden',
@@ -2028,7 +2010,7 @@ const makeStyles = () =>
     // titular: mismo peso visual que el "4x8" de la lista de ejercicios.
     dayCount: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
@@ -2044,10 +2026,6 @@ const makeStyles = () =>
       gap: 4,
       alignSelf: 'stretch',
     },
-    dayIconButton: {
-      marginRight: 10,
-      paddingTop: 2,
-    },
     dayTitleWrap: {
       flex: 1,
       minWidth: 0,
@@ -2055,17 +2033,14 @@ const makeStyles = () =>
     // "Día 3" como ceja: es la referencia, no el titular. Antes era una píldora
     // dorada que pesaba más que los propios ejercicios del día.
     dayEyebrow: {
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textMuted,
-      lineHeight: 14,
+      lineHeight: 17,
     },
     dayName: {
       fontSize: 20,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.3,
       color: theme.colors.text,
       lineHeight: 28,
     },
@@ -2099,13 +2074,13 @@ const makeStyles = () =>
     fieldLabel: {
       marginTop: 12,
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       marginBottom: 8,
     },
     fieldInput: {
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.sm,
       paddingHorizontal: 12,
       paddingVertical: 10,
@@ -2132,7 +2107,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginTop: theme.spacing.md,
     },
@@ -2141,7 +2116,7 @@ const makeStyles = () =>
     },
     settingRowLabel: {
       fontSize: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 20,
     },

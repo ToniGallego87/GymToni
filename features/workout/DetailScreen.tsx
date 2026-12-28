@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, View, Text, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import { Text } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -13,7 +14,7 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   StretchScrollView,
   Toast,
   TopBarActionButton,
@@ -491,7 +492,7 @@ export function DetailScreen({
                   isCardioTotal && styles.summaryCardTotal,
                 ]}
               >
-                {!isCardioTotal && <GradientFill accent={dayAccent} />}
+                {!isCardioTotal && <CardTint accent={dayAccent} />}
                 {summaryItems.map((item) => (
                   <View key={item.key} style={styles.summaryItem}>
                     {item.improvement ? (
@@ -534,7 +535,7 @@ export function DetailScreen({
                 <MaterialCommunityIcons
                   name="note-text-outline"
                   size={16}
-                  color={dayAccent}
+                  color={theme.colors.textSecondary}
                 />
                 <Text style={styles.sessionNoteText}>{log.notes.trim()}</Text>
               </View>
@@ -639,7 +640,7 @@ export function DetailScreen({
                       key={`${discipline.type}-${incline}-${index}`}
                       style={styles.cardioBox}
                     >
-                      <GradientFill accent={dayAccent} />
+                      <CardTint accent={dayAccent} />
                       <View style={styles.cardioBody}>
                         <MaterialCommunityIcons
                           name={
@@ -651,11 +652,11 @@ export function DetailScreen({
                             >['name']
                           }
                           size={44}
-                          color={theme.colors.primary}
+                          color={theme.colors.cardio}
                         />
                         <View style={styles.cardioContent}>
                           <Text style={styles.cardioLabel}>
-                            {discipline.type.toUpperCase()}
+                            {discipline.type}
                           </Text>
                           <View style={styles.cardioStatsRow}>
                             {discipline.totalMinutes > 0 && (
@@ -732,18 +733,26 @@ export function DetailScreen({
               : 'run-fast'
             : undefined
         }
+        tone={isCardioOnlyLog(log) ? 'cardio' : 'strength'}
+        iconElement={
+          isCardioOnlyLog(log) ? undefined : (
+            <DayAccentIcon
+              emoji={day.emoji}
+              name={day.name}
+              size={30}
+              color={theme.colors.primary}
+            />
+          )
+        }
         titleElement={
           isCardioOnlyLog(log) ? undefined : (
-            <View style={styles.topBarTitleRow}>
-              <DayAccentIcon emoji={day.emoji} name={day.name} size={24} />
-              <FitText
-                key={day.name}
-                style={styles.topBarTitleText}
-                minFontSize={12}
-              >
-                {getDisplayDayName(day.name)}
-              </FitText>
-            </View>
+            <FitText
+              key={day.name}
+              style={styles.topBarTitleText}
+              minFontSize={12}
+            >
+              {getDisplayDayName(day.name)}
+            </FitText>
           )
         }
         subtitle={
@@ -845,17 +854,13 @@ const makeStyles = () =>
       flex: 1,
       backgroundColor: theme.colors.background,
     },
-    topBarTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
     topBarTitleText: {
       flexShrink: 1,
-      fontSize: 20,
-      fontWeight: '800',
+      fontSize: 21,
+      fontWeight: '700',
+      letterSpacing: -0.3,
       color: theme.colors.text,
-      lineHeight: 24,
+      lineHeight: 26,
     },
     scrollView: {
       flex: 1,
@@ -883,13 +888,13 @@ const makeStyles = () =>
     },
     deloadBannerText: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0.3,
       color: theme.colors.emoji_blue,
       lineHeight: 16,
     },
     // Nota de la sesión: lo que el usuario apuntó del día entero. Tarjeta
-    // sobria (sin degradado) para que no compita con la tira de resumen.
+    // sobria (sin teñir) para que no compita con la tira de resumen.
     sessionNote: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -898,7 +903,7 @@ const makeStyles = () =>
       padding: 12,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     sessionNoteText: {
@@ -906,16 +911,15 @@ const makeStyles = () =>
       fontSize: 14,
       lineHeight: 19,
       color: theme.colors.textSecondary,
-      fontStyle: 'italic',
     },
     // Tira-resumen de la sesión: responde "¿cómo fue?" de un vistazo.
     summaryCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingVertical: theme.spacing.md,
       paddingHorizontal: theme.spacing.sm,
       marginBottom: 10,
@@ -939,7 +943,6 @@ const makeStyles = () =>
     summaryValue: {
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 31,
     },
@@ -949,20 +952,18 @@ const makeStyles = () =>
     },
     summaryLabel: {
       marginTop: 2,
-      fontSize: 12,
-      fontWeight: '700',
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textMuted,
-      lineHeight: 15,
+      lineHeight: 17,
     },
     cardioBox: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       padding: theme.spacing.md,
       marginVertical: 8,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
       ...theme.shadow.soft,
     },
@@ -982,15 +983,13 @@ const makeStyles = () =>
     // números de 22 que tenía debajo).
     cardioLabel: {
       fontSize: 16,
-      fontWeight: '800',
-      letterSpacing: 0.6,
+      fontWeight: '600',
       color: theme.colors.text,
       marginBottom: 6,
-      textTransform: 'uppercase',
       lineHeight: 20,
     },
     // Cuadrícula valor+unidad: mismo peso de dato que la tira-resumen de fuerza
-    // (número display grande + unidad pequeña en versalitas). Con las kcal son
+    // (número display grande + unidad pequeña). Con las kcal son
     // cuatro celdas: en pantallas estrechas rompen a dos filas.
     cardioStatsRow: {
       flexDirection: 'row',
@@ -1005,18 +1004,15 @@ const makeStyles = () =>
     cardioStatValue: {
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.4,
       color: theme.colors.text,
       lineHeight: 30,
     },
     cardioStatUnit: {
       marginTop: 2,
-      fontSize: 12,
-      fontWeight: '700',
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textMuted,
-      lineHeight: 15,
+      lineHeight: 17,
     },
   });
 

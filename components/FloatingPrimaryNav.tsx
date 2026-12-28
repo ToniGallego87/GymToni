@@ -1,16 +1,21 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { Avatar } from './Avatar';
 import { FloatingGlassBar } from './FloatingGlassBar';
-import { GLASS_ACTIVE_ITEM_BG, GLASS_ACTIVE_ITEM_BORDER } from './glassTokens';
 
 // Diámetro de la foto en la barra: ocupa lo mismo que el icono al que sustituye.
-const NAV_AVATAR_SIZE = 22;
+const NAV_AVATAR_SIZE = 26;
+const ICON_SIZE = 24;
+const ITEM_HEIGHT = 50;
+// Lo que tarda la píldora en pasar de una pestaña a otra: corto, para que el
+// cambio no se lea como lento.
+const MOVE_MS = 200;
 
 type FloatingPrimaryNavKey =
   | 'home'
@@ -44,6 +49,11 @@ type NavItem = {
   onPress?: () => void;
 };
 
+/**
+ * Barra de pestañas: cinco iconos y, en la que estás, una píldora de color con
+ * su nombre. La píldora lleva el color de la sección (oro, o lavanda en
+ * Cardio), así que la barra dice dónde estás sin leerla.
+ */
 export function FloatingPrimaryNav({
   bottom,
   activeTab,
@@ -74,19 +84,19 @@ export function FloatingPrimaryNav({
     {
       key: 'calendar',
       label: t('Calendario'),
-      icon: 'calendar-month-outline',
+      icon: 'calendar-blank',
       onPress: onPressCalendar,
     },
     {
       key: 'community',
       label: t('Comunidad'),
-      icon: 'account-group-outline',
+      icon: 'account-group',
       onPress: onPressCommunity,
     },
     {
       key: 'profile',
       label: t('Perfil'),
-      icon: 'account-circle-outline',
+      icon: 'account',
       onPress: onPressProfile,
     },
   ];
@@ -97,69 +107,68 @@ export function FloatingPrimaryNav({
         const isActive = item.key === activeTab;
         const showsDot = item.key === 'community' && !!communityNews;
 
+        const isCardio = item.key === 'cardio';
+        const ink = !isActive
+          ? theme.colors.textSecondary
+          : isCardio
+          ? theme.colors.onCardio
+          : theme.colors.onGold;
+
         return (
-          <TouchableOpacity
+          <Animated.View
             key={item.key}
-            // Tamaño/posición del contenido constante: el fondo activo es una
-            // capa absoluta (no un borde en el propio item), así el icono y el
-            // texto no se reajustan al cambiar de pestaña.
-            style={styles.item}
-            onPress={item.onPress}
-            // La pestaña activa sigue siendo pulsable (no hace nada nuevo, pero
-            // un toque en la pestaña en la que ya estás no debe parecer roto).
-            disabled={!item.onPress}
-            activeOpacity={0.88}
-            accessibilityRole="tab"
-            accessibilityLabel={
-              showsDot ? `${item.label}. ${t('Tienes avisos')}` : item.label
-            }
-            accessibilityState={{ selected: isActive }}
+            layout={LinearTransition.duration(MOVE_MS)}
+            style={[
+              styles.item,
+              isActive && styles.itemActive,
+              isActive && isCardio && styles.itemActiveCardio,
+            ]}
           >
-            {isActive && (
-              <Animated.View
-                // Aparece creciendo desde muy pequeño hasta su tamaño: la barra es
-                // una sola (vive en app/App.tsx), y al cambiar de pestaña el fondo
-                // activo se monta en la nueva y reproduce esta entrada. Corta (no
-                // un muelle): el muelle tardaba medio segundo en asentarse y el
-                // cambio de pestaña se leía como lento.
-                entering={ZoomIn.duration(140)}
-                style={styles.itemActiveBg}
-                pointerEvents="none"
-              />
-            )}
-            {item.key === 'profile' && profileAvatarUri ? (
-              // La foto sustituye al icono: mismo hueco (22 + su margen) para
-              // que la fila no se descuadre. Activa lleva aro, que es como se
-              // marca aquí lo seleccionado (el tinte no vale sobre una foto).
-              <View
-                style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}
-              >
-                <Avatar uri={profileAvatarUri} size={NAV_AVATAR_SIZE} />
-              </View>
-            ) : (
-              <View>
-                <MaterialCommunityIcons
-                  name={item.icon}
-                  size={22}
-                  style={[styles.icon, isActive && styles.iconActive]}
-                />
-                {showsDot && <View style={styles.dot} />}
-              </View>
-            )}
-            <Text
-              style={[styles.label, isActive && styles.labelActive]}
-              numberOfLines={1}
-              // Con 5 pestañas, etiquetas largas ("Calendario", "Comunidad") se
-              // encogen lo justo para caber en su celda en vez de truncarse.
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              // Con la letra del sistema grande no bastaba con encoger y se
-              // cortaban ("Calendari"): la celda no puede crecer.
-              maxFontSizeMultiplier={1.15}
+            <Pressable
+              style={({ pressed }) => [
+                styles.touch,
+                pressed && !isActive && styles.pressed,
+              ]}
+              onPress={item.onPress}
+              // La pestaña activa sigue siendo pulsable (no hace nada nuevo, pero
+              // un toque en la pestaña en la que ya estás no debe parecer roto).
+              disabled={!item.onPress}
+              accessibilityRole="tab"
+              accessibilityLabel={
+                showsDot ? `${item.label}. ${t('Tienes avisos')}` : item.label
+              }
+              accessibilityState={{ selected: isActive }}
             >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
+              {item.key === 'profile' && profileAvatarUri ? (
+                <Avatar uri={profileAvatarUri} size={NAV_AVATAR_SIZE} />
+              ) : (
+                <View>
+                  <MaterialCommunityIcons
+                    name={item.icon}
+                    size={ICON_SIZE}
+                    color={ink}
+                  />
+                  {showsDot && !isActive && <View style={styles.dot} />}
+                </View>
+              )}
+              {isActive && (
+                <Animated.View
+                  entering={FadeIn.duration(MOVE_MS)}
+                  style={styles.labelWrap}
+                >
+                  <Text
+                    style={[styles.label, { color: ink }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    maxFontSizeMultiplier={1.1}
+                  >
+                    {item.label}
+                  </Text>
+                </Animated.View>
+              )}
+            </Pressable>
+          </Animated.View>
         );
       })}
     </FloatingGlassBar>
@@ -169,44 +178,31 @@ export function FloatingPrimaryNav({
 const makeStyles = () =>
   StyleSheet.create({
     item: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      height: ITEM_HEIGHT,
+      borderRadius: theme.borderRadius.pill,
+      overflow: 'hidden',
+    },
+    // Ancho para el icono y el nombre más largo ("Calendario", "Comunidad").
+    itemActive: {
+      flexGrow: 2.7,
+      backgroundColor: theme.colors.primaryFill,
+    },
+    itemActiveCardio: {
+      backgroundColor: theme.colors.cardioFill,
+    },
+    touch: {
       flex: 1,
-      borderRadius: 14,
-      minHeight: 50,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 4,
-      paddingVertical: 6,
+      gap: 7,
+      paddingHorizontal: 6,
     },
-    itemActiveBg: {
-      position: 'absolute',
-      top: 2,
-      left: 2,
-      right: 2,
-      bottom: 2,
-      borderRadius: 14,
-      backgroundColor: GLASS_ACTIVE_ITEM_BG,
-      borderWidth: 1,
-      borderColor: GLASS_ACTIVE_ITEM_BORDER,
-    },
-    icon: {
-      color: theme.colors.textSecondary,
-      marginBottom: 3,
-    },
-    // El aro se pinta por fuera de la foto (borde + padding), así la cara no
-    // encoge al pasar a activa ni se recorta contra el borde.
-    avatarWrap: {
-      marginBottom: 3,
-      borderRadius: NAV_AVATAR_SIZE,
-      borderWidth: 1.5,
-      borderColor: 'transparent',
-      opacity: 0.7,
-    },
-    avatarWrapActive: {
-      borderColor: theme.colors.white,
-      opacity: 1,
-    },
-    iconActive: {
-      color: theme.colors.white,
+    pressed: {
+      opacity: 0.6,
     },
     dot: {
       position: 'absolute',
@@ -215,20 +211,17 @@ const makeStyles = () =>
       width: 11,
       height: 11,
       borderRadius: 6,
-      borderWidth: 1.5,
-      borderColor: theme.colors.surface,
-      backgroundColor: theme.colors.primary,
+      borderWidth: 2,
+      borderColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.primaryFill,
+    },
+    labelWrap: {
+      flexShrink: 1,
     },
     label: {
-      color: theme.colors.textSecondary,
-      fontSize: 11,
+      fontSize: 15,
       fontWeight: '700',
-      lineHeight: 14,
-      letterSpacing: -0.2,
-      textAlign: 'center',
-    },
-    labelActive: {
-      color: theme.colors.white,
+      lineHeight: 20,
     },
   });
 

@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { AppModal } from './AppModal';
@@ -93,14 +94,14 @@ const makeStyles = () =>
     label: {
       marginTop: 12,
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
       marginBottom: 8,
     },
     input: {
       minHeight: 72,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.sm,
       paddingHorizontal: 12,
       paddingVertical: 10,

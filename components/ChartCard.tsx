@@ -2,21 +2,20 @@ import React from 'react';
 import {
   StyleProp,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
-import { antonCenterNudge } from '@lib/textStyles';
 import { FitText } from './FitText';
-import { GradientFill } from './GradientFill';
+import { CardTint } from './CardTint';
 import { TrendDelta } from './TrendDelta';
 
 interface ChartCardProps {
-  /** Color del borde y del tinte del fondo. */
+  /** Color del tinte del fondo (`accentLine` = sin teñir). */
   accent: string;
   /** Icono del título (18px). */
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -39,7 +38,7 @@ interface ChartCardProps {
 }
 
 /**
- * Tarjeta de gráfica de la app: borde de acento, fondo de degradado, cabecera
+ * Tarjeta de gráfica de la app: superficie plana, cabecera
  * pulsable (icono + qué mide + galón, y un dato a la derecha), cifras opcionales
  * debajo y, al desplegar, la gráfica con su filtro centrados.
  *
@@ -69,8 +68,8 @@ export function ChartCard({
   style,
 }: ChartCardProps) {
   return (
-    <View style={[styles.card, { borderColor: accent }, style]}>
-      <GradientFill accent={accent} />
+    <View style={[styles.card, style]}>
+      <CardTint accent={accent} />
       <TouchableOpacity
         style={styles.header}
         onPress={expandable ? onToggle : undefined}
@@ -89,11 +88,10 @@ export function ChartCard({
               size={18}
               color={theme.colors.text}
             />
-            {/* FitText y no `adjustsFontSizeToFit`: en Android, con Anton, a
-                veces medía la caja para el título entero pero partía la última
-                palabra a una segunda línea que `numberOfLines` ocultaba
-                ("Progreso /" y un hueco). FitText cuenta las líneas reales y
-                baja la letra hasta que cabe en una. */}
+            {/* FitText y no `adjustsFontSizeToFit`: en Android a veces medía la
+                caja para el título entero pero partía la última palabra a una
+                segunda línea que `numberOfLines` ocultaba. FitText cuenta las
+                líneas reales y baja la letra hasta que cabe en una. */}
             <FitText
               key={title}
               style={styles.title}
@@ -197,10 +195,9 @@ const makeStyles = () =>
   StyleSheet.create({
     card: {
       borderRadius: theme.borderRadius.md,
-      borderWidth: 2,
       // Sin padding lateral: la cabecera pone el suyo y la gráfica —más ancha
       // que el hueco entre paddings— se centra con aire a los dos lados.
-      paddingVertical: 16,
+      paddingVertical: 18,
       paddingHorizontal: 0,
       overflow: 'hidden',
       backgroundColor: theme.colors.surface,
@@ -210,10 +207,10 @@ const makeStyles = () =>
       width: '100%',
       paddingHorizontal: 16,
     },
-    // Alto mínimo = el de `ChartCardStat` (cifra 18 + rótulo 14): con dato o
+    // Alto mínimo = el de `ChartCardStat` (cifra 22 + rótulo 16): con dato o
     // sin él, la tarjeta colapsada mide lo mismo en Inicio y en Cardio.
     headerRow: {
-      minHeight: 32,
+      minHeight: 38,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -229,17 +226,14 @@ const makeStyles = () =>
     title: {
       fontSize: 20,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
       color: theme.colors.text,
       lineHeight: 28,
       // Una línea de alto aunque FitText, mientras mide, lo deje en dos: así la
       // cabecera no da un salto en esos fotogramas. Con sitio para la letra
       // grande del sistema (28 × 1,15).
       maxHeight: 33,
-      includeFontPadding: false,
       textAlignVertical: 'center',
       flexShrink: 1,
-      ...antonCenterNudge,
     },
     area: {
       alignItems: 'center',
@@ -250,22 +244,22 @@ const makeStyles = () =>
     },
     statValueRow: {
       // Crece con la letra del sistema: con alto fijo la cifra se cortaba.
-      minHeight: 18,
+      minHeight: 22,
       justifyContent: 'center',
     },
     statValue: {
-      fontSize: 15,
-      fontWeight: '800',
-      lineHeight: 18,
+      fontSize: 18,
+      fontWeight: '700',
+      lineHeight: 22,
     },
     statValueText: {
       color: theme.colors.white,
     },
     statCaption: {
-      fontSize: 11,
-      fontWeight: '600',
+      fontSize: 12,
+      fontWeight: '500',
       color: theme.colors.textSecondary,
-      lineHeight: 14,
+      lineHeight: 16,
     },
   });
 

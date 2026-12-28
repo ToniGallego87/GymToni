@@ -1,14 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import {
@@ -365,10 +359,7 @@ export function ExerciseEditorModal({
                       key={option}
                       style={[
                         styles.unitOption,
-                        active && [
-                          styles.unitOptionActive,
-                          { borderColor: accent },
-                        ],
+                        active && styles.unitOptionActive,
                       ]}
                       onPress={() => onChange({ unit: option })}
                       accessibilityRole="button"
@@ -439,7 +430,7 @@ const makeStyles = () =>
       height: THUMB_SIZE,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
@@ -470,7 +461,7 @@ const makeStyles = () =>
     // que encabeza el popup. La raya dorada de debajo dice que se escribe.
     headerName: {
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       lineHeight: 23,
       color: theme.colors.text,
       paddingVertical: 4,
@@ -496,7 +487,7 @@ const makeStyles = () =>
     },
     catalogName: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     catalogAliases: {
@@ -508,13 +499,14 @@ const makeStyles = () =>
     },
     textButtonLabel: {
       fontSize: 13,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
     },
     catalogSearch: {
       gap: 10,
     },
     searchButton: {
+      backgroundColor: theme.colors.primaryMuted,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -522,16 +514,16 @@ const makeStyles = () =>
       height: 40,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
+      borderColor: theme.colors.cardBorder,
     },
     searchButtonText: {
       fontSize: 14,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.primary,
     },
     sectionLabel: {
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     suggestions: {
@@ -545,8 +537,8 @@ const makeStyles = () =>
       paddingHorizontal: 8,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     suggestionThumb: {
       width: 36,
@@ -571,7 +563,7 @@ const makeStyles = () =>
     plan: {
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       paddingHorizontal: 12,
     },
@@ -588,7 +580,7 @@ const makeStyles = () =>
     },
     planLabel: {
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     stepper: {
@@ -597,7 +589,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
     stepperButton: {
       width: 40,
@@ -609,7 +601,7 @@ const makeStyles = () =>
       minWidth: 28,
       textAlign: 'center',
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
@@ -618,40 +610,37 @@ const makeStyles = () =>
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 10,
       height: 44,
       color: theme.colors.text,
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: '700',
       textAlign: 'center',
     },
     unitToggle: {
       flexDirection: 'row',
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      overflow: 'hidden',
+      padding: 3,
     },
     unitOption: {
       paddingHorizontal: 10,
-      height: 40,
+      height: 38,
+      borderRadius: theme.borderRadius.sm - 3,
       alignItems: 'center',
       justifyContent: 'center',
-      borderBottomWidth: 2,
-      borderColor: 'transparent',
     },
     unitOptionActive: {
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.primaryFill,
     },
     unitOptionText: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     unitOptionTextActive: {
-      color: theme.colors.text,
+      color: theme.colors.onGold,
     },
     pressed: {
       opacity: 0.85,

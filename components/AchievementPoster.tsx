@@ -82,7 +82,7 @@ const PANEL_FILL = posterColors.bgTop;
 
 // Fuente display de la app (Anton, cargada en App.tsx). Se usa en los titulares,
 // números y etiquetas para que el póster sea coherente con el resto de la app.
-const DISPLAY_FONT = 'Anton';
+export const DISPLAY_FONT = 'Anton';
 
 // Reparte un texto en como mucho 2 líneas (por palabras) para que quepa con un
 // tamaño de fuente fijo. Así todas las frases blancas se ven igual de grandes.
@@ -182,9 +182,7 @@ const donutAnimAt = (reveal: number, [start, end]: [number, number]) => {
   const p = revealSeg(reveal, start, end);
   return {
     opacity: easeOut(Math.min(1, p / DONUT_FADE_SHARE)),
-    fill: easeOut(
-      Math.max(0, (p - DONUT_FADE_SHARE) / (1 - DONUT_FADE_SHARE))
-    ),
+    fill: easeOut(Math.max(0, (p - DONUT_FADE_SHARE) / (1 - DONUT_FADE_SHARE))),
   };
 };
 

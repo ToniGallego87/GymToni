@@ -1,7 +1,8 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text, TextInput } from '@components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -15,11 +16,11 @@ import {
   SortableList,
   FloatingBackButton,
   getFloatingBackButtonMetrics,
-  GradientCtaButton,
+  CtaButton,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  GradientFill,
+  CardTint,
   GymIcon,
   GymIconGrid,
   GYM_ICON_LABELS,
@@ -427,10 +428,9 @@ export function NewRoutineScreen({
           // Dentro de la lista arrastrable la separación la pone la propia
           // lista (`gap`), no el contenedor de fuera.
           !!dragHandle && styles.dayCardSortable,
-          { borderLeftColor: accent },
         ]}
       >
-        <GradientFill accent={accent} />
+        <CardTint accent={accent} />
 
         {/* Línea 1: asa de arrastre (si hay más de un día), "Día N" y el
             selector de icono. Ordenar ya no es una fila de flechas debajo:
@@ -644,10 +644,7 @@ export function NewRoutineScreen({
           <View style={styles.manualDividerLine} />
         </View>
 
-        <View
-          style={[styles.dayCard, { borderLeftColor: theme.colors.accentLine }]}
-        >
-          <GradientFill accent={theme.colors.accentLine} />
+        <View style={styles.dayCard}>
           <Text style={styles.dayTitleDisplay}>{t('Rutina')}</Text>
           <View style={styles.inputRow}>
             <TextInput
@@ -722,7 +719,7 @@ export function NewRoutineScreen({
           </Pressable>
         </View>
 
-        <GradientCtaButton
+        <CtaButton
           icon="check-bold"
           title={t('Crear rutina')}
           onPress={handleCreate}
@@ -941,14 +938,8 @@ const makeStyles = () =>
       gap: 12,
     },
     dayCard: {
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderTopColor: theme.colors.border,
-      borderRightColor: theme.colors.border,
-      borderBottomColor: theme.colors.border,
-      borderLeftWidth: 4,
-      borderLeftColor: theme.colors.primaryLine,
       padding: theme.spacing.md,
       gap: 10,
       overflow: 'hidden',
@@ -978,7 +969,6 @@ const makeStyles = () =>
     dayTitleDisplay: {
       fontSize: 21,
       fontFamily: theme.fonts.display,
-      letterSpacing: 0.5,
       color: theme.colors.text,
       lineHeight: 30,
     },
@@ -990,23 +980,21 @@ const makeStyles = () =>
       paddingVertical: 6,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.inputBg,
     },
     dayIconPickEmpty: {
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.primary + '1A',
+      backgroundColor: theme.colors.primaryMuted,
     },
     dayIconPickText: {
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.text,
     },
     label: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
       lineHeight: 18,
     },
     inputRow: {
@@ -1017,7 +1005,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 12,
       paddingVertical: 12,
       color: theme.colors.text,
@@ -1041,16 +1029,16 @@ const makeStyles = () =>
       paddingVertical: 12,
       borderRadius: theme.borderRadius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.primaryMuted,
     },
     dayChipDisabled: {
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       opacity: 0.5,
     },
     dayChipText: {
       fontSize: 14,
-      fontWeight: '800',
+      fontWeight: '700',
       color: theme.colors.primary,
       lineHeight: 18,
     },
@@ -1079,7 +1067,7 @@ const makeStyles = () =>
     },
     importGroupLabel: {
       fontSize: 13,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
       lineHeight: 18,
     },
@@ -1095,24 +1083,19 @@ const makeStyles = () =>
       backgroundColor: theme.colors.border,
     },
     manualDividerText: {
-      fontSize: 12,
-      fontWeight: '700',
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
     },
     qrButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      marginTop: 4,
+      minHeight: 54,
       paddingVertical: 14,
-      borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.surfaceAlt,
+      borderRadius: theme.borderRadius.pill,
+      backgroundColor: theme.colors.surface,
     },
     qrButtonPressed: {
       opacity: 0.9,
@@ -1120,7 +1103,7 @@ const makeStyles = () =>
     qrButtonText: {
       color: theme.colors.primary,
       fontSize: 15,
-      fontWeight: '700',
+      fontWeight: '600',
       lineHeight: 20,
     },
     modalTextarea: {
@@ -1130,7 +1113,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: 12,
       color: theme.colors.text,
       fontSize: 14,
@@ -1145,7 +1128,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
       padding: 12,
       color: theme.colors.text,
       fontSize: 14,

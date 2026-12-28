@@ -249,7 +249,7 @@ lib/                    → Lógica compartida
   │                       fecha de un entreno en toda la app; shortDayMonth,
   │                       longDate);
   │                       el indicador de mejora se pinta con components/TrendDelta
-  └── theme.ts          → Colores, degradados (gradients), tipografía, spacing
+  └── theme.ts          → Colores, tipografía, spacing (la letra, en fonts.ts)
 lib/__tests__/          → Tests Jest de la lógica pura (npm test)
 types/                  → Definiciones TypeScript centralizadas
 data/                   → Seed data (rutinas iniciales + logs demo), changelog.ts
@@ -367,13 +367,14 @@ movible encima de lo que estés usando, igual que YouTube con el vídeo. Es el
 ## Sistema visual (Glass UI)
 
 - Top bar fija con efecto blur (`GlassTopBar`); el título estándar se declara con
-  el prop `icon` (icono 18px + texto 20/800), `titleElement` solo para casos
-  especiales (logo de Inicio, icono del día)
+  el prop `icon` (ficha de 44 + texto 23/800), `iconElement` para la
+  silueta del día, `titleElement` solo para el logo de Inicio
 - Barra flotante de navegación primaria (`FloatingPrimaryNav`)
 - Botón flotante de volver (`FloatingBackButton`)
-- Tokens compartidos en `glassTokens.ts` (blur, opacidad, bordes)
-- Colores y degradados centralizados en `lib/theme.ts` (`theme.colors`,
-  `theme.gradients`); ningún hex suelto en pantallas
+- Tokens compartidos en `glassTokens.ts`
+- Letra: `Text`/`TextInput` de `components/AppText` (Figtree, `lib/fonts.ts`)
+- Colores centralizados en `lib/theme.ts` (`theme.colors`); ningún hex suelto en
+  pantallas
 - Modal único: `AppModal` (overlay, tarjeta, título con icono, mensaje y pie).
   El cuerpo hace scroll si no cabe; el pie se ve siempre.
   El cuerpo y los botones los pone quien lo usa, siempre con `Button`. Sus

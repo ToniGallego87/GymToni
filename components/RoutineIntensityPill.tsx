@@ -1,6 +1,7 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
@@ -50,7 +51,7 @@ export function RoutineIntensityPill({
       <Pressable
         style={({ pressed }) => [
           styles.pill,
-          { borderColor: color },
+          { backgroundColor: color + '24' },
           pressed && styles.pressed,
           style,
         ]}
@@ -128,22 +129,21 @@ const makeStyles = () =>
       alignItems: 'center',
       gap: 4,
       alignSelf: 'flex-start',
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
     },
     pressed: { opacity: 0.7 },
     // Ancho del tramo más largo ("Intensa"), para que el hueco y la píldora
     // definitiva ocupen lo mismo.
     pillSkeleton: {
-      width: 82,
-      height: 22,
-      borderColor: theme.colors.border,
+      width: 84,
+      height: 24,
+      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       opacity: 0.5,
     },
-    text: { fontSize: 12, fontWeight: '800' },
+    text: { fontSize: 12, fontWeight: '700' },
     rows: { gap: 6, marginTop: 14 },
     row: {
       flexDirection: 'row',
@@ -157,9 +157,9 @@ const makeStyles = () =>
     },
     rowCurrent: {
       backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
+      borderColor: theme.colors.cardBorder,
     },
-    rowLabel: { width: 64, fontSize: 14, fontWeight: '800' },
+    rowLabel: { width: 64, fontSize: 14, fontWeight: '700' },
     rowRange: { flex: 1, color: theme.colors.textSecondary, fontSize: 13 },
   });
 

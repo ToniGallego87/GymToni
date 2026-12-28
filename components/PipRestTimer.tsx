@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
@@ -55,7 +56,7 @@ export function PipRestTimer() {
             <MaterialCommunityIcons
               name="timer-sand"
               size={24}
-              color={theme.colors.accentLine}
+              color={theme.colors.text}
             />
             <Text style={styles.countdown} numberOfLines={1}>
               {formatRestTime(Math.max(0, remaining))}
@@ -87,7 +88,7 @@ const makeStyles = () =>
       top: 0,
       left: 0,
       bottom: 0,
-      backgroundColor: theme.colors.accentLine + '3D',
+      backgroundColor: theme.colors.text + '2E',
     },
     countdownRow: {
       flexDirection: 'row',
@@ -98,20 +99,18 @@ const makeStyles = () =>
       fontSize: COUNTDOWN_SIZE,
       lineHeight: 64,
       fontFamily: theme.fonts.display,
-      letterSpacing: 1,
-      color: theme.colors.accentLine,
+      color: theme.colors.text,
       fontVariant: ['tabular-nums'],
-      includeFontPadding: false,
     },
     exerciseName: {
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },
     finishedText: {
       fontSize: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       textAlign: 'center',
       marginTop: 6,
     },

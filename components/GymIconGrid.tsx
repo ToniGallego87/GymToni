@@ -4,10 +4,10 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
-  Text,
   View,
   ViewStyle,
 } from 'react-native';
+import { Text } from './AppText';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import { GymIcon, GYM_ICON_NAMES, GYM_ICON_LABELS } from './GymIcon';
@@ -75,8 +75,8 @@ const makeStyles = () =>
       paddingVertical: 12,
       borderRadius: theme.borderRadius.md,
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.inputBg,
+      borderColor: theme.colors.cardBorder,
+      backgroundColor: theme.colors.surfaceAlt,
       alignItems: 'center',
       gap: 6,
     },
@@ -86,7 +86,7 @@ const makeStyles = () =>
     },
     iconButtonLabel: {
       fontSize: 11,
-      fontWeight: '700',
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     buttonPressed: {
