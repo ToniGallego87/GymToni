@@ -904,7 +904,6 @@ export function RoutineDetailScreen({
               exercises={exerciseTilesFromForms(
                 rows.filter((row) => row.id !== draftExerciseId)
               )}
-              accent={accent}
               editing={{
                 onEdit: setEditingExerciseId,
                 onRemove: (id) => removeExercise(day, id),
@@ -965,7 +964,6 @@ export function RoutineDetailScreen({
                   pie de un ejercicio ya entrenado llevan a su evolución. */}
             <ExerciseTileGrid
               exercises={day.exercises}
-              accent={accent}
               evolution={
                 onOpenExerciseProgress
                   ? {

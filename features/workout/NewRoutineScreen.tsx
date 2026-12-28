@@ -503,7 +503,6 @@ export function NewRoutineScreen({
           exercises={exerciseTilesFromForms(
             day.exercises.filter((ex) => ex.id !== draftExerciseId)
           )}
-          accent={accent}
           editing={{
             onEdit: setEditingExerciseId,
             onRemove: (id) => handleRemoveExercise(day.id, id),

@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Text } from './AppText';
 import Animated, {
+  Extrapolation,
   interpolate,
   runOnJS,
   SharedValue,
@@ -40,39 +41,51 @@ import { TrendDelta } from './TrendDelta';
 // GIF entero pide más alto que ancho.
 const COLUMNS = 3;
 const GAP = 12;
-// Registro (`selection`): ruleta horizontal bajo un marco fijo (ver
-// `ExerciseWheel`). Todas las casillas se maquetan a WHEEL_BIG y se ESCALAN:
-// a tamaño completo en el marco y a WHEEL_SMALL fuera (textos incluidos).
-const COMPACT_NAME_LINES = 2;
-const COMPACT_NAME_FONT_SIZE = 13;
-const COMPACT_NAME_LINE_HEIGHT = 17;
-// Pie de la casilla (0/3): el cuerpo del nombre y, en la del marco, mayor (ver
-// `setsSelected`); el alto es el de la mayor.
-const COMPACT_FOOT_HEIGHT = 24;
-const WHEEL_BIG = 146;
-const WHEEL_SMALL = 100;
+// Registro (`selection`): ruleta horizontal (ver `ExerciseWheel`). Todas las
+// tarjetas se maquetan a WHEEL_BIG y se ESCALAN: a tamaño completo en el centro
+// y a WHEEL_SMALL fuera (textos incluidos).
+const WHEEL_BIG = 158;
+const WHEEL_SMALL = 104;
 const WHEEL_GAP = 10;
 const WHEEL_SMALL_SCALE = WHEEL_SMALL / WHEEL_BIG;
-// Miniatura: fracción del ancho interior de la casilla (`thumbCompact`).
-const WHEEL_THUMB_RATIO = 0.86;
+// Medidas verticales de la tarjeta. Van fijas (no medidas) porque sus dos caras
+// se superponen y tienen que coincidir al píxel.
+const WHEEL_PADDING = 8;
+const WHEEL_PLATE_HEIGHT = 104;
+const WHEEL_PLATE_GAP = 6;
+const WHEEL_NAME_LINES = 2;
+const WHEEL_NAME_FONT_SIZE = 14;
+const WHEEL_NAME_LINE_HEIGHT = 17;
+const WHEEL_SEGMENT_HEIGHT = 6;
+const WHEEL_FOOT_HEIGHT = 22;
+const WHEEL_FACE_GAP = 6;
+// Con más series que estas los tramos quedan en puntos: solo el recuento.
+const WHEEL_MAX_SEGMENTS = 8;
+// El abanico: lo que se inclina y lo que baja una tarjeta por cada paso que se
+// aleja del centro (hasta WHEEL_FAN_STEPS, que más allá ya no se ve).
+const WHEEL_TILT = 3.5;
+const WHEEL_DROP = 10;
+const WHEEL_FAN_STEPS = 2;
+// Distancia al centro (en pasos) entre la que la tarjeta pasa de oro a neutra.
+// Tramo corto: con las dos caras a medias, las dos tintas se anulan y el nombre
+// no se lee.
+const WHEEL_GOLD_RANGE = [0.38, 0.62];
 // Paso del encaje: lo que separa dos casillas pequeñas.
 const WHEEL_STEP = WHEEL_SMALL + WHEEL_GAP;
-// Lo que se apartan las vecinas cuando la del marco está grande.
+// Lo que se apartan las vecinas cuando la del centro está grande.
 const WHEEL_PUSH = (WHEEL_BIG - WHEEL_SMALL) / 2;
-// Alto de la casilla grande, calculado (no medido) para que el marco lo sepa
-// desde el primer frame: borde y padding (1 + 6 por lado; el adicional, 2 + 5),
-// nombre, pie, los dos huecos entre ellos (4) y la miniatura cuadrada.
-// Si cambian esos estilos, cambia esto.
-const WHEEL_TILE_CHROME = 2 * (1 + 6);
 const WHEEL_BIG_HEIGHT =
-  WHEEL_TILE_CHROME +
-  COMPACT_NAME_LINES * COMPACT_NAME_LINE_HEIGHT +
-  COMPACT_FOOT_HEIGHT +
-  2 * 4 +
-  WHEEL_THUMB_RATIO * (WHEEL_BIG - WHEEL_TILE_CHROME);
-// Aire arriba y abajo para la sombra de las casillas (el ScrollView recorta).
-const WHEEL_SHADOW_ROOM = 5;
-const WHEEL_HEIGHT = WHEEL_BIG_HEIGHT + WHEEL_SHADOW_ROOM * 2;
+  WHEEL_PADDING * 2 +
+  WHEEL_PLATE_HEIGHT +
+  WHEEL_PLATE_GAP +
+  WHEEL_NAME_LINES * WHEEL_NAME_LINE_HEIGHT +
+  WHEEL_FACE_GAP +
+  WHEEL_SEGMENT_HEIGHT +
+  WHEEL_FACE_GAP / 2 +
+  WHEEL_FOOT_HEIGHT;
+// Un respiro para que el ScrollView no recorte el canto de la tarjeta.
+const WHEEL_ROOM = 2;
+const WHEEL_HEIGHT = WHEEL_BIG_HEIGHT + WHEEL_ROOM * 2;
 // Soltar sin inercia: espera antes de elegir (ver `endDrag`).
 const SETTLE_FALLBACK_MS = 150;
 // Al volver a la app: espera a que la ventana recupere su tamaño antes de
@@ -84,16 +97,12 @@ const WHEEL_RESUME_SETTLE_MS = 300;
 // querer cambiaba de ejercicio. Por debajo de esto, la ruleta vuelve a su
 // casilla (y se nota como una pequeña resistencia).
 const WHEEL_DRAG_THRESHOLD = WHEEL_STEP * 0.3;
-// Fila de puntos bajo la ruleta: el punto se ve pequeño, pero cada uno se toca
-// en un hueco de DOT_HIT de ancho. Solo con DOTS_MIN ejercicios o más: con
-// menos, la ruleta ya los enseña todos a la vez.
-const DOT_SIZE = 8;
-const DOT_SELECTED_WIDTH = 18;
-const DOT_HIT = 24;
-// En alto, el hueco crece (no en ancho: que sigan cabiendo 12 en una fila). Se
-// tocan de pie y con prisa; 24 dp era la mitad del mínimo recomendado.
-const DOT_HIT_HEIGHT = 40;
-const DOTS_MIN = 4;
+// Pista del día bajo la ruleta: el tramo se ve fino, pero se toca en
+// TRACK_HIT_HEIGHT de alto (de pie y con prisa). Desde dos ejercicios.
+const TRACK_HEIGHT = 5;
+const TRACK_SELECTED_HEIGHT = 10;
+const TRACK_HIT_HEIGHT = 40;
+const TRACK_MIN = 2;
 // Líneas que reserva el nombre (centrado en ese hueco si ocupa menos).
 const NAME_LINES = 3;
 const NAME_FONT_SIZE = 11;
@@ -110,7 +119,7 @@ export interface ExerciseTile {
   catalogId?: string;
   targetSets?: number | string;
   targetReps?: number | string;
-  /** Ejercicio adicional del registro (no es del día): borde azul. */
+  /** Ejercicio adicional del registro (no es del día): marca azul. */
   extra?: boolean;
 }
 
@@ -149,7 +158,7 @@ export interface ExerciseTileProgress {
   trend?: { percent: number; isImproved: boolean } | null;
 }
 
-/** El registro: una casilla elegida (borde de oro) cuyo panel va debajo. */
+/** El registro: una tarjeta elegida (la de oro) cuyo panel va debajo. */
 export interface ExerciseTileSelection {
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -167,8 +176,6 @@ export interface ExerciseTileSelection {
 
 interface ExerciseTileGridProps {
   exercises: ExerciseTile[];
-  /** Color del día: el punto que ocupa el sitio del GIF cuando no lo hay. */
-  accent: string;
   /** Si llega, la cuadrícula está en edición (ver `ExerciseTileEditing`). */
   editing?: ExerciseTileEditing;
   /** Si llega, cada casilla se elige con un toque (ver `ExerciseTileSelection`). */
@@ -203,10 +210,9 @@ export interface ExerciseTileEvolution {
  * El GIF no se recorta (`fitMode="contain"`): se ve el movimiento entero, y
  * la casilla crece en alto lo que haga falta.
  *
- * En el registro (`selection`) las casillas van en una sola fila deslizable y
- * cada una se elige con un toque: la elegida lleva borde de oro, el play de su
- * GIF y el pie dice las series hechas de su objetivo. El panel para meterlas lo
- * pinta el registro bajo la tira.
+ * En el registro (`selection`) son otra cosa: una ruleta de tarjetas en la que
+ * la elegida se rellena de oro y dice las series hechas (`ExerciseWheel`). El
+ * panel para meterlas lo pinta el registro debajo.
  *
  * En lectura, con `evolution`, el nombre y el pie de cada ejercicio ya
  * entrenado llevan a su gráfica y sus récords (el GIF sigue reproduciéndose
@@ -214,7 +220,6 @@ export interface ExerciseTileEvolution {
  */
 export function ExerciseTileGrid({
   exercises,
-  accent,
   editing,
   selection,
   evolution,
@@ -234,7 +239,6 @@ export function ExerciseTileGrid({
           renderItem={(exercise, handle) => (
             <EditableTile
               exercise={exercise}
-              accent={accent}
               handle={handle}
               canRemove={editing.canRemove}
               onEdit={() => editing.onEdit(exercise.id)}
@@ -266,13 +270,7 @@ export function ExerciseTileGrid({
   }
 
   if (selection) {
-    return (
-      <ExerciseWheel
-        exercises={exercises}
-        accent={accent}
-        selection={selection}
-      />
-    );
+    return <ExerciseWheel exercises={exercises} selection={selection} />;
   }
 
   const columns = COLUMNS;
@@ -294,7 +292,7 @@ export function ExerciseTileGrid({
               <View key={exercise.id} style={[styles.tile, styles.tileFlex]}>
                 {openEvolution ? (
                   <EvolutionLink name={exercise.name} onPress={openEvolution}>
-                    <TileName name={exercise.name} link />
+                    <TileName name={exercise.name} />
                   </EvolutionLink>
                 ) : (
                   <TileName name={exercise.name} />
@@ -309,7 +307,7 @@ export function ExerciseTileGrid({
                     />
                   </View>
                 ) : (
-                  <GifPlaceholder accent={accent} />
+                  <GifPlaceholder />
                 )}
                 {openEvolution ? (
                   <EvolutionLink
@@ -342,33 +340,19 @@ export function ExerciseTileGrid({
   );
 }
 
-// Hueco fijo de tres líneas (dos en compacto) con el nombre centrado en
+// Hueco fijo de tres líneas con el nombre centrado en
 // vertical: así todos los GIF de una fila quedan a la misma altura tenga el
 // nombre una línea o tres. El que no cabe baja de letra, nunca se corta.
-function TileName({
-  name,
-  lines = NAME_LINES,
-  compact,
-  link,
-}: {
-  name: string;
-  lines?: number;
-  /** Casilla del registro: letra algo mayor (la casilla también lo es). */
-  compact?: boolean;
-  /** Lleva a la evolución del ejercicio: en el color de los enlaces. */
-  link?: boolean;
-}) {
+function TileName({ name }: { name: string }) {
   const trimmed = name.trim();
-  const lineHeight = compact ? COMPACT_NAME_LINE_HEIGHT : NAME_LINE_HEIGHT;
-  const height = lines * lineHeight;
   return (
-    <View style={[styles.nameBox, { height }]}>
+    <View style={styles.nameBox}>
       <FitText
         key={trimmed}
         style={[styles.name, !trimmed && styles.nameEmpty]}
-        maxHeight={height}
-        fontSize={compact ? COMPACT_NAME_FONT_SIZE : NAME_FONT_SIZE}
-        lineHeight={lineHeight}
+        maxHeight={NAME_LINES * NAME_LINE_HEIGHT}
+        fontSize={NAME_FONT_SIZE}
+        lineHeight={NAME_LINE_HEIGHT}
       >
         {trimmed || t('Sin nombre')}
       </FitText>
@@ -418,21 +402,12 @@ function TileSets({ exercise }: { exercise: ExerciseTile }) {
 
 // Sin GIF asignado: una mancuerna tenue en el mismo hueco, para que los nombres
 // queden a la misma altura. Un punto suelto en una caja vacía parecía un fallo.
-function GifPlaceholder({
-  accent,
-  compact,
-  badge,
-}: {
-  accent: string;
-  compact?: boolean;
-  badge?: ReactNode;
-}) {
+function GifPlaceholder() {
   return (
-    <View style={[styles.gifPlaceholder, compact && styles.thumbCompact]}>
-      {badge}
+    <View style={styles.gifPlaceholder}>
       <MaterialCommunityIcons
         name="dumbbell"
-        size={compact ? 22 : 30}
+        size={30}
         color={theme.colors.textSecondary}
         style={styles.placeholderIcon}
       />
@@ -440,68 +415,44 @@ function GifPlaceholder({
   );
 }
 
-// Miniatura quieta del catálogo (o el punto del día): en edición y en el
-// registro la casilla se pulsa para otra cosa, no para ver el GIF.
-function TileThumb({
-  catalogId,
-  accent,
-  compact,
-  badge,
-}: {
-  catalogId?: string;
-  accent: string;
-  compact?: boolean;
-  /** Marca en la esquina de la miniatura (la nota del registro). */
-  badge?: ReactNode;
-}) {
+// Miniatura quieta del catálogo: en edición la casilla se pulsa para otra cosa,
+// no para ver el GIF.
+function TileThumb({ catalogId }: { catalogId?: string }) {
   const catalogExercise = getCatalogExercise(catalogId);
-  if (!catalogExercise) {
-    return <GifPlaceholder accent={accent} compact={compact} badge={badge} />;
-  }
+  if (!catalogExercise) return <GifPlaceholder />;
   return (
-    <View style={[styles.gifWrap, compact && styles.thumbCompact]}>
+    <View style={styles.gifWrap}>
       <Image
         source={{ uri: thumbUrl(catalogExercise) }}
         style={styles.thumb}
         resizeMode="contain"
       />
-      {badge}
     </View>
   );
 }
 
 /**
- * Registro: los ejercicios como una ruleta horizontal bajo un marco de oro
- * FIJO en el centro. Se arrastra la fila; el ejercicio que encaja en el marco
- * es el elegido y su panel sale debajo. Al soltar, la casilla con más de la
- * mitad dentro se encaja sola (`snapToInterval`). Las casillas crecen al
- * acercarse al marco y encogen al alejarse, siguiendo al dedo (`WheelSlot`).
+ * Registro: los ejercicios como una ruleta horizontal de tarjetas en abanico. Se
+ * arrastra la fila y la que queda en el centro es la elegida: se rellena de ORO
+ * (el mismo lenguaje que la hero de Inicio) y su panel sale debajo. Al soltar,
+ * la más cercana se encaja sola (`snapToInterval`). Tamaño, inclinación y oro
+ * siguen al dedo: el oro pasa de una tarjeta a otra según se acercan al centro
+ * (`WheelSlot`, `WheelCard`).
  *
- * Tocar una casilla la lleva al marco; y si la elegida cambia desde fuera
+ * Tocar una tarjeta la lleva al centro; y si la elegida cambia desde fuera
  * (al completar un ejercicio se pasa al siguiente), la ruleta gira sola.
  */
 function ExerciseWheel({
   exercises,
-  accent,
   selection,
 }: {
   exercises: ExerciseTile[];
-  accent: string;
   selection: ExerciseTileSelection;
 }) {
   const { selectedId, inset = 0 } = selection;
   const scrollRef = useRef<Animated.ScrollView>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
   const selectedIndex = exercises.findIndex((e) => e.id === selectedId);
-  const selectedExercise = exercises[selectedIndex];
-  // Mismo orden que los bordes de la casilla: el azul del adicional gana.
-  const frameRingColor = !selectedExercise
-    ? null
-    : selectedExercise.extra
-    ? theme.colors.emoji_blue
-    : selection.progressOf(selectedExercise.id).completed
-    ? theme.colors.success
-    : null;
   const scrollX = useSharedValue(Math.max(0, selectedIndex) * WHEEL_STEP);
   // Primera colocación sin animación: al entrar, la ruleta ya está en su sitio.
   const placedRef = useRef(false);
@@ -526,7 +477,7 @@ function ExerciseWheel({
     settleTimerRef.current = null;
   }, []);
 
-  // La ruleta se ha parado en `x`: elige el ejercicio del marco.
+  // La ruleta se ha parado en `x`: elige el ejercicio del centro.
   const settle = useCallback(
     (x: number) => {
       cancelSettle();
@@ -654,7 +605,7 @@ function ExerciseWheel({
     };
   }, [cancelSettle, scrollX]);
 
-  // Aire a los lados para que el primero y el último también lleguen al marco.
+  // Aire a los lados para que el primero y el último también lleguen al centro.
   const sidePadding = Math.max(0, (viewportWidth - WHEEL_STEP) / 2);
 
   return (
@@ -677,9 +628,10 @@ function ExerciseWheel({
             >
               {exercises.map((exercise, index) => (
                 <WheelSlot key={exercise.id} index={index} scrollX={scrollX}>
-                  <SelectableTile
+                  <WheelCard
+                    index={index}
+                    scrollX={scrollX}
                     exercise={exercise}
-                    accent={accent}
                     selected={exercise.id === selectedId}
                     progress={selection.progressOf(exercise.id)}
                     onPress={() => selection.onSelect(exercise.id)}
@@ -693,39 +645,22 @@ function ExerciseWheel({
                 </WheelSlot>
               ))}
               {/* Aire de la derecha (el mismo que el padding izquierdo): con él
-              el último llega al marco y no más allá. El "+" vive DENTRO de
+              el último llega al centro y no más allá. El "+" vive DENTRO de
               ese aire, en el sitio del siguiente: se ve junto al último pero
-              la ruleta no puede encajarlo en el marco. */}
+              la ruleta no puede encajarlo en el centro. */}
               <View style={{ width: sidePadding }}>
                 {!!selection.onAdd && (
-                  <WheelAddTile onPress={selection.onAdd} />
+                  <WheelSlot index={exercises.length} scrollX={scrollX}>
+                    <WheelAddCard onPress={selection.onAdd} />
+                  </WheelSlot>
                 )}
               </View>
             </Animated.ScrollView>
-            {/* El marco: fijo, encima, y deja pasar los toques (el play). Por
-            dentro lleva el anillo del estado de la casilla, que el oro
-            taparía: azul si es adicional, verde si está completada. */}
-            <View
-              pointerEvents="none"
-              style={[
-                styles.wheelFrame,
-                { left: (viewportWidth - WHEEL_BIG) / 2 },
-              ]}
-            >
-              {!!frameRingColor && (
-                <View
-                  style={[
-                    styles.wheelFrameInner,
-                    { borderColor: frameRingColor },
-                  ]}
-                />
-              )}
-            </View>
           </>
         )}
       </View>
-      {exercises.length >= DOTS_MIN && (
-        <ExerciseDots
+      {exercises.length >= TRACK_MIN && (
+        <ExerciseTrack
           exercises={exercises}
           selectedId={selectedId}
           progressOf={selection.progressOf}
@@ -737,14 +672,14 @@ function ExerciseWheel({
 }
 
 /**
- * El día entero bajo la ruleta, un punto por ejercicio: verde lo hecho, con
- * aro amarillo lo empezado sin terminar, apagado lo pendiente y azul el
- * adicional; el del marco, alargado en oro. Responde
- * "¿cuánto me queda?" sin deslizar, y tocar un punto lleva ese ejercicio al
- * marco (saltar a uno lejano es un toque, no un arrastre largo). El mismo
- * lenguaje que `WeekDaysRow` con los días de la semana.
+ * El día entero bajo la ruleta, un tramo por ejercicio (como la semana en la
+ * hero de Inicio) que se llena con sus series: verde lo completado, oro lo
+ * empezado y azul el adicional; el elegido, más alto. Responde "¿cuánto me
+ * queda?" sin deslizar, y tocar un tramo lleva ese ejercicio al centro (saltar
+ * a uno lejano es un toque, no un arrastre largo). Todos miden lo mismo de
+ * ancho: el elegido no empuja a los demás.
  */
-function ExerciseDots({
+function ExerciseTrack({
   exercises,
   selectedId,
   progressOf,
@@ -756,20 +691,19 @@ function ExerciseDots({
   onSelect: (id: string) => void;
 }) {
   return (
-    <View style={styles.progressDots}>
+    <View style={styles.track}>
       {exercises.map((exercise) => {
         const progress = progressOf(exercise.id);
+        const { done, target, completed } = progress;
         const selected = exercise.id === selectedId;
-        const started = !progress.completed && progress.done > 0;
-        const color = exercise.extra
-          ? theme.colors.emoji_blue
-          : progress.completed
-          ? theme.colors.success
-          : started
-          ? theme.colors.primaryLine
-          : null;
+        const started = !completed && done > 0;
+        const filled = completed
+          ? 1
+          : target > 0
+          ? Math.min(1, done / target)
+          : 0;
         const name = exercise.name.trim() || t('Sin nombre');
-        const state = progress.completed
+        const state = completed
           ? t('{name}: hecho', { name })
           : started
           ? t('{name}: a medias', { name })
@@ -778,23 +712,42 @@ function ExerciseDots({
           <Pressable
             key={exercise.id}
             onPress={() => onSelect(exercise.id)}
-            style={styles.progressDotHit}
+            style={styles.trackHit}
             accessibilityRole="button"
             accessibilityLabel={state}
             accessibilityState={{ selected }}
           >
             <View
               style={[
-                styles.progressDot,
-                selected
-                  ? styles.progressDotSelected
-                  : color
-                  ? started
-                    ? { borderColor: color }
-                    : { borderColor: color, backgroundColor: color }
-                  : null,
+                styles.trackBar,
+                exercise.extra && styles.trackBarExtra,
+                selected && styles.trackBarSelected,
               ]}
-            />
+            >
+              {selected && (
+                <View
+                  style={[
+                    styles.trackHalo,
+                    {
+                      backgroundColor: exercise.extra
+                        ? theme.colors.emoji_blue
+                        : theme.colors.primaryLine,
+                    },
+                  ]}
+                />
+              )}
+              {filled > 0 && (
+                <View
+                  style={[
+                    styles.trackFill,
+                    {
+                      width: `${filled * 100}%`,
+                      backgroundColor: progressColor(exercise, progress),
+                    },
+                  ]}
+                />
+              )}
+            </View>
           </Pressable>
         );
       })}
@@ -802,12 +755,21 @@ function ExerciseDots({
   );
 }
 
+// Verde lo completado, azul el adicional y oro lo demás.
+function progressColor(
+  exercise: ExerciseTile,
+  { completed }: ExerciseTileProgress
+): string {
+  if (completed) return theme.colors.success;
+  return exercise.extra ? theme.colors.emoji_blue : theme.colors.primaryLine;
+}
+
 /**
- * Hueco de una casilla en la ruleta: todos miden lo mismo (el paso del
- * encaje); la casilla de dentro se escala según su distancia al marco —entera
- * en él, pequeña a partir de un paso, y todo su contenido con ella— y se
- * aparta lo que crece la del marco, para que entre casilla y casilla quede
- * siempre el mismo hueco.
+ * Hueco de una tarjeta en la ruleta: todos miden lo mismo (el paso del encaje);
+ * la tarjeta de dentro se coloca según su distancia al centro. En él, entera y
+ * recta; a partir de un paso, pequeña, inclinada y algo caída, como las cartas
+ * de un abanico. Se aparta lo que crece la del centro, para que entre tarjeta y
+ * tarjeta quede siempre el mismo hueco.
  */
 function WheelSlot({
   index,
@@ -821,17 +783,20 @@ function WheelSlot({
   const animatedStyle = useAnimatedStyle(() => {
     const offset = index - scrollX.value / WHEEL_STEP;
     const distance = Math.min(Math.abs(offset), 1);
+    const fan = Math.max(-WHEEL_FAN_STEPS, Math.min(WHEEL_FAN_STEPS, offset));
     return {
       transform: [
         // Primero el desplazamiento: así no lo encoge la escala.
         { translateX: Math.sign(offset) * WHEEL_PUSH * distance },
+        { translateY: Math.abs(fan) * WHEEL_DROP },
+        { rotate: `${fan * WHEEL_TILT}deg` },
         { scale: interpolate(distance, [0, 1], [1, WHEEL_SMALL_SCALE]) },
       ],
     };
   });
   return (
     <View style={styles.wheelSlot}>
-      <Animated.View style={[styles.wheelTile, animatedStyle]}>
+      <Animated.View style={[styles.wheelCard, animatedStyle]}>
         {children}
       </Animated.View>
     </View>
@@ -839,105 +804,81 @@ function WheelSlot({
 }
 
 /**
- * "+" de la ruleta: añadir un ejercicio adicional. Mismo tamaño y sitio que
- * una casilla pequeña más allá de la última (siempre fuera del marco), con
- * borde punteado como la casilla de añadir de la rutina.
+ * "+" de la ruleta: añadir un ejercicio adicional. Una carta más del abanico,
+ * detrás de la última; nunca llega al centro (ver el aire de `ExerciseWheel`).
  */
-function WheelAddTile({ onPress }: { onPress: () => void }) {
+function WheelAddCard({ onPress }: { onPress: () => void }) {
   return (
-    <View style={styles.wheelSlot}>
-      <View
-        style={[
-          styles.wheelTile,
-          {
-            transform: [
-              { translateX: WHEEL_PUSH },
-              { scale: WHEEL_SMALL_SCALE },
-            ],
-          },
-        ]}
-      >
-        <Pressable
-          style={({ pressed }) => [
-            styles.tile,
-            styles.tileCompact,
-            styles.addTile,
-            styles.wheelAddTile,
-            pressed && styles.pressed,
-          ]}
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityLabel={t('Añadir ejercicio')}
-        >
-          <View style={styles.addCircle}>
-            <MaterialCommunityIcons
-              name="plus"
-              size={30}
-              color={theme.colors.onGold}
-            />
-          </View>
-          <Text style={[styles.addLabel, styles.nameCompact]} numberOfLines={2}>
-            {t('Añadir ejercicio')}
-          </Text>
-        </Pressable>
+    <Pressable
+      style={({ pressed }) => [
+        styles.wheelFace,
+        styles.wheelAdd,
+        pressed && styles.pressed,
+      ]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('Añadir ejercicio')}
+    >
+      <View style={styles.addCircle}>
+        <MaterialCommunityIcons
+          name="plus"
+          size={30}
+          color={theme.colors.onGold}
+        />
       </View>
-    </View>
+      <Text style={styles.wheelAddLabel} numberOfLines={2}>
+        {t('Añadir ejercicio')}
+      </Text>
+    </Pressable>
   );
 }
 
-interface SelectableTileProps {
+interface WheelCardProps {
+  index: number;
+  scrollX: SharedValue<number>;
   exercise: ExerciseTile;
-  accent: string;
   selected: boolean;
   progress: ExerciseTileProgress;
   onPress: () => void;
   onAssignGif?: (catalogId: string) => void;
 }
 
-// Casilla del registro: la del marco es la elegida, y un toque en otra la lleva
-// al marco. Una completada lleva borde verde con su check y la mejora frente a
-// la vez anterior (o las series hechas, si alguna se saltó). Con nota, un icono
-// arriba a la derecha de la miniatura.
-//
-// La elegida enseña el GIF EN MOVIMIENTO (solo ella: uno a la vez) con una lupa
-// amarilla abajo a la derecha: un toque lo amplía en el visor. Sin GIF
-// asignado, la lupa de buscar uno.
-function SelectableTile({
+/**
+ * Tarjeta de un ejercicio en la ruleta: la placa del GIF arriba, el nombre, un
+ * tramo por serie y el recuento. Lleva DOS caras superpuestas, la neutra y la
+ * de oro, y la de oro aparece según se acerca al centro: por eso el color pasa
+ * de una a otra siguiendo al dedo y no de golpe al soltar. La placa es una sola,
+ * encima de las dos.
+ *
+ * El estado va en insignias sobre la placa (check de completada, "+" azul de
+ * adicional, chincheta de nota) y no en contornos.
+ *
+ * La elegida enseña el GIF EN MOVIMIENTO (solo ella: uno a la vez) con una lupa
+ * abajo a la derecha: un toque lo amplía en el visor. Sin GIF asignado, la lupa
+ * de buscar uno.
+ */
+function WheelCard({
+  index,
+  scrollX,
   exercise,
-  accent,
   selected,
   progress,
   onPress,
   onAssignGif,
-}: SelectableTileProps) {
+}: WheelCardProps) {
+  const goldStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      Math.abs(index - scrollX.value / WHEEL_STEP),
+      WHEEL_GOLD_RANGE,
+      [1, 0],
+      Extrapolation.CLAMP
+    ),
+  }));
   const name = exercise.name.trim() || t('Sin nombre');
-  const { done, target, completed, hasNote, trend } = progress;
-  // Completado con alguna serie saltada: se dice cuántas se hicieron (2/3),
-  // no la mejora.
-  const showTrend = completed && !!trend && done >= target;
-  const noteBadge = hasNote ? (
-    <View
-      style={styles.noteBadge}
-      accessible
-      accessibilityLabel={t('Nota del ejercicio')}
-    >
-      {/* Chincheta, como en el panel: la hoja es la nota de la sesión. */}
-      <MaterialCommunityIcons
-        name="pin"
-        size={11}
-        color={theme.colors.onGold}
-      />
-    </View>
-  ) : null;
+  const { done, target, completed, hasNote } = progress;
   return (
     <Pressable
-      style={({ pressed }) => [
-        styles.tile,
-        styles.tileCompact,
-        completed && styles.tileCompleted,
-        exercise.extra && styles.tileExtra,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.wheelCard, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
@@ -947,89 +888,216 @@ function SelectableTile({
           : name
       }
     >
-      <TileName name={exercise.name} lines={COMPACT_NAME_LINES} compact />
-      {/* La miniatura fija está SIEMPRE (elegir no la recarga: antes se
-          cambiaba por la del botón de GIF y parpadeaba); la elegida gana
-          encima la capa con el GIF en movimiento y la lupa. */}
-      <TileThumb
-        catalogId={exercise.catalogId}
-        accent={accent}
-        compact
-        badge={
-          <>
-            {selected ? (
-              <ExerciseGifButton
-                name={exercise.name}
-                catalogId={exercise.catalogId}
-                onAssign={onAssignGif}
-                layer
-              />
-            ) : (
-              // Fuera del marco la lupa solo se ve (el toque lleva la
-              // casilla al marco, y ahí ya amplía).
-              <GifCornerBadge search={!exercise.catalogId} />
-            )}
-            {noteBadge}
-          </>
-        }
-      />
-      <View style={styles.progressRow}>
-        {completed && (
-          <MaterialCommunityIcons
-            name="check-circle"
-            size={14}
-            color={theme.colors.success}
+      <View style={styles.wheelFace}>
+        {(completed || exercise.extra) && (
+          <View
+            style={[
+              styles.wheelTint,
+              {
+                backgroundColor: completed
+                  ? theme.colors.successMuted
+                  : theme.colors.emoji_blueMuted,
+              },
+            ]}
           />
         )}
-        {showTrend && trend ? (
+        <WheelFace exercise={exercise} progress={progress} />
+      </View>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.wheelFace, styles.wheelFaceGold, goldStyle]}
+        // La misma información que la cara de debajo: leída una vez basta.
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        <WheelFace exercise={exercise} progress={progress} gold />
+      </Animated.View>
+      <WheelPlate catalogId={exercise.catalogId}>
+        {selected ? (
+          <ExerciseGifButton
+            name={exercise.name}
+            catalogId={exercise.catalogId}
+            onAssign={onAssignGif}
+            layer
+          />
+        ) : (
+          // Fuera del centro la lupa solo se ve (el toque lleva la tarjeta al
+          // centro, y ahí ya amplía).
+          <GifCornerBadge search={!exercise.catalogId} />
+        )}
+        <View style={styles.wheelBadges} pointerEvents="none">
+          {completed && (
+            <WheelBadge
+              icon="check-bold"
+              color={theme.colors.success}
+              ink={theme.colors.onDanger}
+            />
+          )}
+          {!!exercise.extra && (
+            <WheelBadge
+              icon="plus-thick"
+              color={theme.colors.emoji_blue}
+              ink={theme.colors.onDanger}
+            />
+          )}
+        </View>
+        {hasNote && (
+          <View
+            style={styles.wheelNote}
+            pointerEvents="none"
+            accessible
+            accessibilityLabel={t('Nota del ejercicio')}
+          >
+            {/* Chincheta, como en el panel: la hoja es la nota de la sesión. */}
+            <WheelBadge
+              icon="pin"
+              color={theme.colors.primaryFill}
+              ink={theme.colors.onGold}
+            />
+          </View>
+        )}
+      </WheelPlate>
+    </Pressable>
+  );
+}
+
+function WheelBadge({
+  icon,
+  color,
+  ink,
+}: {
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  color: string;
+  ink: string;
+}) {
+  return (
+    <View style={[styles.wheelBadge, { backgroundColor: color }]}>
+      <MaterialCommunityIcons name={icon} size={14} color={ink} />
+    </View>
+  );
+}
+
+// Placa del GIF. La miniatura fija está SIEMPRE (elegir no la recarga: antes se
+// cambiaba por la del botón de GIF y parpadeaba); la elegida gana encima la capa
+// con el GIF en movimiento. Blanca en los dos temas, como el fondo de los GIF:
+// así llenan la placa sin verse su recuadro. La mancuerna de debajo asoma
+// mientras cargan, sin conexión o si no hay GIF.
+function WheelPlate({
+  catalogId,
+  children,
+}: {
+  catalogId?: string;
+  children: ReactNode;
+}) {
+  const catalogExercise = getCatalogExercise(catalogId);
+  return (
+    <View style={styles.wheelPlate}>
+      <MaterialCommunityIcons
+        name="dumbbell"
+        size={34}
+        color={theme.colors.onGold}
+        style={styles.wheelPlateIcon}
+      />
+      {!!catalogExercise && (
+        <Image
+          source={{ uri: thumbUrl(catalogExercise) }}
+          style={styles.wheelPlateImage}
+          resizeMode="contain"
+        />
+      )}
+      {children}
+    </View>
+  );
+}
+
+// Lo escrito de una tarjeta, igual en sus dos caras salvo la tinta: sobre el oro
+// todo va en la tinta oscura, como en la hero.
+function WheelFace({
+  exercise,
+  progress,
+  gold = false,
+}: {
+  exercise: ExerciseTile;
+  progress: ExerciseTileProgress;
+  gold?: boolean;
+}) {
+  const { done, target, completed, trend } = progress;
+  const trimmed = exercise.name.trim();
+  // Completado con alguna serie saltada: solo cuántas se hicieron (2/3), sin
+  // la mejora.
+  const showTrend = completed && !!trend && done >= target;
+  const ink = gold ? styles.wheelInk : null;
+  const fill = gold ? theme.colors.onGold : progressColor(exercise, progress);
+  return (
+    <>
+      <View style={styles.wheelNameBox}>
+        <FitText
+          key={trimmed}
+          style={[styles.wheelName, ink]}
+          maxHeight={WHEEL_NAME_LINES * WHEEL_NAME_LINE_HEIGHT}
+          fontSize={WHEEL_NAME_FONT_SIZE}
+          lineHeight={WHEEL_NAME_LINE_HEIGHT}
+          maxFontSizeMultiplier={1.15}
+        >
+          {trimmed || t('Sin nombre')}
+        </FitText>
+      </View>
+      <View style={styles.wheelSegments}>
+        {target > 0 &&
+          target <= WHEEL_MAX_SEGMENTS &&
+          Array.from({ length: target }, (_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.wheelSegment,
+                gold && styles.wheelSegmentGold,
+                i < done && { backgroundColor: fill },
+              ]}
+            />
+          ))}
+      </View>
+      <View style={styles.wheelFoot}>
+        {target > 0 ? (
+          <Text style={[styles.wheelDone, ink]} maxFontSizeMultiplier={1.15}>
+            {done}
+            <Text style={[styles.wheelTotal, ink]}>/{target}</Text>
+          </Text>
+        ) : (
+          <Text
+            style={[styles.wheelPlan, ink]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.15}
+          >
+            {`${exercise.targetSets || '-'}×${exercise.targetReps || '-'}`}
+          </Text>
+        )}
+        {showTrend &&
+          !!trend &&
           // Solo lleva cifra lo que sube: igual o por debajo, "Sin mejora".
-          trend.isImproved ? (
+          (trend.isImproved ? (
             <TrendDelta
               value={trend.percent}
               improved
-              iconSize={12}
-              textStyle={styles.progressTrend}
+              iconSize={13}
+              color={gold ? theme.colors.onGold : undefined}
+              textStyle={styles.wheelTrend}
             />
           ) : (
-            <Text style={styles.noImprovement} numberOfLines={1}>
+            <Text
+              style={[styles.wheelNoTrend, ink]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.15}
+            >
               {t('Sin mejora')}
             </Text>
-          )
-        ) : target > 0 ? (
-          // Mismo dibujo que el recuento de retos de Inicio (ChallengesStrip):
-          // las hechas grandes y en color —oro; azul si es adicional; verde
-          // si está completo— y "/objetivo" pequeño en blanco. En el marco,
-          // todo más grande.
-          <View style={styles.countRow}>
-            <Text
-              style={[
-                styles.countDone,
-                selected && styles.countDoneSelected,
-                exercise.extra && styles.countDoneExtra,
-                completed && styles.setsCompleted,
-              ]}
-            >
-              {done}
-            </Text>
-            <Text
-              style={[styles.countTotal, selected && styles.countTotalSelected]}
-            >
-              /{target}
-            </Text>
-          </View>
-        ) : (
-          <Text style={[styles.sets, styles.setsCompact]} numberOfLines={1}>
-            {`${exercise.targetSets || '-'}x${exercise.targetReps || '-'}`}
-          </Text>
-        )}
+          ))}
       </View>
-    </Pressable>
+    </>
   );
 }
 
 interface EditableTileProps {
   exercise: ExerciseTile;
-  accent: string;
   handle: ReactNode;
   canRemove: boolean;
   onEdit: () => void;
@@ -1038,7 +1106,6 @@ interface EditableTileProps {
 
 function EditableTile({
   exercise,
-  accent,
   handle,
   canRemove,
   onEdit,
@@ -1058,7 +1125,7 @@ function EditableTile({
         accessibilityLabel={t('Editar {name}', { name })}
       >
         <TileName name={exercise.name} />
-        <TileThumb catalogId={exercise.catalogId} accent={accent} />
+        <TileThumb catalogId={exercise.catalogId} />
         <TileSets exercise={exercise} />
       </Pressable>
       <View style={styles.actions}>
@@ -1166,43 +1233,9 @@ const makeStyles = () =>
       flex: 1,
       backgroundColor: theme.colors.background,
     },
-    // Registro: la casilla elegida, con borde de oro más grueso (el padding
-    // cede lo que gana el borde para que la casilla no crezca).
-    // Registro: el ancho lo pone `WheelSlot` (animado). Padding, borde y
-    // huecos entran en WHEEL_BIG_HEIGHT.
-    tileCompact: {
-      width: '100%',
-      padding: 6,
-      gap: 4,
-    },
+    // ── Ruleta del registro ─────────────────────────────────────────────────
     wheel: {
       height: WHEEL_HEIGHT,
-    },
-    progressDots: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      // Sube lo que crece el hueco por arriba: el punto queda donde estaba.
-      marginTop: 2 - (DOT_HIT_HEIGHT - DOT_HIT) / 2,
-    },
-    progressDotHit: {
-      width: DOT_HIT,
-      height: DOT_HIT_HEIGHT,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    // Pendiente: solo el aro, apagado pero visible en los dos temas.
-    progressDot: {
-      width: DOT_SIZE,
-      height: DOT_SIZE,
-      borderRadius: DOT_SIZE / 2,
-      borderWidth: 1.5,
-      borderColor: theme.colors.textMuted,
-    },
-    progressDotSelected: {
-      width: DOT_SELECTED_WIDTH,
-      borderColor: theme.colors.primaryLine,
-      backgroundColor: theme.colors.primaryLine,
     },
     wheelSlot: {
       width: WHEEL_STEP,
@@ -1212,121 +1245,174 @@ const makeStyles = () =>
     },
     // Maquetada siempre a tamaño completo (más ancha que su hueco, centrada):
     // la escala de `WheelSlot` la encoge.
-    wheelTile: {
+    wheelCard: {
       width: WHEEL_BIG,
-    },
-    // Borde más grueso que el de la rutina: escalado a casilla pequeña, el de
-    // 1 px se quedaba en un hilo.
-    wheelAddTile: {
-      borderWidth: 2,
-      padding: 5,
       height: WHEEL_BIG_HEIGHT,
+    },
+    wheelFace: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: theme.borderRadius.lg,
+      padding: WHEEL_PADDING,
+      paddingTop: WHEEL_PADDING + WHEEL_PLATE_HEIGHT + WHEEL_PLATE_GAP,
+      backgroundColor: theme.colors.surface,
+    },
+    wheelFaceGold: {
+      backgroundColor: theme.colors.primaryFill,
+    },
+    // Estado de la cara neutra (completada, adicional): tiñe, no contornea.
+    wheelTint: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: theme.borderRadius.lg,
+    },
+    wheelInk: {
+      color: theme.colors.onGold,
+    },
+    wheelPlate: {
+      position: 'absolute',
+      top: WHEEL_PADDING,
+      left: WHEEL_PADDING,
+      right: WHEEL_PADDING,
+      height: WHEEL_PLATE_HEIGHT,
+      borderRadius: theme.borderRadius.lg - WHEEL_PADDING,
+      overflow: 'hidden',
+      alignItems: 'center',
       justifyContent: 'center',
-      gap: 10,
+      backgroundColor: theme.colors.gifPlate,
     },
-    // El marco fijo de la elegida.
-    wheelFrame: {
+    wheelPlateIcon: {
+      opacity: 0.25,
+    },
+    wheelPlateImage: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    wheelBadges: {
       position: 'absolute',
-      top: WHEEL_SHADOW_ROOM,
-      width: WHEEL_BIG,
-      height: WHEEL_BIG_HEIGHT,
-      borderWidth: 3,
-      borderColor: theme.colors.primaryLine,
-      borderRadius: theme.borderRadius.md,
+      top: 6,
+      left: 6,
+      flexDirection: 'row',
+      gap: 4,
     },
-    // Anillo por dentro del oro: azul del adicional o verde de la completada
-    // (tapa el borde de la propia casilla, que queda debajo del marco).
-    wheelFrameInner: {
+    wheelNote: {
       position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      borderWidth: 3,
-      borderRadius: theme.borderRadius.md - 3,
+      top: 6,
+      right: 6,
     },
-    // Miniatura del registro: algo más estrecha que la casilla, centrada.
-    thumbCompact: {
-      width: `${WHEEL_THUMB_RATIO * 100}%`,
+    wheelBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    // Completada: borde verde grueso como el azul del adicional (el padding
-    // cede lo que gana el borde para que mida lo mismo).
-    tileCompleted: {
-      borderWidth: 2,
-      padding: 5,
-      borderColor: theme.colors.success,
+    wheelNameBox: {
+      height: WHEEL_NAME_LINES * WHEEL_NAME_LINE_HEIGHT,
+      paddingHorizontal: 4,
+      justifyContent: 'center',
     },
-    // Adicional (no es del día): borde azul más grueso; el padding cede lo que
-    // gana el borde para que mida lo mismo (WHEEL_BIG_HEIGHT).
-    tileExtra: {
-      borderWidth: 2,
-      padding: 5,
-      borderColor: theme.colors.emoji_blue,
+    wheelName: {
+      fontWeight: '700',
+      color: theme.colors.text,
     },
-    progressRow: {
+    wheelSegments: {
+      flexDirection: 'row',
+      gap: 4,
+      height: WHEEL_SEGMENT_HEIGHT,
+      marginTop: WHEEL_FACE_GAP,
+      marginHorizontal: 4,
+    },
+    wheelSegment: {
+      flex: 1,
+      borderRadius: WHEEL_SEGMENT_HEIGHT / 2,
+      backgroundColor: theme.colors.accentLine,
+    },
+    wheelSegmentGold: {
+      backgroundColor: theme.colors.onGoldVeil,
+    },
+    wheelFoot: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      height: COMPACT_FOOT_HEIGHT,
+      justifyContent: 'space-between',
+      height: WHEEL_FOOT_HEIGHT,
+      marginTop: WHEEL_FACE_GAP / 2,
+      paddingHorizontal: 4,
     },
-    setsCompact: {
-      fontSize: 13,
-      fontWeight: '700',
-      lineHeight: COMPACT_FOOT_HEIGHT,
-    },
-    countRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-    },
-    countDone: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: theme.colors.primary,
-      fontVariant: ['tabular-nums'],
-    },
-    countDoneSelected: {
-      fontSize: 20,
-      lineHeight: COMPACT_FOOT_HEIGHT,
-    },
-    countDoneExtra: {
-      color: theme.colors.emoji_blue,
-    },
-    countTotal: {
-      fontSize: 11,
-      fontWeight: '700',
+    wheelDone: {
+      fontFamily: theme.fonts.display,
+      fontSize: 18,
+      // El alto de WHEEL_FOOT_HEIGHT (en cifra: lo comprueba un test).
+      lineHeight: 22,
       color: theme.colors.text,
       fontVariant: ['tabular-nums'],
     },
-    countTotalSelected: {
-      fontSize: 14,
-    },
-    setsCompleted: {
-      color: theme.colors.success,
-    },
-    // Nota del ejercicio: insignia dorada (oro de superficie con su tinta)
-    // arriba a la derecha de la miniatura (abajo va el play de la elegida);
-    // destaca sobre el fondo claro de los GIF del catálogo en día y en noche.
-    noteBadge: {
-      position: 'absolute',
-      top: 2,
-      right: 2,
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.primaryFill,
-    },
-    progressTrend: {
+    wheelTotal: {
+      fontWeight: '600',
       fontSize: 13,
-      lineHeight: COMPACT_FOOT_HEIGHT,
+      color: theme.colors.textSecondary,
     },
-    noImprovement: {
+    wheelPlan: {
+      fontSize: 13,
+      fontWeight: '700',
+      lineHeight: WHEEL_FOOT_HEIGHT,
+      color: theme.colors.textSecondary,
+      fontVariant: ['tabular-nums'],
+    },
+    wheelTrend: {
+      fontSize: 13,
+      lineHeight: WHEEL_FOOT_HEIGHT,
+    },
+    wheelNoTrend: {
       flexShrink: 1,
       fontSize: 13,
       fontWeight: '700',
-      lineHeight: COMPACT_FOOT_HEIGHT,
+      lineHeight: WHEEL_FOOT_HEIGHT,
       color: theme.colors.warning,
+    },
+    // La carta de añadir: hundida, que se lea como un hueco y no como otro
+    // ejercicio.
+    wheelAdd: {
+      paddingTop: WHEEL_PADDING,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+      backgroundColor: theme.colors.primaryMuted,
+    },
+    wheelAddLabel: {
+      fontSize: 16,
+      fontWeight: '700',
+      lineHeight: 20,
+      color: theme.colors.primary,
+      textAlign: 'center',
+    },
+    track: {
+      flexDirection: 'row',
+      gap: 5,
+    },
+    trackHit: {
+      flex: 1,
+      height: TRACK_HIT_HEIGHT,
+      justifyContent: 'center',
+    },
+    trackBar: {
+      height: TRACK_HEIGHT,
+      borderRadius: TRACK_SELECTED_HEIGHT / 2,
+      overflow: 'hidden',
+      backgroundColor: theme.colors.accentLine,
+    },
+    trackBarSelected: {
+      height: TRACK_SELECTED_HEIGHT,
+    },
+    // La elegida se distingue aunque no lleve ninguna serie: su color a media
+    // tinta, y encima el relleno.
+    trackHalo: {
+      ...StyleSheet.absoluteFillObject,
+      opacity: 0.45,
+    },
+    trackBarExtra: {
+      backgroundColor: theme.colors.emoji_blueMuted,
+    },
+    trackFill: {
+      height: '100%',
+      borderRadius: TRACK_SELECTED_HEIGHT / 2,
     },
     // En edición el asa y las acciones van a ras de los bordes de la casilla.
     tileEditing: {
@@ -1393,10 +1479,6 @@ const makeStyles = () =>
       lineHeight: NAME_LINE_HEIGHT,
       color: theme.colors.text,
       textAlign: 'center',
-    },
-    nameCompact: {
-      fontSize: COMPACT_NAME_FONT_SIZE,
-      lineHeight: COMPACT_NAME_LINE_HEIGHT,
     },
     evolutionLink: {
       alignSelf: 'stretch',

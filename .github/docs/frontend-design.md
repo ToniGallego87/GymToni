@@ -189,6 +189,14 @@ Reglas de color:
   semana por tramos. Una sola tarjeta, sin carrusel. Si su subtítulo tiene
   alternativa (otro día), va como botón "Cambiar" aparte, no como subtítulo
   pulsable: el texto es parte de la tarjeta.
+  La tarjeta de usuario del Perfil lleva sus mismos colores. Encima del oro:
+  `Button` con `variant="ink"`, `LevelPill` con `onGold`, y velo `onGoldVeil`
+  en botones pequeños y filetes.
+- **Ruleta del registro** (`ExerciseTileGrid` con `selection`) — tarjetas en
+  abanico; la del centro, rellena de oro, es la elegida. Cada una lleva dos
+  caras (neutra y oro) y la de oro aparece según se acerca al centro. El estado
+  va en insignias sobre la placa del GIF y en un tinte, nunca en contornos. Debajo,
+  la pista del día: un tramo por ejercicio, todos del mismo ancho.
 - **`ChallengesStrip`** — la tira bajo la hero de Inicio y Cardio: "Retos de la
   semana", el recuento de superados y un anillo por reto; abre `ChallengesModal`. Superficie, no color: no
   compite con la hero.

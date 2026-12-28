@@ -294,7 +294,7 @@ export function ProfileScreen({
           {/* Editar (o completar) el perfil público: solo con cuenta, que es
               donde vive. Arriba a la derecha de la tarjeta, junto al nombre.
               Mientras no se sabe si hay perfil, espera desactivado. A su
-              derecha, la X roja de cerrar sesión (con confirmación): la
+              derecha, cerrar sesión (con confirmación): la
               misma salida que en Datos y nube, sin tener que ir allí. */}
           {hasAccount && (
             <View style={styles.cornerActions}>
@@ -314,13 +314,12 @@ export function ProfileScreen({
                 <MaterialCommunityIcons
                   name={isProfileFilled ? 'pencil' : 'account-plus-outline'}
                   size={18}
-                  color={theme.colors.primary}
+                  color={theme.colors.onGold}
                 />
               </Pressable>
               <Pressable
                 style={({ pressed }) => [
                   styles.cornerButton,
-                  styles.signOutButton,
                   pressed && styles.menuTilePressed,
                 ]}
                 onPress={() => setShowSignOut(true)}
@@ -332,7 +331,7 @@ export function ProfileScreen({
                 <MaterialCommunityIcons
                   name="logout"
                   size={18}
-                  color={theme.colors.error}
+                  color={theme.colors.onGold}
                 />
               </Pressable>
             </View>
@@ -358,12 +357,17 @@ export function ProfileScreen({
                   <MaterialCommunityIcons
                     name={pickingAvatar ? 'progress-upload' : 'camera'}
                     size={14}
-                    color={theme.colors.onGold}
+                    color={theme.colors.primaryFill}
                   />
                 </Pressable>
               )}
             </View>
-            <View style={styles.identityTextWrap}>
+            <View
+              style={[
+                styles.identityTextWrap,
+                hasAccount && styles.identityTextBesideActions,
+              ]}
+            >
               <FitText
                 key={identityTitle}
                 style={styles.identityName}
@@ -373,7 +377,11 @@ export function ProfileScreen({
                 {identityTitle}
               </FitText>
               {/* Pulsable como la de la barra: el nivel lleva a Logros. */}
-              <LevelPill level={level.level} onPress={onOpenAchievements} />
+              <LevelPill
+                level={level.level}
+                onGold
+                onPress={onOpenAchievements}
+              />
               {!profileUnknown && (
                 <Text style={styles.identityBio} numberOfLines={3}>
                   {isProfileFilled
@@ -395,7 +403,7 @@ export function ProfileScreen({
           {!profileUnknown && !hasAccount && (
             <Button
               title={t('Iniciar sesión')}
-              variant="primary"
+              variant="ink"
               size="medium"
               onPress={() => onOpenAccount?.()}
             />
@@ -516,23 +524,22 @@ const makeStyles = () =>
     },
 
     // Cabecera: foto + nombre + bio, y debajo las cifras, en una sola tarjeta.
+    // Los colores de la hero de fuerza (`HeroCard`): oro liso, todo lo escrito
+    // en su tinta y velo oscuro para botones y filetes.
     identityCard: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      padding: theme.spacing.md,
-      gap: 14,
+      backgroundColor: theme.colors.primaryFill,
+      borderRadius: theme.borderRadius.xl,
+      padding: 20,
+      gap: 16,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     identityRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 14,
     },
-    // Lápiz de la foto: disco dorado pegado a su esquina inferior derecha, con
-    // un borde del color del fondo para que se lea como encima de la foto y no
+    // Cámara de la foto: disco de tinta pegado a su esquina inferior derecha, con
+    // un borde del color de la tarjeta para que se lea como encima de la foto y no
     // como parte de ella.
     avatarEditBadge: {
       position: 'absolute',
@@ -543,32 +550,33 @@ const makeStyles = () =>
       borderRadius: 13,
       alignItems: 'center',
       justifyContent: 'center',
-      // Oro de relleno: el de tinta, en claro, se comía el icono oscuro.
-      backgroundColor: theme.colors.primaryFill,
+      backgroundColor: theme.colors.onGold,
       borderWidth: 2,
-      borderColor: theme.colors.surface,
+      borderColor: theme.colors.primaryFill,
     },
     identityTextWrap: {
       flex: 1,
       gap: 3,
-      // Deja sitio a la X y al lápiz de la esquina.
+    },
+    // Deja sitio a los dos botones de la esquina.
+    identityTextBesideActions: {
       paddingRight: 80,
     },
     identityName: {
       fontSize: 22,
       fontFamily: theme.fonts.display,
-      color: theme.colors.text,
+      color: theme.colors.onGold,
       lineHeight: 30,
     },
     identityBio: {
       fontSize: 13,
-      color: theme.colors.textSecondary,
+      fontWeight: '500',
+      color: theme.colors.onGold,
+      opacity: 0.75,
       lineHeight: 18,
     },
 
-    // Lápiz de la tarjeta: misma píldora que el "Editar" de la ficha de rutina,
-    // en la esquina superior derecha, a la altura del nombre.
-    // La X de cerrar sesión y el lápiz, juntos en la esquina.
+    // Editar y cerrar sesión, juntos en la esquina superior derecha.
     cornerActions: {
       position: 'absolute',
       top: 12,
@@ -583,19 +591,13 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-    },
-    // Rojo de salida (el mismo velo que los avisos de error), no oro.
-    signOutButton: {
-      backgroundColor: theme.colors.errorMuted,
+      backgroundColor: theme.colors.onGoldVeil,
     },
 
     // Números. Sin título propio ni icono: los rótulos ya nombran cada cifra.
     summaryDividerLine: {
       height: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: theme.colors.onGoldVeil,
     },
     summaryRow: {
       flexDirection: 'row',
@@ -608,20 +610,22 @@ const makeStyles = () =>
     summaryValue: {
       fontSize: 24,
       fontFamily: theme.fonts.display,
-      color: theme.colors.primary,
+      color: theme.colors.onGold,
       lineHeight: 33,
     },
     summaryLabel: {
       marginTop: 2,
       fontSize: 12,
-      color: theme.colors.textSecondary,
+      fontWeight: '600',
+      color: theme.colors.onGold,
+      opacity: 0.75,
       lineHeight: 16,
       textAlign: 'center',
     },
     summaryDivider: {
       width: 1,
       height: 34,
-      backgroundColor: theme.colors.border,
+      backgroundColor: theme.colors.onGoldVeil,
     },
 
     // Menú: cuadrícula de casillas cuadradas, tres por fila, con el mismo

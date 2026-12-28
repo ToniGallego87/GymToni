@@ -11,6 +11,8 @@ interface LevelPillProps {
   level: number;
   /** Solo el número (sin "Nivel"): para la barra superior, donde no cabe más. */
   compact?: boolean;
+  /** Encima de una tarjeta de oro: tinta de fondo y el oro en la letra. */
+  onGold?: boolean;
   /** Si se pasa, la píldora es un botón (→ Logros). */
   onPress?: () => void;
 }
@@ -26,7 +28,7 @@ interface LevelPillProps {
  * (`lib/levelPulse`): un latido que la agranda y la blanquea para que se vea
  * de dónde han ido a parar los puntos que se acaban de ganar.
  */
-export function LevelPill({ level, compact, onPress }: LevelPillProps) {
+export function LevelPill({ level, compact, onGold, onPress }: LevelPillProps) {
   const label = t('Nivel {n}', { n: level });
   const pulse = useRef(new Animated.Value(0)).current;
   // Vuelo de los puntos ganados hacia la píldora: 0 → aparecen a su izquierda,
@@ -128,10 +130,22 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
         <MaterialCommunityIcons
           name="star-four-points"
           size={compact ? 16 : 12}
-          color={compact ? theme.colors.primary : theme.colors.onGold}
+          color={
+            compact
+              ? theme.colors.primary
+              : onGold
+              ? theme.colors.primaryFill
+              : theme.colors.onGold
+          }
         />
       </Animated.View>
-      <Text style={[styles.text, compact && styles.textCompact]}>
+      <Text
+        style={[
+          styles.text,
+          onGold && styles.textOnGold,
+          compact && styles.textCompact,
+        ]}
+      >
         {compact ? String(level) : label}
       </Text>
     </>
@@ -218,6 +232,7 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
           <Pressable
             style={({ pressed }) => [
               styles.pill,
+              onGold && styles.pillOnGold,
               compact && styles.pillCompact,
               pressed && styles.pressed,
             ]}
@@ -235,7 +250,11 @@ export function LevelPill({ level, compact, onPress }: LevelPillProps) {
   }
   const staticPill = (
     <View
-      style={[styles.pill, compact && styles.pillCompact]}
+      style={[
+        styles.pill,
+        onGold && styles.pillOnGold,
+        compact && styles.pillCompact,
+      ]}
       accessibilityLabel={label}
     >
       {body}
@@ -279,6 +298,12 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryFill,
       overflow: 'hidden',
+    },
+    pillOnGold: {
+      backgroundColor: theme.colors.onGold,
+    },
+    textOnGold: {
+      color: theme.colors.primaryFill,
     },
     // En la barra superior: más grande (es un botón, no una etiqueta) y
     // centrada en la fila (el alignSelf de arriba la pegaba al borde de

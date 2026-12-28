@@ -188,7 +188,7 @@ export function ExerciseResultDisplay({
             {/* El icono va DENTRO del texto (los iconos de vector-icons son
                 Text): así acompaña a la última palabra aunque el nombre ocupe
                 dos líneas, en vez de quedarse colgado al margen. */}
-            <Text style={styles.exerciseName}>
+            <Text style={[styles.exerciseName, styles.exerciseNameLink]}>
               {exerciseName}{' '}
               <MaterialCommunityIcons
                 name="chart-line"
@@ -351,6 +351,11 @@ const makeStyles = () =>
       fontWeight: '700',
       color: theme.colors.text,
       lineHeight: 24,
+    },
+    // Dentro del botón mide lo que ocupa: con `flex: 1` la caja se estiraba al
+    // alto del GIF y un nombre de una línea se quedaba arriba, sin centrar.
+    exerciseNameLink: {
+      flex: 0,
     },
 
     // Nombre pulsable (→ evolución del ejercicio): fila nombre + icono de

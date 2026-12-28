@@ -21,20 +21,6 @@ aquí hasta que se prueba lo que dice que falta.
 
 ## Mejoras visuales y de UX
 
-- [ ] **[Bug] Última palabra escondida con la letra del sistema grande** — en
-      Android, un texto que llena el renglón al píxel exacto puede perder la
-      última palabra. Visto una vez: la frase del descanso en Configuración se
-      quedó sin "(hasta 5:00)", con Android 16 y la letra al 150 %. Causa
-      probable, sin confirmar: React Native redondea el ancho 1 px al medir y,
-      al pintar, la palabra baja a una línea sin sitio. No lo arreglan
-      `useBoundsForWidth=false` en `styles.xml` ni
-      `textBreakStrategy="simple"` en `AppText` (probados el 2026-12-27).
-      Por probar: un margen mínimo a la derecha en `AppText`.
-      **Por qué:** quien usa letra grande es quien más necesita leer la frase
-      entera, y puede pasar en cualquier pantalla.
-      **Archivos:** `components/AppText.tsx`,
-      `features/workout/SettingsScreen.tsx:222`.
-      **Esfuerzo:** medio.
 - [ ] **[iOS] Vibración en un iPhone de verdad** — hecho en código
       (toques en `lib/haptics.ts`: Android sigue con `Vibration` y sus ms, iOS
       con `expo-haptics`; teclado con `automaticallyAdjustKeyboardInsets` en
@@ -81,6 +67,19 @@ aquí hasta que se prueba lo que dice que falta.
 
 Candidatas (compatibles con las restricciones). Las **[Lanzamiento]** van
 primero porque sin ellas no se publica.
+
+- [ ] **[Lanzamiento] Decidir el nombre de la app** — en duda desde el
+      2026-12-28. Hasta cerrarlo quedan en espera el dominio, el correo propio,
+      los textos e imágenes de la ficha y los enlaces del QR. Al cambiarlo,
+      decidir también el identificador (`com.tonigallego.gymbro`): publicado ya
+      no se puede cambiar, y con uno nuevo la app se instala aparte y vacía
+      (los testers pasan sus datos con la cuenta o la copia JSON).
+      **Por qué:** es lo primero de lo que depende casi todo el lanzamiento.
+      **Archivos:** `app.json`, `android/app/build.gradle`,
+      `android/app/src/main/res/values/strings.xml`,
+      `android/app/src/main/AndroidManifest.xml`, `data/legal.json`,
+      `store-assets/listing/`.
+      **Esfuerzo:** medio.
 
 - [ ] **[Lanzamiento] Política de privacidad real y Data Safety** — hecho en
       código: texto en `data/legal.json` (fuente única de la app y de
@@ -133,6 +132,12 @@ primero porque sin ellas no se publica.
       fuente, y servirlos desde un sitio propio.
       **Por qué:** una reclamación de copyright puede tumbar la ficha de la
       tienda entera.
+      **Opciones (2026-12-28):** pedir a Gym Visual presupuesto para lo que ya
+      se usa (el repo dice que su permiso no vale para quien lo copia); o
+      RepDB, 499 $ una vez, 857 ejercicios (668 animados), con uso comercial y
+      CDN propio permitidos, pero hay que emparejarlos con el catálogo y los
+      que falten se quedan sin imagen. Los conjuntos libres (wger,
+      free-exercise-db) no tienen animaciones y su origen es dudoso.
       **Archivos:** `data/exerciseCatalog.ts:63-67` (`CDN`, `ATTRIBUTION`,
       `gifUrl`, `thumbUrl`), `data/exerciseCatalog.json` (1324 `mediaId`).
       **Esfuerzo:** medio.

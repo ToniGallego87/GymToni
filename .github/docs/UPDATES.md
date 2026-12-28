@@ -35,6 +35,22 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   y movía la silueta durante unos fotogramas. Su letra se calcula de antemano y
   es la misma en todo el mes.
 - **Píldora de nivel que se quedaba en blanco** tras el latido de un premio.
+- **Ruleta de ejercicios del registro, rehecha:** tarjetas en abanico y la
+  elegida entera en oro, como la hero de Inicio, sin marco ni contornos. El oro
+  pasa de una a otra siguiendo al dedo. Placa blanca con el GIF, un tramo por
+  serie y el recuento; completada, adicional y nota van en insignias. Los
+  puntos de debajo pasan a una pista de tramos, uno por ejercicio, que se llena
+  con sus series (desde 2 ejercicios; antes, 4). `WheelCard` y `ExerciseTrack`
+  en `ExerciseTileGrid`, que pierde la prop `accent`, sin uso.
+- **Tarjeta de usuario del Perfil en oro**, con los colores de la hero de
+  fuerza. `LevelPill` gana `onGold` y `Button` la variante `ink`, para ir
+  encima de una tarjeta de oro.
+- **Detalle de un día:** el nombre de un ejercicio de una sola línea queda
+  centrado con su GIF.
+- **Última palabra escondida con la letra del sistema grande** (Android): la
+  frase del descanso en Configuración perdía "(hasta 5:00)". React Native medía
+  con el ancho exacto y pintaba en la caja ya redondeada; `AppText` reserva
+  0,99 px a la derecha al medir, que al pintar no quitan nada.
 - **Contraste del modo claro** revisado: el texto da al menos 4,5:1.
 - **Piezas:** `AppText`, `PressScale`, `DayIconTile` y `lib/fonts.ts` nuevas;
   `GradientFill` pasa a `CardTint` y `GradientCtaButton` a `CtaButton`;
@@ -137,7 +153,7 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   deshacer.
 - **La siguiente serie no propone más peso** si la que acabas de hacer no llegó
   al tope de repeticiones, aunque la vez anterior se subiera ahí.
-- **Ejercicio a medias, en amarillo** en los puntos bajo la ruleta (antes,
+- **Ejercicio a medias, en amarillo** en la pista bajo la ruleta (antes,
   verde como los hechos).
 - **Pegar una rutina escrita de cualquier forma** (`parseRoutineText`): "- Press
   banca: 4x8 reps", "4 series de 10-12", "3x30 segundos", días con "Día 1:

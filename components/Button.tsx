@@ -13,7 +13,8 @@ import { theme } from '@lib/theme';
 interface ButtonProps {
   title: string;
   onPress: (event: GestureResponderEvent) => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  /** `ink`: el principal cuando va encima de una tarjeta de oro. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'ink';
   disabled?: boolean;
   style?: ViewStyle;
   size?: 'small' | 'medium' | 'large';
@@ -31,6 +32,7 @@ export function Button({
     if (disabled) return theme.colors.surfaceAlt;
     if (variant === 'secondary') return theme.colors.surfaceAlt;
     if (variant === 'danger') return theme.colors.error;
+    if (variant === 'ink') return theme.colors.onGold;
     return theme.colors.primaryFill;
   };
 
@@ -39,6 +41,7 @@ export function Button({
     if (variant === 'secondary') return theme.colors.text;
     // Cada relleno tiene su tinta (ver theme.ts).
     if (variant === 'danger') return theme.colors.onDanger;
+    if (variant === 'ink') return theme.colors.primaryFill;
     return theme.colors.onGold;
   };
 

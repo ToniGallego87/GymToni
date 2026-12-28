@@ -1936,10 +1936,9 @@ export function WorkoutLogScreen({
           />
         ) : (
           <>
-            {/* Los ejercicios en casillas (el mismo dibujo que la ficha de la
-            rutina), en una tira que se desliza en horizontal: se elige uno con
-            un toque y su panel sale debajo, enlazado por el mismo borde de
-            oro. El GIF se reproduce desde la casilla elegida (su play). */}
+            {/* Los ejercicios en una ruleta de tarjetas que se desliza en
+            horizontal: la del centro, en oro, es la elegida y su panel sale
+            debajo. El GIF se amplía desde ella (su lupa). */}
             {sessionExercises.length > 0 && (
               <View style={styles.exerciseGrid}>
                 <ExerciseTileGrid
@@ -1951,7 +1950,6 @@ export function WorkoutLogScreen({
                     targetReps: exercise.targetReps,
                     extra: isExtraExerciseId(exercise.id),
                   }))}
-                  accent={dayAccent}
                   selection={{
                     selectedId: selectedExerciseId,
                     inset: SCROLL_SIDE_PADDING,

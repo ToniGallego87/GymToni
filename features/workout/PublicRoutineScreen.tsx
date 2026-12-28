@@ -895,10 +895,7 @@ export function PublicRoutineScreen({
                         propia: GIF grande, nombre y plan de series. */}
                     {expanded && (
                       <Animated.View entering={fadeIn} exiting={fadeOut}>
-                        <ExerciseTileGrid
-                          exercises={day.exercises}
-                          accent={accent}
-                        />
+                        <ExerciseTileGrid exercises={day.exercises} />
                       </Animated.View>
                     )}
 

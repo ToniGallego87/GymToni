@@ -171,7 +171,7 @@ GymToni/
 │   ├── ExerciseHistoryList.tsx ← Sesiones de un ejercicio con sus series (Progreso y popup del registro)
 │   ├── ExerciseHistoryModal.tsx ← Popup del historial de un ejercicio, desde el registro
 │   ├── BarWeightModal.tsx    ← Popup del peso de la barra de un ejercicio, desde el registro
-│   ├── ExerciseTileGrid.tsx  ← Casillas de ejercicios: ruleta del registro (con su fila de puntos) y cuadrícula de la ficha de rutina
+│   ├── ExerciseTileGrid.tsx  ← Casillas de ejercicios: ruleta del registro (con su pista de tramos) y cuadrícula de la ficha de rutina
 │   ├── CardioInputField.tsx  ← Registro de cardio por disciplina
 │   ├── GymIcon.tsx / DayAccentIcon.tsx ← Iconos de grupo muscular por día
 │   ├── Avatar.tsx            ← Foto de perfil (fuente única de las pantallas sociales)

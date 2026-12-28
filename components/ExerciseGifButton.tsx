@@ -41,7 +41,7 @@ interface ExerciseGifButtonProps {
    */
   onAssign?: (catalogId: string) => void;
   /**
-   * CAPA sobre una miniatura que ya pinta otro (la casilla del marco del
+   * CAPA sobre una miniatura que ya pinta otro (la tarjeta elegida del
    * registro): sin fondo, borde ni fotograma propios, así elegir la casilla no
    * recarga su imagen (antes se cambiaba por la de este botón y parpadeaba).
    * Pinta solo el GIF EN MOVIMIENTO, que aparece cuando ha cargado (hasta
@@ -159,7 +159,7 @@ export function ExerciseGifButton({
               source={{ uri: gif }}
               style={[
                 styles.thumb,
-                styles.thumbContain,
+                styles.thumbLayer,
                 loadedGif !== gif && styles.hidden,
               ]}
               resizeMode="contain"
@@ -247,8 +247,8 @@ export function ExerciseGifButton({
 
 /**
  * Lupa amarilla de la esquina de una miniatura: ampliar el GIF (o buscar uno,
- * `search`, si no tiene). La lleva cada casilla del registro; en la del marco
- * es además el botón (modo `layer`).
+ * `search`, si no tiene). La lleva cada tarjeta de la ruleta del registro; en la
+ * elegida es además el botón (modo `layer`).
  */
 export function GifCornerBadge({ search = false }: { search?: boolean }) {
   return (
@@ -296,6 +296,11 @@ const makeStyles = () =>
     // `contain`: se ve el GIF entero, así que ni recorta ni hace falta el zoom
     // que compensa el aire del catálogo.
     thumbContain: {
+      transform: [{ scale: 1 }],
+    },
+    // En capa, sobre la placa blanca del registro.
+    thumbLayer: {
+      backgroundColor: theme.colors.gifPlate,
       transform: [{ scale: 1 }],
     },
     thumbSpinner: {

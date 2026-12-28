@@ -103,6 +103,9 @@ export const darkColors = {
   // son intencionales en ambas pieles y por eso llevan nombre de token.
   qrLight: '#FFFFFF',
   qrDark: '#000000',
+  // Placa de los GIF del catálogo, que son opacos y blancos: FIJA también, para
+  // que la llenen sin que se vea su recuadro.
+  gifPlate: '#FFFFFF',
 };
 
 // Modo día: lienzo papel cálido y tarjetas blancas, sin bordes. Mismas CLAVES
@@ -165,6 +168,7 @@ const lightColors: typeof darkColors = {
   // Fijos en ambos temas (ver darkColors): un QR siempre negro sobre blanco.
   qrLight: '#FFFFFF',
   qrDark: '#000000',
+  gifPlate: '#FFFFFF',
 };
 
 function buildTheme(mode: ThemeMode) {
