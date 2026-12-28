@@ -91,7 +91,8 @@ const profileCache = new Map<
   {
     profile: Profile | null;
     routines: PublicRoutineSummary[];
-    followers: number;
+    /** `null`: no se sabe (sin cuenta, el servidor no lo dice). */
+    followers: number | null;
     following: boolean;
     activity: ActivityItem[];
     activityMore: boolean;
@@ -118,7 +119,7 @@ function cacheMerge(
   profileCache.set(userId, {
     profile: null,
     routines: [],
-    followers: 0,
+    followers: null,
     following: false,
     activity: [],
     activityMore: false,
@@ -277,7 +278,11 @@ export function UserProfileScreen({
       const [prof, routs, follc, foll] = await Promise.all([
         getProfile(userId),
         getUserPublicRoutines(userId),
-        getFollowerCount(userId),
+        // El recuento solo se da con sesión y es lo accesorio de la cabecera: ni
+        // sin cuenta ni si falla puede tumbar el perfil y sus rutinas.
+        user
+          ? getFollowerCount(userId).catch(() => stored?.followers ?? null)
+          : null,
         // Sin sesión resuelta no se puede saber si le sigues: se deja en
         // `null` (el botón espera) en vez de afirmar que no.
         sessionLoading
@@ -605,14 +610,20 @@ export function UserProfileScreen({
             y siempre visible. */}
         <View style={styles.card}>
           <View style={styles.headerRow}>
-            <Avatar uri={profile?.avatar_url} size={72} loading={loading} />
+            <Avatar
+              uri={profile?.avatar_url}
+              size={72}
+              loading={loading}
+              onGold
+            />
             <View style={styles.headerInfo}>
               <View style={styles.metaRow}>
                 {/* Mientras no se sabe, un hueco del alto del texto en vez de
                     "0 seguidores": ese 0 no es un estado de carga, es una
-                    afirmación falsa sobre una persona. */}
+                    afirmación falsa sobre una persona. Cargado y sin dato
+                    (sin cuenta), no se dice nada. */}
                 {followers == null ? (
-                  <View style={styles.followersSkeleton} />
+                  loading && <View style={styles.followersSkeleton} />
                 ) : (
                   <Text style={styles.followers}>
                     {followers === 1
@@ -932,10 +943,10 @@ const makeStyles = () =>
       borderRadius: 4,
       backgroundColor: theme.colors.onGoldVeil,
     },
-    // Hueco del alto exacto de un Button `medium` (paddingVertical 12 + 12 +
-    // lineHeight 20 = 44) mientras no se sabe si ya le sigues.
+    // Hueco del alto exacto de un Button `medium` (paddingVertical 14 + 14 +
+    // lineHeight 20 = 48) mientras no se sabe si ya le sigues.
     followSkeleton: {
-      height: 44,
+      height: 48,
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.onGoldVeil,
     },

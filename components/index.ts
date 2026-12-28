@@ -3,7 +3,6 @@ export type { HeroCardProps, HeroCardStat } from './HeroCard';
 export { StatsStrip } from './StatsStrip';
 export { SectionLegend } from './SectionLegend';
 export { ActivityList } from './ActivityList';
-export type { StatsStripStat } from './StatsStrip';
 export { ChallengesStrip } from './ChallengesStrip';
 export { ChallengesModal } from './ChallengesModal';
 export { AnchorMenu } from './AnchorMenu';
@@ -19,12 +18,18 @@ export {
 } from './AchievementPoster';
 export { CardTint } from './CardTint';
 export { PressScale } from './PressScale';
-export { HistoryCard, HistoryCardHeader, HistoryCardRow } from './HistoryCard';
+export {
+  HISTORY_ICON_SIZE,
+  HistoryCard,
+  HistoryCardHeader,
+  HistoryCardRow,
+} from './HistoryCard';
 export { Avatar } from './Avatar';
 // AnimatedCounter no se re-exporta: solo lo consume TrendDelta por ruta relativa.
 export { TrendDelta } from './TrendDelta';
 export { BarChart, getChartWidth } from './BarChart';
 export { SplashFade } from './SplashFade';
+export { DataLoadError } from './DataLoadError';
 export { BadgeMedal } from './BadgeMedal';
 export type { BarChartPoint } from './BarChart';
 export { DayIconTile } from './DayIconTile';

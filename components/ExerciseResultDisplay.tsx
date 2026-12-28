@@ -26,9 +26,6 @@ interface ExerciseResultDisplayProps {
   improvement?: { isImproved: boolean; percent: number } | null;
   targetSets?: number;
   targetReps?: string | number;
-  isDetail?: boolean;
-  // Color del estado de la tarjeta (CardTint); el neutro no tiñe.
-  accent?: string;
   // Fija un GIF al ejercicio de la rutina desde el buscador (botón Asignar).
   onAssignGif?: (catalogId: string) => void;
   // Abre la evolución de este ejercicio (gráfica de progreso) preseleccionado.
@@ -89,8 +86,6 @@ export function ExerciseResultDisplay({
   improvement,
   targetSets,
   targetReps,
-  isDetail = false,
-  accent = theme.colors.current,
   onAssignGif,
   onOpenProgress,
   extra = false,
@@ -155,11 +150,7 @@ export function ExerciseResultDisplay({
 
   return (
     <View style={styles.container}>
-      {extra ? (
-        <CardTint accent={theme.colors.emoji_blue} />
-      ) : (
-        isDetail && <CardTint accent={accent} />
-      )}
+      {extra && <CardTint accent={theme.colors.emoji_blue} />}
 
       {/* Cabecera: nombre del ejercicio + objetivo y mejora a la derecha. */}
       <View style={styles.header}>
@@ -317,13 +308,10 @@ const makeStyles = () =>
     container: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingVertical: 12,
       marginVertical: 5,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
 
     extraTag: {
@@ -370,7 +358,6 @@ const makeStyles = () =>
     // Tan alto como dos líneas del nombre, para que el
     // GIF se vea y no quede como un sello al lado de un título a dos líneas.
     gifButtonNeutral: {
-      borderColor: theme.colors.cardBorder,
       width: 54,
       height: 54,
     },

@@ -20,9 +20,9 @@ export function ConfettiBurst() {
     const colors = [
       theme.colors.primary,
       theme.colors.success,
-      theme.colors.current,
+      theme.colors.emoji_blue,
       theme.colors.error,
-      theme.colors.white,
+      theme.colors.text,
     ];
     return Array.from({ length: PIECES }, (_, i) => {
       const angle = (i / PIECES) * Math.PI * 2 + Math.random() * 0.4;

@@ -14,7 +14,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  CardTint,
   StretchScrollView,
   Toast,
   TopBarActionButton,
@@ -60,7 +59,8 @@ import { useWorkout } from '@hooks/useWorkout';
 import { useExerciseKeyResolver } from '@hooks/useExerciseKeyResolver';
 import { useExerciseNoteOf } from '@hooks/useExerciseNotes';
 import { useAfterFirstPaint } from '@hooks/useDeferredReady';
-import { theme, getTrainingAccent, getDisplayDayName } from '@lib/theme';
+import { theme, getDisplayDayName } from '@lib/theme';
+import { topBarTitleText } from '@lib/textStyles';
 import { t, fmtNum } from '@lib/i18n';
 import {
   buildImprovementFromStrengthScores,
@@ -295,7 +295,6 @@ export function DetailScreen({
       onPress: () => setShowDeleteModal(true),
     });
   }
-  const dayAccent = getTrainingAccent({ emoji: day.emoji, name: day.name });
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { bottom: floatingBackBottom, scrollBottomPadding } =
     getFloatingBackButtonMetrics(insets.bottom);
@@ -482,9 +481,9 @@ export function DetailScreen({
             )}
 
             {/* En un día de cardio la tira ES el total del día y debajo vienen las
-            disciplinas con el mismo tipo de cifras: va con relleno sólido y
-            números mayores (relleno = el total; contorno = cada parte) para que
-            no se confunda con una disciplina más. */}
+            disciplinas con el mismo tipo de cifras: es la tarjeta que manda
+            (lavanda rellena, tinta oscura, números mayores), para que no se
+            confunda con una disciplina más. */}
             {summaryItems.length > 0 && (
               <View
                 style={[
@@ -492,7 +491,6 @@ export function DetailScreen({
                   isCardioTotal && styles.summaryCardTotal,
                 ]}
               >
-                {!isCardioTotal && <CardTint accent={dayAccent} />}
                 {summaryItems.map((item) => (
                   <View key={item.key} style={styles.summaryItem}>
                     {item.improvement ? (
@@ -516,7 +514,10 @@ export function DetailScreen({
                       </Text>
                     )}
                     <Text
-                      style={styles.summaryLabel}
+                      style={[
+                        styles.summaryLabel,
+                        isCardioTotal && styles.summaryLabelTotal,
+                      ]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
                     >
@@ -598,8 +599,6 @@ export function DetailScreen({
                   }
                   improvement={exerciseImprovement}
                   load={load}
-                  isDetail={true}
-                  accent={dayAccent}
                 />
               );
             })}
@@ -619,8 +618,6 @@ export function DetailScreen({
                     name: exerciseLog.exerciseName,
                     catalogId: exerciseLog.catalogId,
                   })}
-                  isDetail={true}
-                  accent={theme.colors.emoji_blue}
                   extra
                 />
               );
@@ -640,7 +637,6 @@ export function DetailScreen({
                       key={`${discipline.type}-${incline}-${index}`}
                       style={styles.cardioBox}
                     >
-                      <CardTint accent={dayAccent} />
                       <View style={styles.cardioBody}>
                         <MaterialCommunityIcons
                           name={
@@ -746,11 +742,7 @@ export function DetailScreen({
         }
         titleElement={
           isCardioOnlyLog(log) ? undefined : (
-            <FitText
-              key={day.name}
-              style={styles.topBarTitleText}
-              minFontSize={12}
-            >
+            <FitText key={day.name} style={styles.topBarTitle} minFontSize={12}>
               {getDisplayDayName(day.name)}
             </FitText>
           )
@@ -770,6 +762,7 @@ export function DetailScreen({
               label={t('Editar')}
               icon="pencil"
               iconOnly
+              tone={isCardioOnlyLog(log) ? 'cardio' : 'strength'}
               onPress={onEdit}
             />
           ) : undefined
@@ -803,6 +796,7 @@ export function DetailScreen({
             ? undefined
             : takenStrengthDates(state.logs, log.id)
         }
+        tone={isCardioOnlyLog(log) ? 'cardio' : 'strength'}
       />
 
       <WeekDateConfirmModal
@@ -854,14 +848,7 @@ const makeStyles = () =>
       flex: 1,
       backgroundColor: theme.colors.background,
     },
-    topBarTitleText: {
-      flexShrink: 1,
-      fontSize: 21,
-      fontWeight: '700',
-      letterSpacing: -0.3,
-      color: theme.colors.text,
-      lineHeight: 26,
-    },
+    topBarTitle: topBarTitleText(),
     scrollView: {
       flex: 1,
     },
@@ -901,8 +888,6 @@ const makeStyles = () =>
       marginTop: theme.spacing.sm,
       padding: 12,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     sessionNoteText: {
@@ -917,13 +902,10 @@ const makeStyles = () =>
       alignItems: 'center',
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingVertical: theme.spacing.md,
       paddingHorizontal: theme.spacing.sm,
       marginBottom: 10,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     // Columnas iguales (un tercio cada una con tres cifras): el texto que no
     // cabe se encoge en vez de ensanchar su columna o saltar de línea.
@@ -933,11 +915,12 @@ const makeStyles = () =>
       alignItems: 'center',
       paddingHorizontal: theme.spacing.xs,
     },
-    // El total de un día de cardio: relleno sólido y sombra elevada frente al
-    // contorno de las tarjetas de disciplina, para que se lea como "el día".
+    // El total de un día de cardio: relleno de lavanda frente a las tarjetas
+    // neutras de disciplina, para que se lea como "el día".
     summaryCardTotal: {
-      backgroundColor: theme.colors.surface,
-      ...theme.shadow.card,
+      backgroundColor: theme.colors.cardioFill,
+      borderRadius: theme.borderRadius.xl,
+      paddingVertical: 20,
     },
     summaryValue: {
       fontSize: 22,
@@ -948,6 +931,11 @@ const makeStyles = () =>
     summaryValueTotal: {
       fontSize: 30,
       lineHeight: 40,
+      color: theme.colors.onCardio,
+    },
+    summaryLabelTotal: {
+      color: theme.colors.onCardio,
+      opacity: 0.75,
     },
     summaryLabel: {
       marginTop: 2,
@@ -961,10 +949,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       padding: theme.spacing.md,
       marginVertical: 8,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     // Icono grande a la izquierda de todo el bloque (título + cifras).
     cardioBody: {

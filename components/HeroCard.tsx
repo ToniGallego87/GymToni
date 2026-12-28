@@ -15,6 +15,10 @@ export interface HeroCardStat {
   label: string;
 }
 
+// Un nombre más largo ("Empuje con hombro y tríceps") no cabía en sus dos
+// renglones y perdía el final: baja un paso de letra.
+const LONG_TITLE = 22;
+
 export interface HeroCardProps {
   /** Oro en Fuerza, lavanda en Cardio. */
   tone?: 'strength' | 'cardio';
@@ -24,8 +28,11 @@ export interface HeroCardProps {
   title: string;
   /** Una línea bajo el título, si hace falta explicarlo. */
   subtitle?: string;
-  /** Días hechos de la semana, uno por tramo. */
-  progress?: { done: number; total: number; label: string };
+  /**
+   * Días hechos de la semana, uno por tramo. `current` (0..1): lo que se lleva
+   * del día que toca, el primero sin hacer; sin él, hoy no queda ninguno.
+   */
+  progress?: { done: number; total: number; label: string; current?: number };
   /** Hasta tres referencias (Cardio: hace 7 días, media diaria, mejor día). */
   stats?: HeroCardStat[];
   /** Qué hace tocar la tarjeta. Con forma de botón, pero el toque es de toda ella. */
@@ -48,6 +55,7 @@ export interface HeroCardProps {
 const ART_SIZE = 216;
 // Con más días que estos los tramos quedan en puntos: se deja solo el rótulo.
 const MAX_SEGMENTS = 10;
+const SEGMENT_CURRENT_HEIGHT = 13;
 
 /**
  * Tarjeta principal de Inicio y Cardio: qué toca, en grande, y el botón que lo
@@ -114,7 +122,12 @@ export function HeroCard({
       )}
 
       <Text
-        style={[styles.title, !!art && styles.titleBesideArt, tinted]}
+        style={[
+          styles.title,
+          title.length > LONG_TITLE && styles.titleLong,
+          !!art && styles.titleBesideArt,
+          tinted,
+        ]}
         numberOfLines={2}
         maxFontSizeMultiplier={1.15}
       >
@@ -131,13 +144,37 @@ export function HeroCard({
           {progress.total <= MAX_SEGMENTS && (
             <View style={styles.segments}>
               {Array.from({ length: progress.total }, (_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.segment,
-                    i < progress.done && { backgroundColor: ink },
-                  ]}
-                />
+                <React.Fragment key={i}>
+                  {i === progress.done && progress.current !== undefined ? (
+                    <View style={[styles.segment, styles.segmentCurrent]}>
+                      <View
+                        style={[
+                          styles.segmentCurrentTrack,
+                          { backgroundColor: ink },
+                        ]}
+                      />
+                      <View
+                        style={[
+                          styles.segmentFill,
+                          {
+                            flexGrow: Math.min(1, progress.current),
+                            backgroundColor: ink,
+                          },
+                        ]}
+                      />
+                      <View
+                        style={{ flexGrow: 1 - Math.min(1, progress.current) }}
+                      />
+                    </View>
+                  ) : (
+                    <View
+                      style={[
+                        styles.segment,
+                        i < progress.done && { backgroundColor: ink },
+                      ]}
+                    />
+                  )}
+                </React.Fragment>
               ))}
             </View>
           )}
@@ -256,6 +293,10 @@ const makeStyles = () =>
       lineHeight: 43,
       letterSpacing: -1,
     },
+    titleLong: {
+      fontSize: 32,
+      lineHeight: 37,
+    },
     // El nombre no se monta en la parte densa de la silueta.
     titleBesideArt: {
       paddingRight: 56,
@@ -271,8 +312,11 @@ const makeStyles = () =>
       marginTop: 16,
       gap: 8,
     },
+    // Alto fijo: el tramo del día es más grueso y no puede mover lo de debajo.
     segments: {
       flexDirection: 'row',
+      alignItems: 'center',
+      height: SEGMENT_CURRENT_HEIGHT,
       gap: 5,
     },
     segment: {
@@ -280,6 +324,25 @@ const makeStyles = () =>
       height: 7,
       borderRadius: 4,
       backgroundColor: theme.colors.onGoldVeil,
+    },
+    // El día que toca: más grueso, como el elegido en la pista del registro. Sin
+    // nada hecho queda un punto al principio (el relleno arranca de su alto), que
+    // dice "empieza por aquí"; desde él crece con cada serie, la primera incluida.
+    segmentCurrent: {
+      flexDirection: 'row',
+      height: SEGMENT_CURRENT_HEIGHT,
+      borderRadius: SEGMENT_CURRENT_HEIGHT / 2,
+      overflow: 'hidden',
+    },
+    // Su pista, más marcada que la de los que faltan.
+    segmentCurrentTrack: {
+      ...StyleSheet.absoluteFillObject,
+      opacity: 0.16,
+    },
+    segmentFill: {
+      flexBasis: SEGMENT_CURRENT_HEIGHT,
+      flexShrink: 0,
+      borderRadius: SEGMENT_CURRENT_HEIGHT / 2,
     },
     progressLabel: {
       fontSize: 13,

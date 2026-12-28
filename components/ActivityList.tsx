@@ -341,13 +341,10 @@ const makeStyles = () =>
     months: {
       gap: 16,
     },
-    // Cada mes, una tarjeta (superficie y borde, como el resto de listas).
-    // El borde de abajo de la última fila se lo come el `overflow`.
+    // Cada mes, una tarjeta, como el resto de listas.
     card: {
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
       overflow: 'hidden',
     },

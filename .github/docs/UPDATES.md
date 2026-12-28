@@ -1,6 +1,6 @@
 # UPDATES
 
-## Sin publicar
+## Version 0.9.2 - 2026-12-28
 
 ### Rediseño visual
 
@@ -56,6 +56,19 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   blanca del GIF arriba y nombre debajo.
 - **"17 días entrenados" en Inicio** se cortaba con la letra del sistema grande:
   baja a su propio renglón.
+- **El día que toca, con su propio tramo en la hero de Inicio:** más grueso que
+  los demás, con un punto al principio si no has empezado y llenándose con cada
+  serie. El anillo del día en la semana va ahora también por series y no por
+  ejercicios completados (`dayLogProgress`).
+- **Calendario en lavanda al elegir Cardio:** el día de hoy, el título, "Hoy" y
+  su pestaña (`lib/calendarMode.ts`).
+- **Resultado del ejercicio terminado, abajo a la derecha del panel:** el
+  porcentaje o "Sin mejora", más grande y sin píldora. Seguido de las series
+  parecía una más.
+- **Botones − | + con contraste en el modo claro** (token `colors.control`), y
+  también las flechas del descanso en Configuración.
+- **Botones redondos sobre el oro, en negro** como el resto de lo que se pulsa:
+  editar y salir en Perfil, y el lápiz de la rutina de Inicio en su ficha.
 - **Reglas del estilo por escrito y vigiladas:** "Receta para una pieza nueva" en
   `frontend-design.md` y test `visualRules`, que falla con bordes de estado,
   colores a mano, degradados o mayúsculas.
@@ -65,7 +78,29 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   frase del descanso en Configuración perdía "(hasta 5:00)". React Native medía
   con el ancho exacto y pintaba en la caja ya redondeada; `AppText` reserva
   0,99 px a la derecha al medir, que al pintar no quitan nada.
+- **Letras cortadas por abajo con la letra del sistema grande** (Android 14 o
+  posterior): la "g" de "Progreso" en la barra. Android agranda más la letra que
+  su renglón; `AppText` pide el que haga falta (`lib/fontScale.ts`, con test).
 - **Contraste del modo claro** revisado: el texto da al menos 4,5:1.
+- **Cardio, en lavanda hasta el fondo:** registro (campos, "Guardar", nota),
+  retos, logros y total del Detalle llevaban aún oro.
+- **Tarjetas del historial, una sola pieza** (`HistoryCard`) en Inicio y Cardio,
+  con los estados "te toca" y "sin entrenar". Dentro de una tarjeta teñida, los
+  iconos y botones van en `colors.veil` (nuevo) y no en gris opaco.
+- **Botones que quedaban cuadrados, en píldora** (editor de ejercicio, catálogo,
+  registro, comentarios) y **los GIF, siempre sobre placa blanca**: en oscuro
+  algunos salían en un recuadro suelto.
+- **Popups:** los largos ya no se meten bajo la barra de estado; el editor de
+  ejercicio pierde su caja gris interior y el rótulo de los botones queda
+  centrado con letra grande.
+- **Campos de texto** sin la raya nativa de Android en las esquinas y con el
+  cursor del color de la app.
+- **Nombre de día largo** entero en la tarjeta de Inicio ("Empuje con hombro y
+  tríceps" perdía el final), y en el calendario el número de hoy ya no pisa la
+  rutina.
+- **Restos del estilo anterior, fuera:** sombras de tarjeta, bordes
+  transparentes, tokens del tema y props `accent` que nadie usaba, y estilos
+  duplicados entre pantallas.
 - **Piezas:** `AppText`, `PressScale`, `DayIconTile` y `lib/fonts.ts` nuevas;
   `GradientFill` pasa a `CardTint` y `GradientCtaButton` a `CtaButton`;
   `theme.gradients` desaparece; prop `tone` en las piezas compartidas. Fuera la
@@ -131,9 +166,17 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   tres copias del mismo reordenado, y fuera `CardioMonth.sessionCount`, la
   rama "%" de los retos, el rótulo "Cardio" inalcanzable del Detalle y textos
   sin uso del diccionario.
+- **Versión 0.9.2**, `versionCode` sin cambios (38); entrada nueva en
+  `data/changelog.ts` para el popup "Qué hay de nuevo".
 
 ### Nuevas funcionalidades
 
+- **"Descanso finalizado" en el registro:** al llegar a cero, el bloque de la
+  cuenta atrás se pone en oro y dice con qué ejercicio seguir (antes solo
+  desaparecía). Se va a los 15 s, con la siguiente serie o con su ×.
+- **Al volver al registro se abre el ejercicio que está a medias**; si no hay
+  ninguno, el siguiente vacío (`nextExerciseId`, con test). Al completar uno se
+  pasa al siguiente con la misma regla.
 - **Tema automático:** tercera opción en Configuración; sigue el claro u
   oscuro del móvil. Quien no lo toque se queda como está.
 - **Del historial de un ejercicio a su entreno:** cada sesión de Progreso por
@@ -178,6 +221,16 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
 
 ### Correcciones
 
+- **Si los datos no se podían leer al abrir, la app los borraba:** tomaba
+  cualquier fallo por una instalación nueva y guardaba unos datos vacíos encima.
+  Ahora lo reintenta y, si sigue fallando, lo dice con un botón "Reintentar" y no
+  escribe nada (`DataReadError`, `DataLoadError`). Lo mismo al cambiar de cuenta,
+  al sincronizar y al sustituir los datos por los de la nube. Con test.
+- **El cardio de hoy salía vacío tras importar una copia:** perdía la marca de su
+  día y "Añadir más" abría un registro en blanco.
+- **El perfil de otra persona vuelve a cargar sin cuenta:** el recuento de
+  seguidores solo se da con sesión y su rechazo tumbaba la pantalla entera. Sin
+  cuenta sale el perfil sin ese número.
 - **Registro con la letra grande del sistema:** los rótulos de peso y reps ya no
   se cortan por debajo.
 - **Borrar una rutina con mucho historial, con cuenta:** la nube recibía todos

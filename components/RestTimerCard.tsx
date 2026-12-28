@@ -2,12 +2,13 @@ import { subscribeTheme } from '@lib/themeStore';
 import React, { useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './AppText';
-import Animated from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 import { theme } from '@lib/theme';
 import { t } from '@lib/i18n';
 import {
+  dismissFinishedRest,
   extendRestTimer,
   stopRestTimer,
   useRestSecondsLeft,
@@ -20,6 +21,7 @@ import { GlassBlur } from './GlassBlur';
 // Dibujo de la × que salta el descanso (el botón mide 44): se pulsa con el
 // pulgar y con las manos ocupadas, y es la única forma de quitarse el bloque.
 const CLOSE_SIZE = 30;
+const DONE_ICON_SIZE = 30;
 // Cuánto puede subir el bloque desde su sitio (pegado a "Volver") arrastrándolo:
 // hasta el borde inferior de la barra de título, nunca por encima. El tope real
 // se calcula con la altura medida del bloque; esto es solo el aire que se le
@@ -30,7 +32,12 @@ const DRAG_TOP_GAP = 10;
 const DRAG_SLOP = 6;
 
 interface RestTimerCardProps {
-  /** Qué se espera: la siguiente serie o el siguiente ejercicio. */
+  /** Ya ha llegado a cero: en vez de la cuenta atrás, "Descanso finalizado". */
+  done: boolean;
+  /**
+   * Qué se espera (la siguiente serie o el siguiente ejercicio) o, terminado,
+   * con cuál se sigue.
+   */
   caption: string;
   /** Su sitio: distancia al borde inferior (justo encima de "Volver"). */
   bottom: number;
@@ -48,9 +55,13 @@ interface RestTimerCardProps {
  * aparte para que la cuenta atrás repinte SOLO este bloque: en la pantalla,
  * cada segundo repintaba el registro entero.
  *
+ * Al llegar a cero no se quita: se pone en oro y lo dice, unos segundos
+ * (`useFinishedRest`).
+ *
  * Fuera del registro lo releva `RestTimerBar`, en el mismo sitio.
  */
 export function RestTimerCard({
+  done,
   caption,
   bottom,
   topBarHeight,
@@ -109,7 +120,8 @@ export function RestTimerCard({
     })
   ).current;
 
-  if (seconds <= 0) return null;
+  const close = done ? dismissFinishedRest : stopRestTimer;
+  const ink = done ? theme.colors.onGold : GLASS_NOTICE_TEXT;
 
   return (
     <View
@@ -121,58 +133,101 @@ export function RestTimerCard({
           GLASS_NOTICE_BG): deja intuir la lista sin competir con la cuenta
           atrás. */}
       <GlassBlur tint={GLASS_NOTICE_BG} style={styles.blur} />
+      {done && (
+        <Animated.View
+          entering={FadeIn.duration(250)}
+          style={[styles.blur, styles.doneFill]}
+          pointerEvents="none"
+        />
+      )}
       {/* El paso del descanso se pinta como un relleno que cruza la tarjeta de
           IZQUIERDA a DERECHA (llena = se acabó): se lee de reojo y no se
           confunde con el cronómetro del ejercicio, que son dígitos lisos dentro
           de la tarjeta. Avanza de forma continua, no a saltos de un segundo. */}
-      <Animated.View style={[styles.fill, fillStyle]} pointerEvents="none" />
+      {!done && (
+        <Animated.View style={[styles.fill, fillStyle]} pointerEvents="none" />
+      )}
       <View style={styles.content}>
         {/* Asa de arrastre: el bloque se aparta arrastrándolo en vertical, y
             sin ella nada lo decía (AGENTS: nada escondido tras un gesto).
             Barra "grabber" como la de las hojas inferiores. Solo pinta: el
             gesto es de todo el bloque. */}
         <View style={styles.handle} pointerEvents="none">
-          <View style={styles.handleBar} />
+          <View style={[styles.handleBar, { backgroundColor: ink }]} />
         </View>
         {/* Todo en UNA línea: en dos, el bloque tapaba media tarjeta del
             ejercicio justo cuando se va a mirar la serie siguiente. */}
         <View style={styles.row}>
-          <Text style={styles.time} maxFontSizeMultiplier={1.2}>
-            {formatRestTime(seconds)}
-          </Text>
-          {/* Qué se está esperando: sin él, el bloque era un número suelto. */}
-          <Text
-            style={styles.caption}
-            numberOfLines={2}
-            maxFontSizeMultiplier={1.2}
-          >
-            {caption}
-          </Text>
+          {done ? (
+            <>
+              <MaterialCommunityIcons
+                name="timer-check-outline"
+                size={DONE_ICON_SIZE}
+                color={ink}
+              />
+              <View
+                style={styles.doneText}
+                accessible
+                accessibilityLiveRegion="polite"
+              >
+                <Text
+                  style={styles.doneTitle}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {t('Descanso finalizado')}
+                </Text>
+                <Text
+                  style={styles.doneCaption}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {caption}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.time} maxFontSizeMultiplier={1.2}>
+                {formatRestTime(seconds)}
+              </Text>
+              {/* Qué se está esperando: sin él, el bloque era un número suelto. */}
+              <Text
+                style={styles.caption}
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.2}
+              >
+                {caption}
+              </Text>
+            </>
+          )}
           {/* Alargar el descanso. En oro, el color de lo que se pulsa: es el
               único control del bloque con el que se hace algo (la × solo
               cierra). */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.extendButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => extendRestTimer(30)}
-            accessibilityRole="button"
-            accessibilityLabel={t('Añadir 30 segundos')}
-          >
-            <MaterialCommunityIcons
-              name="plus"
-              size={18}
-              color={theme.colors.onGold}
-            />
-            <Text
-              style={styles.extendText}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
+          {!done && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.extendButton,
+                pressed && styles.pressed,
+              ]}
+              onPress={() => extendRestTimer(30)}
+              accessibilityRole="button"
+              accessibilityLabel={t('Añadir 30 segundos')}
             >
-              30 s
-            </Text>
-          </Pressable>
+              <MaterialCommunityIcons
+                name="plus"
+                size={18}
+                color={theme.colors.onGold}
+              />
+              <Text
+                style={styles.extendText}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                30 s
+              </Text>
+            </Pressable>
+          )}
           {/* Cerrar el descanso, al final de la fila: disco lleno con la ×
               recortada, la misma marca de "quitar esto" que las series
               metidas. */}
@@ -181,15 +236,15 @@ export function RestTimerCard({
               styles.closeButton,
               pressed && styles.pressed,
             ]}
-            onPress={() => stopRestTimer()}
+            onPress={close}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel={t('Saltar descanso')}
+            accessibilityLabel={done ? t('Cerrar aviso') : t('Saltar descanso')}
           >
             <MaterialCommunityIcons
               name="close-circle"
               size={CLOSE_SIZE}
-              color={GLASS_NOTICE_TEXT}
+              color={ink}
             />
           </Pressable>
         </View>
@@ -246,7 +301,6 @@ const makeStyles = () =>
       width: 40,
       height: 4,
       borderRadius: 2,
-      backgroundColor: GLASS_NOTICE_TEXT,
       opacity: 0.55,
     },
     // Fila única del descanso: reloj, qué se espera, "+30 s" y la ×.
@@ -270,6 +324,27 @@ const makeStyles = () =>
       fontWeight: '600',
       color: GLASS_NOTICE_TEXT,
       lineHeight: 17,
+    },
+    // Terminado: el bloque entero en oro, que se ve de reojo desde el banco.
+    doneFill: {
+      backgroundColor: theme.colors.primaryFill,
+    },
+    doneText: {
+      flex: 1,
+      minWidth: 0,
+    },
+    doneTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      lineHeight: 22,
+      color: theme.colors.onGold,
+    },
+    doneCaption: {
+      fontSize: 13,
+      fontWeight: '600',
+      lineHeight: 17,
+      color: theme.colors.onGold,
+      opacity: 0.75,
     },
     // "+30s" en oro macizo: es lo ÚNICO que se pulsa dentro del bloque (el
     // descanso corre solo), así que lleva el color de las acciones.

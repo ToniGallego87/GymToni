@@ -74,6 +74,7 @@ import {
   RestAlertOffer,
   RestTimerBar,
   SplashFade,
+  DataLoadError,
   getFloatingPrimaryNavMetrics,
 } from '@components';
 import type { WeekAchievements } from '@lib/achievements';
@@ -85,6 +86,7 @@ import {
 import type { WeightSegment } from '@lib/cardio';
 import {
   clearAppData,
+  DataReadError,
   getCardioWeightHistory,
   getLastSeenVersion,
   getLastUpdatePromptVersion,
@@ -114,6 +116,7 @@ import {
   readJsonFromFile,
   downloadJsonFile,
 } from '@lib/fileIO';
+import { closeDb } from '@lib/db';
 import { flushPersistence } from '@lib/persistence';
 import { normalizeAppData } from '@lib/normalize';
 import {
@@ -175,6 +178,7 @@ import {
   useCommunityNewsRefresh,
 } from '@hooks/useCommunityNews';
 import { hasCommunityNews } from '@lib/communityNews';
+import { useCalendarMode } from '@lib/calendarMode';
 import { startSession } from '@lib/cloud/auth';
 import { DELETED_ACCOUNT_ID, getPublicRoutineCard } from '@lib/cloud/social';
 import {
@@ -491,6 +495,11 @@ function AppContent({ onReady }: { onReady: () => void }) {
   // se mantiene hasta que esto es true, para no pintar primero los datos semilla
   // y saltar luego a los reales (el "carga a trompicones" del arranque).
   const [hydrated, setHydrated] = useState(false);
+  // Lo guardado no se deja leer: se enseña `DataLoadError` en vez de la app.
+  // `loadAttempt` vuelve a hidratar (su botón "Reintentar").
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const awards = useAwards();
   // La píldora de nivel de la barra superior (GlassTopBar, en todas las
   // pantallas) abre Logros a través de este puente, recordando la vista desde
@@ -511,6 +520,23 @@ function AppContent({ onReady }: { onReady: () => void }) {
   );
   const [updateRelease, setUpdateRelease] = useState<AppRelease | null>(null);
 
+  // Aviso de que los datos no se dejan leer. Sin `markSpaceReady`: el espacio
+  // no está cargado y nadie debe sincronizarlo.
+  const showLoadError = React.useCallback((error: unknown) => {
+    unstable_batchedUpdates(() => {
+      setLoadError(
+        error instanceof DataReadError
+          ? error.detail
+          : error instanceof Error
+          ? error.message
+          : String(error)
+      );
+      setRetrying(false);
+      setHydrated(false);
+      setScreen({ type: 'home' });
+    });
+  }, []);
+
   // Hidratación: carga desde almacenamiento (o migra el JSON legacy). La
   // persistencia de cada cambio la hace el wrapper de dispatch de forma
   // granular (lib/persistence.ts), no un guardado completo periódico.
@@ -528,6 +554,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
         console.error('Error iniciando la sesión:', error);
       }
       try {
+        // Al reintentar, con una conexión nueva: la de antes puede ser el fallo.
+        if (loadAttempt > 0) await closeDb();
         // Qué espacio de datos se abre (lib/spaces.ts): el de la cuenta de la
         // sesión guardada, o el de sin cuenta. Antes de tocar la BD.
         initDataSpace(await storedSessionUserId());
@@ -544,7 +572,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
         if (savedData) {
           data = savedData;
         } else {
-          // Primer arranque: sembrar el almacenamiento y reflejar ese seed en
+          // Primer arranque (null es solo eso: si no se puede leer,
+          // `loadAppData` lanza): sembrar el almacenamiento y reflejar ese seed en
           // el estado. El reducer parte de datos de fábrica (WORKOUT_ROUTINES /
           // INITIAL_LOGS), así que hay que sobrescribirlo con dispatch; si no,
           // en release (seed vacío) la UI seguiría mostrando las rutinas de
@@ -562,8 +591,12 @@ function AppContent({ onReady }: { onReady: () => void }) {
         }
       } catch (error) {
         console.error('Error loading app data:', error);
+        // Sin los datos no se abre la app, ni vacía ni con los de fábrica: lo
+        // que se tocase se escribiría sobre los de verdad.
+        if (!isMounted) return;
+        showLoadError(error);
+        return;
       }
-      // Siempre marcar hidratado (aunque falle) para no dejar el splash colgado.
       if (!isMounted) return;
       // Datos y `hydrated` en UN render: fuera de un evento, la arquitectura
       // antigua pinta cada `setState` por separado, y el primero repintaba con
@@ -571,6 +604,8 @@ function AppContent({ onReady }: { onReady: () => void }) {
       unstable_batchedUpdates(() => {
         if (data) dispatch({ type: 'SET_APP_DATA', payload: data });
         if (firstInstall) setIsFirstInstall(true);
+        setLoadError(null);
+        setRetrying(false);
         setHydrated(true);
       });
       // Con sus datos ya en la app, el espacio puede sincronizarse.
@@ -582,7 +617,7 @@ function AppContent({ onReady }: { onReady: () => void }) {
     return () => {
       isMounted = false;
     };
-  }, [dispatch]);
+  }, [dispatch, loadAttempt, showLoadError]);
 
   // Cambio de espacio de datos al cerrar o iniciar sesión (lib/spaces.ts): la
   // app pasa a enseñar lo de la cuenta nueva (o lo de sin cuenta) desde Inicio.
@@ -739,13 +774,14 @@ function AppContent({ onReady }: { onReady: () => void }) {
   // antes de revelarlo. Si no, en algunos arranques en frío el splash se retiraba
   // sobre un primer frame con las métricas de la fuente aún sin asentar y el titular
   // de la HeroCard salía recortado/mal dibujado.
+  const painted = hydrated || loadError !== null;
   useEffect(() => {
-    if (!hydrated) return;
+    if (!painted) return;
     const outer = requestAnimationFrame(() => {
       requestAnimationFrame(onReady);
     });
     return () => cancelAnimationFrame(outer);
-  }, [hydrated]);
+  }, [painted]);
 
   // Calienta el resto de pestañas en segundo plano, de UNA EN UNA y con un hueco
   // real entre cada montaje, para que la primera entrada a cualquiera sea
@@ -1641,6 +1677,18 @@ function AppContent({ onReady }: { onReady: () => void }) {
   // splash lo cubre); el contenido monta ya directamente con los datos del
   // usuario. Todos los hooks están declarados arriba, así que el early-return es
   // seguro (no altera el orden de hooks).
+  if (loadError !== null) {
+    return (
+      <DataLoadError
+        detail={loadError}
+        retrying={retrying}
+        onRetry={() => {
+          setRetrying(true);
+          setLoadAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (!hydrated) {
     return <View style={styles.container} />;
   }
@@ -1690,7 +1738,10 @@ function AppContent({ onReady }: { onReady: () => void }) {
     >
       {/* Sin UI y fuera de AppContent a propósito (ver el aviso de arriba). */}
       <CloudSync enabled={background} />
-      <DataSpaceSwitch onSwitched={handleSpaceSwitched} />
+      <DataSpaceSwitch
+        onSwitched={handleSpaceSwitched}
+        onFailed={showLoadError}
+      />
       <AccountLevelRecorder />
       <View ref={themeCaptureRef} style={styles.container} collapsable={false}>
         <AccountDeletionPrompt />
@@ -2230,10 +2281,12 @@ const countLabel = (n: number, one: string, many: string): string =>
  */
 function DataSpaceSwitch({
   onSwitched,
+  onFailed,
 }: {
   onSwitched: (data: WorkoutAppData) => void;
+  onFailed: (error: unknown) => void;
 }) {
-  const { question, answer } = useDataSpace(true, onSwitched);
+  const { question, answer } = useDataSpace(true, onSwitched, onFailed);
   return (
     <ConfirmModal
       visible={question !== null}
@@ -2267,13 +2320,15 @@ function DataSpaceSwitch({
 function PrimaryNav(
   props: Omit<
     React.ComponentProps<typeof FloatingPrimaryNav>,
-    'profileAvatarUri' | 'communityNews'
+    'profileAvatarUri' | 'communityNews' | 'calendarCardio'
   >
 ) {
   const { profile } = useMyProfile();
   const news = useCommunityNews();
+  const calendarCardio = useCalendarMode() === 'cardio';
   return (
     <FloatingPrimaryNav
+      calendarCardio={calendarCardio}
       {...props}
       profileAvatarUri={profile?.avatar_url}
       communityNews={hasCommunityNews(news)}

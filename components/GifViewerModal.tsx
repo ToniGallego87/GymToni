@@ -110,7 +110,7 @@ export function GifViewerModal({
     >
       {exercise ? (
         <>
-          <View style={styles.stage}>
+          <View style={[styles.stage, failed && styles.stageFailed]}>
             {loading && !failed && (
               <ActivityIndicator
                 style={styles.spinner}
@@ -180,12 +180,14 @@ const makeStyles = () =>
       aspectRatio: 1,
       width: '100%',
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.gifPlate,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
+    },
+    // Sin GIF que enseñar no hay placa: el aviso va sobre la superficie.
+    stageFailed: {
+      backgroundColor: theme.colors.surfaceAlt,
     },
     gif: {
       width: '100%',

@@ -86,8 +86,6 @@ const makeStyles = () =>
       marginTop: 14,
       paddingVertical: 0,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1.5,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.inputBg,
       fontSize: 30,
       lineHeight: 42,

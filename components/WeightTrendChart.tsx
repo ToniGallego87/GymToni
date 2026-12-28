@@ -100,7 +100,7 @@ export function WeightTrendChart({ points }: WeightTrendChartProps) {
                 .map((p) => `${getX(p.at)},${getY(p.weight)}`)
                 .join(' ')}
               fill="none"
-              stroke={theme.colors.primary}
+              stroke={theme.colors.primaryLine}
               strokeWidth={2.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -113,8 +113,10 @@ export function WeightTrendChart({ points }: WeightTrendChartProps) {
                   cx={getX(p.at)}
                   cy={getY(p.weight)}
                   r={isLast ? 5 : 3}
-                  fill={isLast ? theme.colors.primary : theme.colors.surface}
-                  stroke={theme.colors.primary}
+                  fill={
+                    isLast ? theme.colors.primaryLine : theme.colors.surface
+                  }
+                  stroke={theme.colors.primaryLine}
                   strokeWidth={2}
                 />
               );

@@ -39,13 +39,9 @@ export function ExerciseHistoryModal({
       footer={
         <>
           {!!onOpenEvolution && (
-            <Button
-              title={t('Ver evolución')}
-              variant="secondary"
-              onPress={onOpenEvolution}
-            />
+            <Button title={t('Ver evolución')} onPress={onOpenEvolution} />
           )}
-          <Button title={t('Cerrar')} onPress={onClose} />
+          <Button title={t('Cerrar')} variant="secondary" onPress={onClose} />
         </>
       }
     >

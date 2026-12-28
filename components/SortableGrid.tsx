@@ -297,7 +297,7 @@ const makeStyles = () =>
       flexWrap: 'wrap',
     },
     cell: {
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
       shadowOpacity: 0,
       elevation: 0,
     },

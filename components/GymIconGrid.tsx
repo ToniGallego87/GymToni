@@ -74,8 +74,6 @@ const makeStyles = () =>
       width: '30%',
       paddingVertical: 12,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       alignItems: 'center',
       gap: 6,

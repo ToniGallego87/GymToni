@@ -22,11 +22,13 @@ interface BadgeMedalProps {
   progress?: number;
   /** Diámetro de la medalla; el hueco que ocupa es el del anillo. */
   size?: number;
+  /** Oro, o lavanda en los logros de cardio. */
+  tone?: 'strength' | 'cardio';
 }
 
 /**
  * La medalla de un logro, la MISMA en la lista de Logros y en su detalle.
- * Conseguida: círculo del oro de la marca y el icono en su
+ * Conseguida: círculo de oro (lavanda en cardio) y el icono en su
  * tinta. Sin conseguir: círculo apagado con el icono en gris; si es por
  * recuento, con el anillo de lo que llevas alrededor, y si es de sí/no, con un
  * candado.
@@ -36,7 +38,9 @@ export function BadgeMedal({
   unlocked,
   progress,
   size = 60,
+  tone = 'strength',
 }: BadgeMedalProps) {
+  const isCardio = tone === 'cardio';
   const ring = Math.round(size * RING_RATIO);
   const iconSize = Math.round(size * ICON_RATIO);
   const box = { width: ring, height: ring };
@@ -45,11 +49,18 @@ export function BadgeMedal({
   if (unlocked) {
     return (
       <View style={[styles.box, box]}>
-        <View style={[styles.medal, circle, styles.unlocked]}>
+        <View
+          style={[
+            styles.medal,
+            circle,
+            styles.unlocked,
+            isCardio && styles.unlockedCardio,
+          ]}
+        >
           <MaterialCommunityIcons
             name={icon as IconName}
             size={iconSize}
-            color={theme.colors.onGold}
+            color={isCardio ? theme.colors.onCardio : theme.colors.onGold}
             // Es un glifo: el lector lo diría antes que el texto.
             importantForAccessibility="no"
             accessibilityElementsHidden
@@ -77,7 +88,7 @@ export function BadgeMedal({
           progress={progress}
           size={ring}
           strokeWidth={Math.max(3, Math.round(size * STROKE_RATIO))}
-          color={theme.colors.primaryLine}
+          color={isCardio ? theme.colors.cardioFill : theme.colors.primaryLine}
         >
           {locked}
         </ProgressRing>
@@ -123,6 +134,9 @@ const makeStyles = () =>
     },
     unlocked: {
       backgroundColor: theme.colors.primaryFill,
+    },
+    unlockedCardio: {
+      backgroundColor: theme.colors.cardioFill,
     },
     locked: {
       backgroundColor: theme.colors.surfaceAlt,

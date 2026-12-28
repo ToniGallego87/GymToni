@@ -796,7 +796,6 @@ const makeStyles = () =>
     posterFrame: {
       borderRadius: theme.borderRadius.lg,
       overflow: 'hidden',
-      ...theme.shadow.card,
     },
     imageButton: {
       alignSelf: 'stretch',

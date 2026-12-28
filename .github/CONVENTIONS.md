@@ -86,12 +86,12 @@ Las dependencias van solo hacia abajo: `app/` → `features/workout/` →
 
 - Confirmaciones destructivas o de reemplazo → `components/ConfirmModal.tsx`
   (overlay, tarjeta y botones unificados); no montar `Modal` a mano para un confirm
-- Título de pantalla → prop `icon` de `GlassTopBar` (ficha teñida de 44 + texto 23/800);
+- Título de pantalla → prop `icon` de `GlassTopBar` (ficha teñida de 44 + texto 23/700);
   `titleElement` solo para casos especiales (logo de Inicio, `DayAccentIcon` del día)
 - Botones de acción → `components/Button.tsx` (variants `primary`/`secondary`/`danger`;
   encima del oro, `ink`/`veil`)
-- Foto de perfil de un usuario → `components/Avatar.tsx` (solo se le pasa `uri` y
-  `size`); no volver a pintar `Image` + marcador a mano en cada pantalla social
+- Foto de perfil de un usuario → `components/Avatar.tsx` (`uri` y `size`; `onGold`
+  encima de una tarjeta de oro); no volver a pintar `Image` + marcador a mano en cada pantalla social
 - Campo de contraseña → `components/PasswordField.tsx` (con ojo para verla y
   etiqueta de accesibilidad)
 - Filas y tarjetas de una lista → columnas fijas: ningún texto de largo variable

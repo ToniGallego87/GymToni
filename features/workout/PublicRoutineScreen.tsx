@@ -32,7 +32,7 @@ import {
 } from '@components';
 import { useWorkout } from '@hooks/useWorkout';
 import { WorkoutRoutine } from '../../types';
-import { getDisplayDayName, getTrainingAccent, theme } from '@lib/theme';
+import { getDisplayDayName, theme } from '@lib/theme';
 import { fadeIn, fadeOut, layoutTransition } from '@lib/layoutAnimation';
 import { subscribeTheme } from '@lib/themeStore';
 import { formatAgo, t } from '@lib/i18n';
@@ -820,7 +820,6 @@ export function PublicRoutineScreen({
             />
             <View style={styles.daysList}>
               {routine?.days.map((day) => {
-                const accent = getTrainingAccent(day);
                 const expanded = expandedDayIds.has(day.id);
                 const count = day.exercises.length;
 
@@ -830,7 +829,6 @@ export function PublicRoutineScreen({
                     layout={layoutTransition}
                     style={styles.dayBlock}
                   >
-                    <CardTint accent={accent} />
                     <Pressable
                       style={({ pressed }) => [
                         styles.dayHeader,
@@ -1258,8 +1256,8 @@ const makeStyles = () =>
       fontWeight: '700',
       color: theme.colors.primary,
     },
-    // Banner de cabecera con el mismo lenguaje que el de una rutina propia
-    // (fondo dorado tenue), para que se lea como "ficha de rutina".
+    // Cabecera como la de una rutina propia que no está en Inicio: tarjeta
+    // neutra, para que se lea como "ficha de rutina".
     infoBlock: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.lg,
@@ -1276,10 +1274,10 @@ const makeStyles = () =>
     },
     infoName: {
       flex: 1,
-      fontSize: 22,
+      fontSize: 26,
       fontFamily: theme.fonts.display,
       color: theme.colors.text,
-      lineHeight: 31,
+      lineHeight: 36,
     },
     // La firma es una fila pulsable (foto + "por X" + chevron), no un rótulo.
     authorRow: {
@@ -1308,11 +1306,9 @@ const makeStyles = () =>
     dayBlock: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
       gap: 10,
-      ...theme.shadow.soft,
     },
     dayHeader: {
       flexDirection: 'row',
@@ -1377,11 +1373,8 @@ const makeStyles = () =>
       marginTop: 4,
       borderRadius: theme.borderRadius.lg,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 12,
-      ...theme.shadow.soft,
     },
     commentsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     commentsTitle: {
@@ -1415,8 +1408,6 @@ const makeStyles = () =>
       flex: 1,
       minHeight: 44,
       maxHeight: 120,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.md,
       paddingHorizontal: 12,
       paddingVertical: 10,
@@ -1428,7 +1419,7 @@ const makeStyles = () =>
     commentSend: {
       width: 44,
       height: 44,
-      borderRadius: theme.borderRadius.md,
+      borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.primaryFill,
@@ -1449,8 +1440,6 @@ const makeStyles = () =>
       overflow: 'hidden',
       padding: theme.spacing.md,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       gap: 12,
     },
     muted: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 20 },

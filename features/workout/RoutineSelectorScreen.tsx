@@ -439,7 +439,6 @@ const makeStyles = () =>
       padding: 16,
       marginBottom: 10,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     // La de Inicio, rellena de oro: es la que manda en la lista.
     routineCardViewed: {
@@ -483,7 +482,7 @@ const makeStyles = () =>
       flex: 1,
       flexShrink: 1,
       fontSize: 13,
-      color: theme.colors.lightGray,
+      color: theme.colors.textSecondary,
       lineHeight: 18,
     },
     routineCardStatus: {
@@ -518,8 +517,6 @@ const makeStyles = () =>
       minHeight: 32,
       paddingHorizontal: 10,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     routineCardName: {
       flex: 1,

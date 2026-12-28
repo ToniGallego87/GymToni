@@ -15,7 +15,7 @@ export function DayAccentIcon({
   emoji,
   name,
   size = 18,
-  color = theme.colors.white,
+  color = theme.colors.text,
 }: DayAccentIconProps) {
   return (
     <GymIcon name={resolveDayIcon(emoji, name)} size={size} color={color} />

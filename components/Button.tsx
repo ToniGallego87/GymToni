@@ -19,6 +19,8 @@ interface ButtonProps {
   variant?: 'primary' | 'secondary' | 'danger' | 'ink' | 'veil';
   disabled?: boolean;
   style?: ViewStyle;
+  /** Color del `primary`: oro, o lavanda en lo que es de cardio. */
+  tone?: 'strength' | 'cardio';
   size?: 'small' | 'medium' | 'large';
 }
 
@@ -28,6 +30,7 @@ export function Button({
   variant = 'primary',
   disabled = false,
   style,
+  tone = 'strength',
   size = 'medium',
 }: ButtonProps) {
   const onGold = variant === 'ink' || variant === 'veil';
@@ -39,6 +42,7 @@ export function Button({
     if (variant === 'secondary') return theme.colors.surfaceAlt;
     if (variant === 'danger') return theme.colors.error;
     if (variant === 'ink') return theme.colors.onGold;
+    if (tone === 'cardio') return theme.colors.cardioFill;
     return theme.colors.primaryFill;
   };
 
@@ -49,6 +53,7 @@ export function Button({
     // Cada relleno tiene su tinta (ver theme.ts).
     if (variant === 'danger') return theme.colors.onDanger;
     if (variant === 'ink') return theme.colors.primaryFill;
+    if (tone === 'cardio') return theme.colors.onCardio;
     return theme.colors.onGold;
   };
 
@@ -123,6 +128,8 @@ const makeStyles = () =>
     },
     text: {
       fontWeight: '700',
+      // Si el rótulo se encoge para caber, su caja sigue midiendo lo de antes.
+      textAlign: 'center',
     },
     pressed: {
       opacity: 0.9,

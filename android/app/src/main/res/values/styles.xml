@@ -2,7 +2,9 @@
   <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
     <item name="android:textColor">@android:color/black</item>
     <item name="android:editTextStyle">@style/ResetEditText</item>
-    <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+    <!-- Los campos llevan su propio fondo: la raya de Android asomaba en negro
+         por las esquinas redondas. -->
+    <item name="android:editTextBackground">@android:color/transparent</item>
     <item name="colorPrimary">@color/colorPrimary</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <!-- Fondo de la ventana = el MISMO dibujo del splash (negro + titular). El

@@ -35,6 +35,8 @@ interface FloatingPrimaryNavProps {
   profileAvatarUri?: string | null;
   /** Avisos pendientes en Comunidad: punto dorado sobre su icono. */
   communityNews?: boolean;
+  /** El Calendario está enseñando el cardio: su píldora, en lavanda. */
+  calendarCardio?: boolean;
   onPressHome?: () => void;
   onPressCardio?: () => void;
   onPressCalendar?: () => void;
@@ -52,13 +54,15 @@ type NavItem = {
 /**
  * Barra de pestañas: cinco iconos y, en la que estás, una píldora de color con
  * su nombre. La píldora lleva el color de la sección (oro, o lavanda en
- * Cardio), así que la barra dice dónde estás sin leerla.
+ * Cardio y en el Calendario de cardio), así que la barra dice dónde estás sin
+ * leerla.
  */
 export function FloatingPrimaryNav({
   bottom,
   activeTab,
   profileAvatarUri,
   communityNews,
+  calendarCardio,
   onPressHome,
   onPressCardio,
   onPressCalendar,
@@ -107,7 +111,9 @@ export function FloatingPrimaryNav({
         const isActive = item.key === activeTab;
         const showsDot = item.key === 'community' && !!communityNews;
 
-        const isCardio = item.key === 'cardio';
+        const isCardio =
+          item.key === 'cardio' ||
+          (item.key === 'calendar' && !!calendarCardio);
         const ink = !isActive
           ? theme.colors.textSecondary
           : isCardio

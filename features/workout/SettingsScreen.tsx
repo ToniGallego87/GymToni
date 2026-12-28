@@ -395,12 +395,9 @@ const makeStyles = () =>
     sectionCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 12,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     sectionTitleRow: {
       flexDirection: 'row',
@@ -429,10 +426,7 @@ const makeStyles = () =>
       gap: 12,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
-      ...theme.shadow.soft,
     },
     // Hueco fijo del icono: las dos filas (nube y novedades) alinean su texto
     // aunque una lleve el punto de estado encima.

@@ -137,7 +137,10 @@ async function openSpace(
   beginSpace(file, owner, awaitingCloud);
 }
 
-/** Carga el espacio abierto; uno nuevo se deja vacío e inicializado. */
+/**
+ * Carga el espacio abierto; uno nuevo se deja vacío e inicializado. Si no se
+ * puede leer, lanza sin escribir nada (ver `loadAppData`).
+ */
 async function loadOpenSpace(): Promise<WorkoutAppData> {
   const data = await loadAppData();
   if (data) return data;

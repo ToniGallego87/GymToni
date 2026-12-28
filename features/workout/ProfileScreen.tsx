@@ -314,7 +314,7 @@ export function ProfileScreen({
                 <MaterialCommunityIcons
                   name={isProfileFilled ? 'pencil' : 'account-plus-outline'}
                   size={18}
-                  color={theme.colors.onGold}
+                  color={theme.colors.primaryFill}
                 />
               </Pressable>
               <Pressable
@@ -331,7 +331,7 @@ export function ProfileScreen({
                 <MaterialCommunityIcons
                   name="logout"
                   size={18}
-                  color={theme.colors.onGold}
+                  color={theme.colors.primaryFill}
                 />
               </Pressable>
             </View>
@@ -341,7 +341,7 @@ export function ProfileScreen({
                 pasar por "Editar perfil". Era el único dato del perfil que se
                 toca a menudo y costaba abrir un popup y buscar su botón. */}
             <View>
-              <Avatar uri={profile?.avatar_url} size={72} />
+              <Avatar uri={profile?.avatar_url} size={72} onGold />
               {hasAccount && (
                 <Pressable
                   style={({ pressed }: { pressed: boolean }) => [
@@ -591,7 +591,7 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.onGoldVeil,
+      backgroundColor: theme.colors.onGold,
     },
 
     // Números. Sin título propio ni icono: los rótulos ya nombran cada cifra.
@@ -629,7 +629,7 @@ const makeStyles = () =>
     },
 
     // Menú: cuadrícula de casillas cuadradas, tres por fila, con el mismo
-    // radio, borde y sombra que las tarjetas de arriba.
+    // radio que las tarjetas de arriba.
     menuGridRow: {
       flexDirection: 'row',
       // Centrada: la última fila incompleta queda en el medio, no pegada a la
@@ -648,10 +648,7 @@ const makeStyles = () =>
       gap: 6,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: MENU_TILE_PADDING,
-      ...theme.shadow.soft,
     },
     menuTilePressed: {
       opacity: 0.8,

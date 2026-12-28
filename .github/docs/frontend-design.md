@@ -39,7 +39,9 @@ este orden:
    Rutinas, Elige la sesión o Comunidad). Un botón ancho a su lado va teñido, no
    relleno: dos bloques de oro pegados compiten. En cardio, `cardioFill` + `onCardio`.
 2. **¿Acompaña?** Tarjeta neutra: `surface`, radio `md`/`lg`, y dentro
-   `surfaceAlt` para piezas e `inputBg` para campos y raíles.
+   `surfaceAlt` para piezas e `inputBg` para campos y raíles. Si la tarjeta a
+   veces va teñida (hoy, hecho, adicional), sus piezas llevan `veil`, no
+   `surfaceAlt`: el gris opaco encima de un tinte se ve sucio.
 3. **¿Tiene estado?** (hoy, elegido, activo, hecho, adicional)
 
    | Estado                            | Se dice con                                      |
@@ -57,22 +59,24 @@ este orden:
 
 4. **¿Va encima del oro?** Todo cambia de tinta:
 
-   | Pieza                  | En tarjeta neutra          | Encima del oro                        |
-   | ---------------------- | -------------------------- | ------------------------------------- |
-   | Texto                  | `text` / `textSecondary`   | `onGold` / `onGold` + `opacity: 0.75` |
-   | Botón principal        | `Button` `primary`         | `Button` `ink`                        |
-   | Botón secundario       | `Button` `secondary`       | `Button` `veil`                       |
-   | Botón redondo, casilla | `surfaceAlt`               | `onGoldVeil`                          |
-   | Filete, separador      | `border`                   | `onGoldVeil`                          |
-   | Barra de progreso      | `accentLine`/`primaryLine` | pista `onGoldVeil`, relleno `onGold`  |
-   | Insignia, encendido    | `primaryFill` + `onGold`   | `onGold` + `primaryFill`              |
-   | Píldora compartida     | normal                     | su prop `onGold` (o `state="onGold"`) |
+   | Pieza                | En tarjeta neutra          | Encima del oro                        |
+   | -------------------- | -------------------------- | ------------------------------------- |
+   | Texto                | `text` / `textSecondary`   | `onGold` / `onGold` + `opacity: 0.75` |
+   | Botón principal      | `Button` `primary`         | `Button` `ink`                        |
+   | Botón secundario     | `Button` `secondary`       | `Button` `veil`                       |
+   | Botón redondo        | `surfaceAlt`               | `onGold`, icono `primaryFill`         |
+   | Casilla, interruptor | `surfaceAlt`               | `onGoldVeil`                          |
+   | Filete, separador    | `border`                   | `onGoldVeil`                          |
+   | Barra de progreso    | `accentLine`/`primaryLine` | pista `onGoldVeil`, relleno `onGold`  |
+   | Insignia, encendido  | `primaryFill` + `onGold`   | `onGold` + `primaryFill`              |
+   | Píldora compartida   | normal                     | su prop `onGold` (o `state="onGold"`) |
 
    Verde, rojo y `primary` no se leen sobre el oro: el dato va en tinta y lo
    dice la palabra o el icono.
 
 5. **¿Se escribe en ella?** Campo hundido (`inputBg`, radio `sm`/`md`). Sin raya
-   debajo.
+   debajo. Suelto sobre el lienzo (los buscadores de Comunidad, Progreso y el
+   catálogo), `surface`: `inputBg` ahí no se distingue del fondo.
 6. **¿Lleva un GIF del catálogo?** Placa `gifPlate` arriba y nombre debajo, como
    la ruleta y las casillas de `ExerciseTileGrid`.
 7. **Mirarla** en los dos temas, a 1,5× de letra y con datos dispares.
@@ -98,30 +102,31 @@ no, se queda en el idioma o el tema anterior hasta reiniciar.
 **Ningún hex suelto en pantallas/componentes**: los valores hex viven en
 `lib/theme.ts` y `components/glassTokens.ts`. La única excepción es el
 destello de `components/LevelPill.tsx` (`flash`), que necesita un blanco
-literal en los DOS temas —`colors.white` es tinta, y en día vale casi negro—
+literal en los DOS temas (`colors.text` es tinta, y en día vale casi negro)
 y lo lleva comentado en el sitio.
 
 Los roles no siempre se invierten: varios tokens (`accentLine`,
 `shadow`, `primaryMuted`) tienen valor propio en día porque su inverso literal queda
 mal (ver "Reglas de color"). La tabla lista los valores de noche.
 
-| Rol                | Token                             | Valor                 |
-| ------------------ | --------------------------------- | --------------------- |
-| Primario (tinta)   | `colors.primary`                  | `#FFD426` (oro)       |
-| Primario (línea)   | `colors.primaryLine`              | `#FFD426`             |
-| Primario (relleno) | `colors.primaryFill`              | `#FFD426`             |
-| Cardio (tinta)     | `colors.cardio`                   | `#BBA8FF` (lavanda)   |
-| Cardio (relleno)   | `colors.cardioFill`               | `#B7A3FF`             |
-| Fondo              | `colors.background`               | `#0A0A0C`             |
-| Superficie (cards) | `colors.surface` / `surfaceAlt`   | `#18181C` / `#26262B` |
-| Hundido            | `colors.inputBg`                  | `#0F0F12`             |
-| Filete interior    | `colors.border`                   | `#2B2B31`             |
-| Contorno de pieza  | `colors.cardBorder`               | `transparent`         |
-| Línea neutra       | `colors.accentLine`               | `#3A3A42`             |
-| Texto              | `colors.text` / `textSecondary`   | `#F7F7F5` / `#A6A6B0` |
-| Texto de contexto  | `colors.textMuted`                | `#8A8A94`             |
-| Éxito / Error      | `colors.success` / `colors.error` | `#4ADE80` / `#FF7070` |
-| Overlay de modal   | `colors.overlay`                  | `rgba(0,0,0,0.7)`     |
+| Rol                 | Token                             | Valor                 |
+| ------------------- | --------------------------------- | --------------------- |
+| Primario (tinta)    | `colors.primary`                  | `#FFD426` (oro)       |
+| Primario (línea)    | `colors.primaryLine`              | `#FFD426`             |
+| Primario (relleno)  | `colors.primaryFill`              | `#FFD426`             |
+| Cardio (tinta)      | `colors.cardio`                   | `#BBA8FF` (lavanda)   |
+| Cardio (relleno)    | `colors.cardioFill`               | `#B7A3FF`             |
+| Fondo               | `colors.background`               | `#0A0A0C`             |
+| Superficie (cards)  | `colors.surface` / `surfaceAlt`   | `#18181C` / `#26262B` |
+| Pieza sobre tinte   | `colors.veil`                     | blanco al 7 %         |
+| Hundido             | `colors.inputBg`                  | `#0F0F12`             |
+| Botón en lo hundido | `colors.control`                  | `#26262B`             |
+| Filete interior     | `colors.border`                   | `#2B2B31`             |
+| Línea neutra        | `colors.accentLine`               | `#3A3A42`             |
+| Texto               | `colors.text` / `textSecondary`   | `#F7F7F5` / `#A6A6B0` |
+| Texto de contexto   | `colors.textMuted`                | `#8A8A94`             |
+| Éxito / Error       | `colors.success` / `colors.error` | `#4ADE80` / `#FF7070` |
+| Overlay de modal    | `colors.overlay`                  | `rgba(0,0,0,0.7)`     |
 
 El día va sobre papel cálido (`#F1F0EA`) con tarjetas blancas.
 
@@ -138,7 +143,7 @@ Reglas de color:
     progreso, anillos, `accent` de `CardTint`. Como no
     es texto le basta menos contraste → en día es más amarillo (`#C99500`);
     con la tinta se veía marrón.
-  - `colors.primaryFill` (+ `primaryFillLight` / `primaryFillDark`) es **relleno**
+  - `colors.primaryFill` es **relleno**
     (heros, botones, badges, checkboxes) y lleva `onGold` encima. Es el
     mismo oro vivo en los dos temas; como línea sobre el lienzo claro se
     perdería.
@@ -150,7 +155,9 @@ Reglas de color:
 - **Cardio repite los papeles del oro:** `cardio` (tinta), `cardioFill` (relleno,
   con `onCardio` encima) y `cardioMuted` (tinte). Los componentes compartidos lo
   piden con `tone="cardio"` (`GlassTopBar`, `SegmentedFilter`, `OptionToggle`,
-  `HistoryCard`, `ChallengesStrip`…), no pasándoles colores.
+  `HistoryCard`, `ChallengesStrip`, `ChallengesModal`, `Button`,
+  `TopBarActionButton`, `BadgeMedal`…), no pasándoles colores. Dentro de una
+  vista de cardio (su registro, su Detalle, sus retos, sus logros) no queda oro.
 - **Texto/iconos sobre dorado siempre `colors.onGold`** (tinta oscura en ambos
   temas) — nunca un blanco/negro suelto. Para los **filetes y fondos de icono
   dentro del dorado** (separadores de la fila de datos de las heros, círculo del
@@ -161,11 +168,8 @@ Reglas de color:
   profundo de día la tinta oscura no contrasta.
 - Verde/rojo solo para datos de mejora/empeoramiento, y en la CIFRA: las barras
   de una gráfica son neutras (`accentLine`) y solo la actual lleva color.
-- **`colors.white` es la TINTA de texto/iconos, no un borde**, y
-  `colors.accentLine` es línea neutra, no tinta (apenas contrasta).
-- **Las tarjetas no llevan borde**, tampoco para marcar un estado. `cardBorder`
-  es transparente y solo conserva la medida de piezas que lo tenían: en una
-  nueva, no ponerlo.
+- `colors.accentLine` es línea neutra, no tinta (apenas contrasta).
+- **Las tarjetas no llevan borde ni sombra**, tampoco para marcar un estado.
 - Amarillo reservado a: semana/día en curso, rutina activa, acciones primarias.
 
 ## Tipografía
@@ -180,12 +184,13 @@ Reglas de color:
   vigila `displayLineHeight.test.ts`). No hace falta `translateY` para centrar.
 - **Anton** solo en el póster de hitos (`AchievementPoster`): es una imagen
   para compartir con su composición medida.
-- Escala en `theme.typography` (h1 28 / h2 22 / h3 18 / body 16 / label 14 / caption 12).
+- Los textos que se repiten entre pantallas salen de `lib/textStyles.ts`
+  (`topBarTitleText`, `weekTitleText`, `dayNameText`): no copiar sus medidas.
 
 ## Glass UI
 
 - `GlassTopBar`: barra superior fija con blur, del color del lienzo. Título
-  estándar = prop `icon` (ficha teñida de 44 + texto 23/800) y, en cardio,
+  estándar = prop `icon` (ficha teñida de 44 + texto 23/700) y, en cardio,
   `tone="cardio"`. `iconElement` pone la silueta del día en la misma ficha
   (registro y Detalle). `titleElement` **solo** para el logo de Inicio. Si hay
   `rightElement`, la píldora de nivel le cede el sitio.
@@ -224,32 +229,37 @@ Reglas de color:
 - **`ValueStepper`** — su hermano para el ajuste de UN valor a saltos: flecha,
   cifra, flecha (el temporizador de descanso en Configuración). Misma altura y
   mismo raíl que `OptionToggle`, así que los ajustes de una pantalla se leen
-  como una sola familia. Quien lo usa pone el salto y los topes.
+  como una sola familia. Quien lo usa pone el salto y los topes. Sus flechas, y
+  el − | + del registro, van en `colors.control`: de día `surfaceAlt` no se
+  distingue de `inputBg`.
 - **`AppModal`** — carpintería común de TODA superficie modal: overlay
   `colors.overlay`, tarjeta surface centrada (max 340), título con icono, cuerpo
   y pie de `Button`. `ConfirmModal` es su especialización. Nunca montar un
   `Modal` + overlay a mano. El cuerpo hace scroll si no cabe (no metas otro
   scroll dentro sin alto propio) y sube con el teclado.
-- **Letra grande del sistema** — comprobar cada pantalla a 1,5×. Lo que va en un
-  hueco fijo (cifras de tarjeta, celdas, pestañas, etiquetas de casilla) lleva
-  `maxFontSizeMultiplier` (1,15–1,3); el texto corrido, nunca.
   - _Excepción documentada:_ **`ExercisePickerModal`** monta su propio `Modal` a
     pantalla completa a propósito. Es un buscador del catálogo (input de
     búsqueda + `SegmentedFilter` + `FlatList` virtualizada de cientos de
     ejercicios): no cabe en la tarjeta centrada de 340 de `AppModal`, que está
     pensada para diálogos y formularios cortos. Un picker de lista larga a
     pantalla completa es el patrón correcto; no cuenta como divergencia.
+- **Letra grande del sistema** — comprobar cada pantalla a 1,5×. El renglón lo
+  ajusta `AppText` (`lib/fontScale.ts`): Android 14+ agranda menos el
+  `lineHeight` que la letra y cortaba la "g". Lo que va en un
+  hueco fijo (cifras de tarjeta, celdas, pestañas, etiquetas de casilla) lleva
+  `maxFontSizeMultiplier` (1,15–1,3); el texto corrido, nunca.
 - **`ConfirmModal`** — TODA confirmación (eliminar, importar, limpiar).
-  Overlay `colors.overlay`, tarjeta surface centrada (max 340), título 18/800
-  centrado con icono, botones `Button`. No montar `Modal` a mano para un confirm.
-- **`HeroCard`** — tarjeta principal de Inicio y Cardio, una por estado
-  (`HeroVariant`): relleno plano, silueta gigante de fondo y progreso de la
+  Es `AppModal` (título 21/700 centrado con icono) con sus dos `Button`. No montar `Modal` a mano para un confirm.
+- **`HeroCard`** — tarjeta principal de Inicio y Cardio: relleno plano, silueta gigante de fondo y progreso de la
   semana por tramos. Una sola tarjeta, sin carrusel. Si su subtítulo tiene
   alternativa (otro día), va como botón "Cambiar" aparte, no como subtítulo
-  pulsable: el texto es parte de la tarjeta.
+  pulsable: el texto es parte de la tarjeta. El tramo del día que toca es más
+  grueso y se llena con sus series (`progress.current`); sin ninguna, queda un
+  punto al principio.
   Llevan sus mismos colores la tarjeta de usuario (Perfil, perfil público y
   Comunidad), la del nivel en Logros, la rutina de Inicio (en Rutinas y en su
-  ficha) y el día que toca en Elige la sesión. Qué usar encima del oro, en
+  ficha) y el día que toca en Elige la sesión; en lavanda, el total de un día de
+  cardio en su Detalle. Qué usar encima del oro, en
   "Receta para una pieza nueva".
 - **Ruleta del registro** (`ExerciseTileGrid` con `selection`) — tarjetas en
   abanico; la del centro, rellena de oro, es la elegida. Cada una lleva dos
@@ -262,18 +272,26 @@ Reglas de color:
 - **`TopBarActionButton`** — la acción principal de una pantalla de consulta,
   rotulada en la barra (`rightElement`): "Editar" en el Detalle y en la ficha de
   rutina. Lo raro va al ⋮.
-- **`CardTint`** — tinte plano de estado (hoy, elegido) sobre el fondo opaco de
-  una tarjeta. Con `accentLine` no pinta nada.
+- **`CardTint`** — tinte plano de estado (hoy, hecho, adicional, error) sobre el
+  fondo opaco de una tarjeta. Una tarjeta neutra no lo lleva.
+- **`HistoryCard` / `HistoryCardRow`** — un día del historial de Inicio y Cardio.
+  Hoy, con tinte; y en Inicio, también el día que toca (`state="next"`) y el que
+  no se hizo (`state="missing"`, el hueco a trazos).
 - **`BarChart` / `ChartCard`** — barras pasadas neutras y la actual en color; la
   tendencia (verde/rojo) va en la cifra. Si los textos no caben con aire, las
   barras se deslizan y se ven primero las últimas; la barra cortada a la
   izquierda dice que hay más.
 - **Calendario** — días entrenados rellenos: oro = rutina activa, gris =
   anterior, azul = descarga, lavanda = cardio. Los vacíos, solo el número. Hoy,
-  casilla teñida y número en píldora (`DayNumber`).
-- **`Toast`** — feedback flotante global (éxito/error) sobre la barra inferior. Centrado + `celebrate`: píldora con ráfaga de `ConfettiBurst` (récord).
+  casilla teñida y número en píldora (`DayNumber`). Con Cardio elegido, todo lo
+  que iba en oro va en lavanda, también su pestaña (`lib/calendarMode.ts`).
+- **`RestTimerCard`** — el descanso dentro del registro, en cristal oscuro. Al
+  llegar a cero no desaparece: pasa a oro y dice "Descanso finalizado" y con qué
+  seguir, 15 s. Algo que acaba solo tiene que decir que ha acabado.
+- **`Toast`** — feedback flotante global (éxito/error) sobre la barra inferior. Centrado + `celebrate`: con ráfaga de `ConfettiBurst` (récord).
   Cristal oscuro del descanso flotante (`GlassBlur` + `GLASS_NOTICE_BG`),
-  con tinta clara en ambos temas; la variante centrada es una píldora de color.
+  con tinta clara en ambos temas; la variante centrada es una tarjeta `surface`
+  con el color solo en el icono y el dato.
 - **`WhatsNewModal`** — novedades tras actualizar (contenido en `data/changelog.ts`).
 
 ## Listas: columnas fijas
@@ -308,10 +326,10 @@ contenido de otra.
 
 ## Espaciado y radios
 
-- `theme.spacing` (xs 6 → xxl 36); margen horizontal de pantalla: `spacing.md`.
+- `theme.spacing` (xs 6 → xl 28); margen horizontal de pantalla: `spacing.md`.
 - `theme.borderRadius` (sm 14 / md 22 / lg 28 / xl 34 / pill).
-- Sombras: `theme.shadow.card` y `soft` son nulas en noche y apenas visibles en
-  día; `theme.shadow.floating`, solo para lo que flota (pestañas, Volver, menús).
+- Una sola sombra, `theme.shadow.floating`, para lo que flota de verdad
+  (pestañas, Volver, menús, avisos y la fila que se arrastra).
 
 ## Checklist antes de cerrar un cambio visual
 
@@ -319,14 +337,15 @@ contenido de otra.
 2. ¿Texto sobre dorado? → `colors.onGold`. ¿Sobre rojo/verde sólido? → `colors.onDanger`.
 3. ¿`colors.primary` en un `backgroundColor` sólido? → es relleno: `primaryFill`.
    ¿En una barra, anillo o acento gráfico? → es línea: `primaryLine`.
-4. ¿`colors.white` usado como borde o tinte? → es tinta de texto: usar `accentLine`.
+4. ¿Botón con esquinas de tarjeta? → píldora (`borderRadius.pill`) o círculo.
+   ¿GIF del catálogo sin su placa? → `gifPlate`.
 5. ¿Un estado marcado con borde? → relleno, tinte o insignia (ver "Receta para
    una pieza nueva"). ¿Modal de confirmación a mano? → `ConfirmModal`.
 6. ¿Row icono+título recreado en una top bar? → prop `icon` de `GlassTopBar`.
 7. ¿Degradado, contorno o mayúsculas de adorno? → fuera: tono y peso de letra.
    ¿`Text` importado de `react-native`? → `components/AppText`.
-8. ¿Fondo translúcido (`primaryMuted`, `+'1A'`…) en una tarjeta con
-   `theme.shadow.*`? → en Android, `elevation` sin fondo opaco pinta el relleno
+8. ¿Fondo translúcido (`primaryMuted`…) en una pieza con
+   `theme.shadow.floating`? → en Android, `elevation` sin fondo opaco pinta el relleno
    como un rectángulo con esquinas vivas dentro del redondeo. Marcar el estado
    con `CardTint` sobre el fondo opaco, como hacen las tarjetas de "hoy".
 9. ¿Revisado en los DOS temas? El día no es el negativo del noche.

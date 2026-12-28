@@ -395,20 +395,14 @@ const makeStyles = () =>
     historyCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     chartCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     historyTitlePressed: { opacity: 0.7 },
     historyCount: {

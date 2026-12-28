@@ -8,12 +8,6 @@ import { theme } from '@lib/theme';
 // A partir de esta letra del sistema las dos cifras ya no caben en un renglón.
 const STACK_FONT_SCALE = 1.15;
 
-/** Una referencia de la fila (valor + rótulo: "11.200" / "semana pasada"). */
-export interface StatsStripStat {
-  value: string;
-  label: string;
-}
-
 interface StatsStripProps {
   /** Icono del dato principal ("weight-lifter", "fire"). */
   icon: string;
@@ -24,8 +18,6 @@ interface StatsStripProps {
   unit: string;
   /** Detalle tras el dato principal ("3 entrenos · 12 series"). */
   meta?: string;
-  /** Hasta tres referencias (semana pasada / media / mejor). */
-  stats?: StatsStripStat[];
 }
 
 /**
@@ -39,7 +31,6 @@ export function StatsStrip({
   value,
   unit,
   meta,
-  stats = [],
 }: StatsStripProps) {
   const { fontScale } = useWindowDimensions();
   // Con letra grande el detalle baja a su propio renglón, entero y sin el
@@ -61,21 +52,6 @@ export function StatsStrip({
           <Text style={styles.meta}>{stacked ? meta : `· ${meta}`}</Text>
         )}
       </View>
-      {stats.length > 0 && (
-        <View style={styles.refsRow}>
-          {stats.map((stat, index) => (
-            <React.Fragment key={stat.label}>
-              {index > 0 && <View style={styles.refDivider} />}
-              <View style={styles.ref}>
-                <Text style={styles.refValue}>{stat.value}</Text>
-                <Text style={styles.refLabel} numberOfLines={1}>
-                  {stat.label}
-                </Text>
-              </View>
-            </React.Fragment>
-          ))}
-        </View>
-      )}
     </View>
   );
 }
@@ -120,31 +96,6 @@ const makeStyles = () =>
       fontSize: 13,
       fontWeight: '500',
       color: theme.colors.textSecondary,
-    },
-    refsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingTop: 8,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
-    },
-    ref: { flex: 1, alignItems: 'center' },
-    refDivider: {
-      width: 1,
-      height: 26,
-      backgroundColor: theme.colors.border,
-    },
-    refValue: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: theme.colors.text,
-      fontVariant: ['tabular-nums'],
-    },
-    refLabel: {
-      fontSize: 11,
-      fontWeight: '500',
-      color: theme.colors.textSecondary,
-      marginTop: 1,
     },
   });
 

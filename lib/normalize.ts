@@ -7,6 +7,7 @@ import {
   WorkoutRoutine,
 } from '../types';
 import {
+  CARDIO_ONLY_DAY_ID,
   cardioEntryDataOf,
   cardioLogFromEntries,
   isCardioOnlyLog,
@@ -251,6 +252,16 @@ export function ensureCardioEntries(logs: WorkoutLog[]): WorkoutLog[] {
   });
 }
 
+/**
+ * Devuelve al cardio suelto la marca de su día. Importar una copia la vaciaba
+ * (no es un día de ninguna rutina) y "Añadir más" no encontraba el de hoy.
+ */
+export function restoreCardioDay(logs: WorkoutLog[]): WorkoutLog[] {
+  return logs.map((log) =>
+    log.cardioOnly && !log.dayId ? { ...log, dayId: CARDIO_ONLY_DAY_ID } : log
+  );
+}
+
 /** Entradas de `entries` que no están en `pool` (multiconjunto: cuenta repetidas). */
 function missingEntries(
   entries: CardioEntryData[],
@@ -389,7 +400,9 @@ export function normalizeAppData(
     logs: mergeSameDateCardioLogs(
       mergeDuplicateDayLogs(
         repairDuplicatedSets(
-          dedupeExerciseLogs(ensureCardioEntries(ensureParsedSets(rawLogs)))
+          dedupeExerciseLogs(
+            restoreCardioDay(ensureCardioEntries(ensureParsedSets(rawLogs)))
+          )
         )
       )
     ),

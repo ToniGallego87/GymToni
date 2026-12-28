@@ -13,6 +13,8 @@ interface TopBarActionButtonProps {
   active?: boolean;
   /** Solo el icono (el `label` queda como etiqueta de accesibilidad). */
   iconOnly?: boolean;
+  /** Color de la acción: oro, o lavanda en lo que es de cardio. */
+  tone?: 'strength' | 'cardio';
 }
 
 /**
@@ -29,7 +31,13 @@ export function TopBarActionButton({
   onPress,
   active = false,
   iconOnly = false,
+  tone = 'strength',
 }: TopBarActionButtonProps) {
+  const ink = active
+    ? theme.colors.onGold
+    : tone === 'cardio'
+    ? theme.colors.cardio
+    : theme.colors.primary;
   return (
     <Pressable
       style={({ pressed }) => [
@@ -46,11 +54,9 @@ export function TopBarActionButton({
       <MaterialCommunityIcons
         name={icon}
         size={iconOnly ? 18 : 16}
-        color={active ? theme.colors.onGold : theme.colors.primary}
+        color={ink}
       />
-      {!iconOnly && (
-        <Text style={[styles.text, active && styles.textActive]}>{label}</Text>
-      )}
+      {!iconOnly && <Text style={[styles.text, { color: ink }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -83,11 +89,7 @@ const makeStyles = () =>
     text: {
       fontSize: 13,
       fontWeight: '700',
-      color: theme.colors.primary,
       lineHeight: 16,
-    },
-    textActive: {
-      color: theme.colors.onGold,
     },
   });
 

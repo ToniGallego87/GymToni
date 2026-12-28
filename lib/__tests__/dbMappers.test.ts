@@ -4,6 +4,7 @@ import {
   appDataToRows,
   rowsToAppData,
 } from '../db/mappers';
+import { CARDIO_ONLY_DAY_ID } from '../cardio';
 import { WorkoutAppData } from '../../types';
 
 let idCounter = 0;
@@ -427,5 +428,25 @@ describe('notas por rutina y ejercicio (exercise_notes)', () => {
     const rows = appDataToRows(buildAppData(), stubId);
     delete rows.exerciseNotes;
     expect(rowsToAppData(rows).exerciseNotes).toEqual([]);
+  });
+});
+
+describe('cardio suelto al guardar una copia entera', () => {
+  it('conserva la marca de su día aunque no sea de ninguna rutina', () => {
+    const data = buildAppData();
+    data.logs.push({
+      id: 'c1',
+      routineId: 'r1',
+      dayId: CARDIO_ONLY_DAY_ID,
+      date: '2026-12-28',
+      createdAt: 400,
+      updatedAt: 400,
+      cardioOnly: true,
+      exercises: [],
+    });
+    const back = rowsToAppData(appDataToRows(data, stubId));
+    expect(back.logs.find((log) => log.id === 'c1')?.dayId).toBe(
+      CARDIO_ONLY_DAY_ID
+    );
   });
 });

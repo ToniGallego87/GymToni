@@ -9,6 +9,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.2',
+    items: [
+      'GymBro estrena diseño: más limpio, con letra nueva y cifras más grandes al apuntar. El dorado es para la fuerza y el lavanda para el cardio, así sabes de un vistazo de qué va cada cosa.',
+      'El aviso del descanso es más puntual con la pantalla apagada: mientras descansas ves la cuenta atrás en las notificaciones y, al acabar, te decimos con qué ejercicio seguir. Si tu móvil necesita un permiso para avisarte a su hora, te ayudamos a activarlo.',
+      'Te decimos cuándo subir de peso: si la última vez llegaste al tope de repeticiones en todas las series, ya te proponemos el peso siguiente. Y cada serie viene rellena con lo que te toca.',
+      '¿Te equivocaste en una serie? Tócala y corrígela, sin borrarla. Y si saltas un ejercicio sin querer, puedes deshacerlo.',
+      'En los ejercicios con barra ves qué discos poner en cada lado, y puedes cambiar lo que pesa tu barra.',
+      'Mientras entrenas puedes ver el historial de un ejercicio sin salir. Al volver se abre el que tenías a medias, y al terminar el día ves un resumen con tu tiempo, tus series y tus récords.',
+      'Crear rutinas es más rápido: pega una escrita de casi cualquier forma, también la que te dé una IA, y duplica un día con un toque.',
+      'Tienes tres días más para terminar tu semana: si te retrasas, el día pendiente ya no abre una semana nueva.',
+      'Tus porcentajes de mejora son más justos: todos los ejercicios cuentan según sus series, y en dominadas, fondos y flexiones se tiene en cuenta tu peso corporal. Por eso puedes ver cambiados los de semanas anteriores.',
+      'Nuevo tema automático en Configuración: la app se pone clara u oscura a la vez que tu móvil.',
+      'Las gráficas largas se deslizan con el dedo, y desde el historial de un ejercicio abres el entreno de ese día.',
+      'Tus datos están más protegidos: si el móvil no puede abrirlos, la app te avisa y te deja reintentarlo sin tocar nada. Y borrar una rutina ya no se lleva los entrenos que hiciste con ella en otro móvil.',
+      'Con la letra grande del móvil los textos ya no se cortan, el teclado no tapa lo que escribes y la app funciona mejor con lector de pantalla.',
+      'Hemos actualizado la Política de privacidad y los Términos: la edad mínima para tener cuenta pasa a 16 años y, si la app falla, nos llega un aviso sin tu nombre, tu correo ni tus entrenos. Te pediremos aceptarlos otra vez.',
+      'Arreglos varios: entrenar pasada la medianoche ya no parte el entreno en dos, el botón "atrás" del móvil ya no cierra la app, sin conexión te lo decimos claro en Comunidad y tu nivel es el mismo en todos tus móviles.',
+      'Ajustes internos para mejorar la estabilidad y el rendimiento.',
+    ],
+  },
+  {
     version: '0.9.1',
     items: [
       'Cada cuenta tiene sus propios datos en el móvil: al cerrar sesión tus rutinas y entrenos se van con tu cuenta, y vuelven al iniciarla. Si entrenabas sin cuenta, lo tuyo pasa a tu cuenta al entrar.',

@@ -141,9 +141,10 @@ GymToni/
 │   ├── glassTokens.ts        ← Tokens del sistema glass (blur, opacidades)
 │   ├── GlassTopBar.tsx       ← Barra superior (título estándar via prop icon) + `useGlassTopBarHeight` (alto REAL medido)
 │   ├── FloatingPrimaryNav.tsx / FloatingBackButton.tsx / FloatingGlassBar.tsx
-│   ├── Button.tsx            ← Botón estándar (primary/secondary/danger)
+│   ├── Button.tsx            ← Botón estándar (primary/secondary/danger; sobre oro, ink/veil)
 │   ├── AppModal.tsx          ← Carpintería única de los modales de la app
 │   ├── ConfirmModal.tsx      ← AppModal + par cancelar/confirmar
+│   ├── DataLoadError.tsx     ← "No se han podido abrir tus datos · Reintentar" (en vez de la app)
 │   ├── HeroCard.tsx          ← Tarjeta principal de Inicio y Cardio (una sola, sin carrusel)
 │   ├── ChallengesStrip.tsx   ← Tira bajo la hero: retos de la semana, siempre a la vista
 │   ├── TopBarActionButton.tsx ← Acción principal rotulada en la barra ("Editar" del Detalle y de la ficha de rutina)
@@ -157,7 +158,7 @@ GymToni/
 │   ├── SegmentedFilter.tsx   ← Filtro de chips de las gráficas
 │   ├── OptionToggle.tsx / ValueStepper.tsx ← Ajustes en el sitio: segmentado de opciones y ‹ valor › a saltos
 │   ├── LoadMoreButton.tsx    ← Paginación de los historiales e "Cargar más (+10)" del catálogo de ejercicios
-│   ├── HistoryCard.tsx       ← Tarjeta de un día del historial (icono, título, fecha y dato a la derecha), compartida por Inicio y Cardio; `HistoryCardHeader` para los días de varias disciplinas
+│   ├── HistoryCard.tsx       ← Tarjeta de un día del historial (icono, título, fecha y dato a la derecha), compartida por Inicio y Cardio, con el día que toca y el que no se hizo; `HistoryCardHeader` para los días de varias disciplinas
 │   ├── FitText.tsx           ← Texto que baja de letra lo justo para caber sin cortarse ni partir palabras (nombres de día, de ejercicio, de rutina…)
 │   ├── RestAlertOffer.tsx    ← "¿El aviso del descanso llegó tarde? · Arreglar", una vez por móvil
 │   ├── ExerciseInputField.tsx← Registro serie a serie (60x8 → ➕)
@@ -215,7 +216,7 @@ GymToni/
 │   ├── useBackIntercept.ts   ← "Atrás" de Android atendido por la pantalla
 │   └── useDeferredReady.ts   ← Difiere el contenido pesado de una pantalla un frame
 ├── lib/                      ← Lógica compartida (ver ARCHITECTURE.md)
-│   ├── theme.ts              ← Colores, tipografía, spacing (`fonts.ts`: pesos de Figtree)
+│   ├── theme.ts              ← Colores, spacing, radios y sombra (`fonts.ts`: pesos de Figtree; `fontScale.ts`: renglón con letra grande; `textStyles.ts`: textos compartidos)
 │   ├── storage.ts / persistence.ts / db/ ← Persistencia SQLite (nativo) / JSON (web)
 │   ├── cloud/               ← Nube: auth.ts, backup.ts, sync.ts (motor push/pull), social.ts (perfiles/seguir/tablón)
 │   ├── supabase.ts / supabaseConfig.ts ← Cliente Supabase (clave anon pública)

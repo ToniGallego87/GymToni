@@ -1,6 +1,6 @@
 import { subscribeTheme } from '@lib/themeStore';
 import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, Platform } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
 import { Text, TextInput } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
@@ -30,8 +30,6 @@ interface CardioInputFieldProps {
   // Las entradas apuntadas (una por esfuerzo); el campo las edita en sitio.
   entries: CardioEntryData[];
   onChangeEntries: (entries: CardioEntryData[]) => void;
-  // Color de acento del día (push/pull/pierna). Tiñe el borde izquierdo.
-  accent?: string;
   // Última entrada de cada disciplina (`lastCardioEntryByDiscipline`): sus
   // datos salen sugeridos al elegirla, como el peso de la última vez en fuerza.
   lastEntries?: Record<string, CardioEntry>;
@@ -125,7 +123,6 @@ const fieldOf = (n: number | null | undefined): string =>
 export function CardioInputField({
   entries,
   onChangeEntries,
-  accent = theme.colors.primaryLine,
   lastEntries,
   customDisciplines = [],
   weightKg = ASSUMED_WEIGHT_KG,
@@ -439,7 +436,7 @@ export function CardioInputField({
                     ) as IconName
                   }
                   size={26}
-                  color={theme.colors.white}
+                  color={theme.colors.text}
                 />
                 <View style={styles.cardioEntryInfo}>
                   <Text style={styles.cardioEntryName} numberOfLines={1}>
@@ -513,6 +510,7 @@ export function CardioInputField({
                 onPress={handleSaveCardio}
                 disabled={!effectiveMinutes}
                 variant="primary"
+                tone="cardio"
                 size="medium"
                 style={styles.modalButton}
               />
@@ -524,6 +522,7 @@ export function CardioInputField({
                   title={t('Continuar')}
                   onPress={handleCardioTypeConfirm}
                   disabled={!customCardioType}
+                  tone="cardio"
                   size="medium"
                 />
               )}
@@ -539,6 +538,8 @@ export function CardioInputField({
       >
         {isCustomTypeStep && (
           <TextInput
+            cursorColor={theme.colors.cardio}
+            selectionHandleColor={theme.colors.cardio}
             style={styles.customTypeInput}
             placeholder={t('Ej: Escalador, Remo, etc.')}
             placeholderTextColor={theme.colors.textSecondary}
@@ -551,8 +552,16 @@ export function CardioInputField({
         {isDetailsStep && (
           <View style={styles.inputRowCardio}>
             <View style={styles.inputGroupCardio}>
-              <Text style={styles.labelCardio}>{t('Minutos')}</Text>
+              <Text
+                style={styles.labelCardio}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                {t('Minutos')}
+              </Text>
               <TextInput
+                cursorColor={theme.colors.cardio}
+                selectionHandleColor={theme.colors.cardio}
                 accessibilityLabel={t('Minutos')}
                 style={styles.inputCardio}
                 placeholder={placeholderOf(suggestion?.minutes)}
@@ -567,8 +576,16 @@ export function CardioInputField({
               />
             </View>
             <View style={styles.inputGroupCardio}>
-              <Text style={styles.labelCardio}>km/h</Text>
+              <Text
+                style={styles.labelCardio}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+              >
+                km/h
+              </Text>
               <TextInput
+                cursorColor={theme.colors.cardio}
+                selectionHandleColor={theme.colors.cardio}
                 accessibilityLabel="km/h"
                 style={styles.inputCardio}
                 placeholder={placeholderOf(suggestion?.speed)}
@@ -583,8 +600,16 @@ export function CardioInputField({
             </View>
             {isTreadmill && (
               <View style={styles.inputGroupCardio}>
-                <Text style={styles.labelCardio}>{t('Pendiente %')}</Text>
+                <Text
+                  style={styles.labelCardio}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {t('Pendiente %')}
+                </Text>
                 <TextInput
+                  cursorColor={theme.colors.cardio}
+                  selectionHandleColor={theme.colors.cardio}
                   accessibilityLabel={t('Pendiente %')}
                   style={styles.inputCardio}
                   placeholder={placeholderOf(suggestion?.pendiente)}
@@ -626,9 +651,6 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       marginVertical: 12,
       padding: 16,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      ...theme.shadow.soft,
     },
     header: {
       flexDirection: 'row',
@@ -707,8 +729,8 @@ const makeStyles = () =>
       flexDirection: 'row',
       gap: MENU_TILE_GAP,
     },
-    // Casillas de disciplina: copia del `menuTile` de Perfil (superficie,
-    // borde, sombra suave, cuadradas). `flexBasis: 0` + `flexGrow: 1` para que
+    // Casillas de disciplina: como el `menuTile` de Perfil (superficie plana,
+    // cuadradas). `flexBasis: 0` + `flexGrow: 1` para que
     // todas midan lo mismo tenga la etiqueta la longitud que tenga.
     tile: {
       flexGrow: 1,
@@ -719,10 +741,7 @@ const makeStyles = () =>
       gap: 6,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: MENU_TILE_PADDING,
-      ...theme.shadow.soft,
     },
     tileLabel: {
       fontSize: 13,
@@ -733,8 +752,6 @@ const makeStyles = () =>
     },
     customTypeInput: {
       backgroundColor: theme.colors.inputBg,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.md,
       paddingHorizontal: 14,
       paddingVertical: 12,
@@ -778,8 +795,6 @@ const makeStyles = () =>
     },
     inputCardio: {
       backgroundColor: theme.colors.inputBg,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.sm,
       paddingHorizontal: 12,
       paddingVertical: 10,

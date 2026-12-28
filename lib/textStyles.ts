@@ -21,10 +21,22 @@ export const dayNameText = (): TextStyle => ({
 });
 
 // Título de una tarjeta de semana ("Semana N" en Inicio, rango de fechas en
-// Cardio). Sin color: cada pantalla lo tiñe inline (hoy va en blanco).
+// Cardio).
 export const weekTitleText = (): TextStyle => ({
   fontSize: 19,
   fontWeight: '700',
   letterSpacing: -0.3,
+  color: theme.colors.text,
   lineHeight: 25,
+});
+
+// Título de la barra superior. Lo pinta `GlassTopBar`; el registro y el Detalle
+// lo pasan ellos (FitText: el nombre del día baja la letra hasta caber) y tiene
+// que ser el mismo.
+export const topBarTitleText = (): TextStyle => ({
+  fontSize: 23,
+  fontWeight: '700',
+  letterSpacing: -0.4,
+  color: theme.colors.text,
+  lineHeight: 28,
 });

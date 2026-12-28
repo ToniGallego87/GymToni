@@ -22,7 +22,9 @@ jest.mock('../restAlert', () => ({
 
 import { hideRestCountdown, showRestCountdown } from '../restAlert';
 import {
+  dismissFinishedRest,
   extendRestTimer,
+  getFinishedRest,
   getRestTimer,
   onRestEndedFrozen,
   startRestTimer,
@@ -95,6 +97,57 @@ describe('onRestEndedFrozen', () => {
     jest.setSystemTime(START + 200_000);
     onAppState('active');
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+// El registro lo pinta donde estaba la cuenta atrás.
+describe('aviso de descanso finalizado', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(START);
+  });
+
+  afterEach(() => {
+    stopRestTimer();
+    jest.useRealTimers();
+  });
+
+  it('sale al llegar a cero y se va solo', () => {
+    startRestTimer(rest);
+    expect(getFinishedRest()).toBeNull();
+    jest.advanceTimersByTime(121_000);
+    expect(getRestTimer()).toBeNull();
+    expect(getFinishedRest()?.exerciseName).toBe('Press banca');
+    jest.advanceTimersByTime(15_000);
+    expect(getFinishedRest()).toBeNull();
+  });
+
+  it('no sale si el descanso se corta', () => {
+    startRestTimer(rest);
+    stopRestTimer();
+    jest.advanceTimersByTime(200_000);
+    expect(getFinishedRest()).toBeNull();
+  });
+
+  it('se va con otro descanso (también de 0:00), al cortar o con su ×', () => {
+    const finish = () => {
+      startRestTimer(rest);
+      jest.advanceTimersByTime(121_000);
+      expect(getFinishedRest()).not.toBeNull();
+    };
+    finish();
+    startRestTimer(rest);
+    expect(getFinishedRest()).toBeNull();
+    stopRestTimer();
+    finish();
+    startRestTimer({ ...rest, seconds: 0 });
+    expect(getFinishedRest()).toBeNull();
+    finish();
+    stopRestTimer();
+    expect(getFinishedRest()).toBeNull();
+    finish();
+    dismissFinishedRest();
+    expect(getFinishedRest()).toBeNull();
   });
 });
 

@@ -286,8 +286,6 @@ const makeStyles = () =>
       paddingVertical: 6,
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     shareButtonText: {
       fontSize: 13,

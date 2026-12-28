@@ -237,8 +237,6 @@ const makeStyles = () =>
       padding: 12,
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     identity: {
       flex: 1,

@@ -197,11 +197,13 @@ function getDb(): Promise<SQLiteDatabase> {
   if (!dbPromise) {
     const file = getSpaceFile();
     dbFile = file;
-    dbPromise = (async () => {
+    const opening = (async () => {
       const SQLite = require('expo-sqlite') as typeof import('expo-sqlite');
       const db = await SQLite.openDatabaseAsync(file);
+      // `busy_timeout`: con la BD ocupada, esperar en vez de fallar (por
+      // defecto expo-sqlite no espera nada).
       await db.execAsync(
-        'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;'
+        'PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;'
       );
       const versionRow = await db.getFirstAsync<{ user_version: number }>(
         'PRAGMA user_version'
@@ -306,6 +308,13 @@ function getDb(): Promise<SQLiteDatabase> {
       }
       return db;
     })();
+    dbPromise = opening;
+    // Una apertura fallida no se guarda: la siguiente petición vuelve a abrir.
+    opening.catch(() => {
+      if (dbPromise !== opening) return;
+      dbPromise = null;
+      dbFile = null;
+    });
   }
   return dbPromise;
 }
@@ -454,6 +463,10 @@ async function insertLogRows(
 
 // --- Lectura ---
 
+/**
+ * Lo guardado en la BD; null SOLO si está sin estrenar. Si no se puede leer,
+ * lanza: quien recibe null siembra datos vacíos encima (ver loadAppData).
+ */
 export async function loadAppDataFromDb(): Promise<WorkoutAppData | null> {
   const db = await getDb();
 
@@ -461,7 +474,9 @@ export async function loadAppDataFromDb(): Promise<WorkoutAppData | null> {
     'SELECT key, value FROM settings'
   );
   if (!settings.some((setting) => setting.key === SETTING_INITIALIZED)) {
-    return null;
+    // Sin la marca pero con datos no está sin estrenar: se leen.
+    const { routines, logs } = await dbCountUserData();
+    if (routines === 0 && logs === 0) return null;
   }
 
   // Las siete tablas se piden A LA VEZ: son lecturas independientes y en

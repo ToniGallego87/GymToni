@@ -305,7 +305,7 @@ function SortableRow({
 const makeStyles = () =>
   StyleSheet.create({
     row: {
-      ...theme.shadow.card,
+      ...theme.shadow.floating,
       shadowOpacity: 0,
       elevation: 0,
     },

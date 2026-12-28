@@ -11,6 +11,7 @@ import {
 import { generateId } from '../utils';
 import { isExtraExerciseId } from '../extraExercises';
 import {
+  CARDIO_ONLY_DAY_ID,
   cardioEntryDataOf,
   formatCardioRaw,
   reconcileCardioEntries,
@@ -399,12 +400,17 @@ export function appDataToRows(
   }
 
   // Saneado: referencias del historial a rutinas/días/ejercicios ya borrados
-  // (datos legacy) → NULL, para no violar las FK al insertar.
+  // (datos legacy) → NULL, para no violar las FK al insertar. La marca del
+  // cardio suelto no es un día de ninguna rutina y se queda como está.
   for (const log of rows.workoutLogs) {
     if (log.routines_id && !routineIds.has(log.routines_id)) {
       log.routines_id = null;
     }
-    if (log.workout_days_id && !dayIds.has(log.workout_days_id)) {
+    if (
+      log.workout_days_id &&
+      log.workout_days_id !== CARDIO_ONLY_DAY_ID &&
+      !dayIds.has(log.workout_days_id)
+    ) {
       log.workout_days_id = null;
     }
   }

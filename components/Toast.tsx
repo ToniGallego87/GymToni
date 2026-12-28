@@ -39,7 +39,7 @@ interface ToastProps {
   /** Solo con `centered`: icono de la tarjeta (trofeo, tendencia...). */
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   /**
-   * Solo con `centered`: color del icono, el dato y el filo de la tarjeta.
+   * Solo con `centered`: color del icono y del dato.
    * Oro para el récord, verde para la mejora, neutro sin mejora. Por defecto
    * sale de `type`.
    */
@@ -129,7 +129,7 @@ export function Toast({
   if (centered) {
     // Tarjeta de superficie, como las de la app. Antes era una píldora de
     // color de estado con tinta clara encima (verde con blanco), que apenas
-    // contrastaba: ahora el color va en el icono, el dato y el filo.
+    // contrastaba: ahora el color va en el icono y el dato.
     const resolvedTone: CenteredTone =
       tone ?? (type === 'success' ? 'success' : 'neutral');
     const toneColor =

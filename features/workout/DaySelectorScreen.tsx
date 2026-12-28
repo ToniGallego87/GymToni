@@ -15,7 +15,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  CardTint,
   StretchScrollView,
   WeekDaysRow,
   FitText,
@@ -230,7 +229,7 @@ export function DaySelectorScreen({
 
         {days.map((day) => {
           const isDone = trained.has(day.id);
-          // El día que toca: aro dorado y su ceja lo dice. Es una sugerencia
+          // El día que toca: tarjeta de oro y su ceja lo dice. Es una sugerencia
           // (el primero que falta esta semana), no una imposición: los demás se
           // tocan igual, incluidos los ya hechos —repetir un día es legítimo y
           // abre semana nueva—.
@@ -499,14 +498,11 @@ const makeStyles = () =>
     dayCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginBottom: 10,
       flexDirection: 'row',
       alignItems: 'center',
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     // El día que toca: la única tarjeta de oro de la lista, con todo en tinta,
     // como la hero de Inicio que lo propone.
@@ -536,8 +532,6 @@ const makeStyles = () =>
       paddingLeft: 16,
       paddingRight: 14,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     weekHeaderTop: {
@@ -576,8 +570,6 @@ const makeStyles = () =>
       minHeight: 44,
       paddingHorizontal: 14,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1.5,
-      borderColor: theme.colors.cardBorder,
     },
     newWeekButtonText: {
       color: theme.colors.primary,
@@ -597,8 +589,6 @@ const makeStyles = () =>
       paddingVertical: 12,
       paddingHorizontal: 16,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
     },
     menuOptionText: {
@@ -645,8 +635,6 @@ const makeStyles = () =>
       paddingVertical: 10,
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     todayNoticeText: {

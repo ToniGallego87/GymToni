@@ -10,6 +10,7 @@ import {
   View,
   TextInput,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
@@ -71,6 +72,7 @@ export function AppModal({
   footer,
   onOverlayPress,
 }: AppModalProps) {
+  const insets = useSafeAreaInsets();
   const centered = align === 'center';
   const CardWrapper = onOverlayPress ? Pressable : View;
   const cardRef = useRef<View>(null);
@@ -104,7 +106,15 @@ export function AppModal({
           sistema ya no encoge la ventana y tapaba los botones del pie. */}
       <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
         <Pressable
-          style={styles.overlay}
+          style={[
+            styles.overlay,
+            // Uno largo llena el alto: que no se meta bajo la barra de estado
+            // ni bajo la de gestos.
+            {
+              paddingTop: Math.max(insets.top, theme.spacing.md),
+              paddingBottom: Math.max(insets.bottom, theme.spacing.md),
+            },
+          ]}
           onPress={onOverlayPress}
           // Sin `onOverlayPress` el overlay no debe capturar toques (los modales
           // normales solo se cierran con botones): se desactiva el press.

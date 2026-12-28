@@ -6,22 +6,32 @@ import { theme } from '@lib/theme';
 import { dayNameText } from '@lib/textStyles';
 import { CardTint } from './CardTint';
 
+/** Tamaño del icono de una fila: el mismo que en `DayIconTile`, su gemela en
+ * Elige la sesión y las fichas de rutina. */
+export const HISTORY_ICON_SIZE = 34;
+
+/** Día sin sesión que ocupa su hueco en la semana: el que toca ('next', teñido
+ * de oro) o el que no se hizo ('missing', vacío y a trazos). */
+type HistoryCardState = 'next' | 'missing';
+
 interface HistoryCardProps {
-  /** Aro y tinte del día de hoy (mismo tratamiento en Inicio y Cardio). */
+  /** Tinte del día de hoy (mismo tratamiento en Inicio y Cardio). */
   isToday?: boolean;
   /** Color del día de hoy: oro, o lavanda en Cardio. */
   tone?: 'strength' | 'cardio';
-  /** Hoy ya completado: aro y tinte en verde (hecho) en vez del dorado de
-   * "por hacer / a medias". Solo tiene efecto junto a `isToday`. */
+  /** Hoy ya completado: tinte verde (hecho) en vez del dorado de "por hacer / a
+   * medias". Solo tiene efecto junto a `isToday`. */
   isCompleted?: boolean;
+  /** Sin él, una sesión registrada. */
+  state?: HistoryCardState;
   onPress?: () => void;
   accessibilityLabel?: string;
   children: ReactNode;
 }
 
 /**
- * Marco de una tarjeta de historial (una sesión de un día): fondo, borde,
- * sombra y el tinte de "hoy". Compartido por la tarjeta de día de Inicio
+ * Marco de una tarjeta de historial (una sesión de un día): fondo, medidas y
+ * el tinte de su estado. Compartido por la tarjeta de día de Inicio
  * (fuerza, un `HistoryCardRow`) y la de Cardio (un `HistoryCardRow` por
  * disciplina y, si hay más de una, `HistoryCardHeader` encima) para que dejen
  * de divergir en tamaño y trato visual.
@@ -30,6 +40,7 @@ export function HistoryCard({
   isToday,
   tone = 'strength',
   isCompleted,
+  state,
   onPress,
   accessibilityLabel,
   children,
@@ -44,6 +55,8 @@ export function HistoryCard({
     <Pressable
       style={({ pressed }: { pressed: boolean }) => [
         styles.card,
+        state === 'next' && styles.cardNext,
+        state === 'missing' && styles.cardMissing,
         pressed && styles.cardPressed,
       ]}
       onPress={onPress}
@@ -80,14 +93,16 @@ export function HistoryCardHeader({
 interface HistoryCardRowProps {
   icon: ReactNode;
   title: string;
-  /** Mismo formato en Inicio y Cardio: `weekdayDayMonth` ("Dom 4 oct"). Se
-   * omite en las filas de disciplina de un día de Cardio con varias, donde
+  /** Segundo renglón. Mismo formato en Inicio y Cardio: `weekdayDayMonth`
+   * ("Dom 4 oct"), o qué pasa con el día si no hay sesión ("Te toca"). Se omite en las filas de disciplina de un día de Cardio con varias, donde
    * la fecha ya la lleva `HistoryCardHeader`. */
   date?: string;
   right?: ReactNode;
   /** Separación con la fila anterior: solo la llevan las filas de
    * disciplina que se apilan bajo la cabecera de un día de Cardio. */
   spaced?: boolean;
+  /** El mismo que el de su `HistoryCard`. */
+  state?: HistoryCardState;
 }
 
 /** Icono grande a la izquierda, título y fecha debajo a su derecha, y
@@ -99,17 +114,36 @@ export function HistoryCardRow({
   date,
   right,
   spaced,
+  state,
 }: HistoryCardRowProps) {
   return (
     <View style={[styles.row, spaced && styles.rowSpaced]}>
       <View style={styles.left}>
-        <View style={styles.accent}>{icon}</View>
+        <View
+          style={[
+            styles.accent,
+            state === 'next' && styles.accentNext,
+            state === 'missing' && styles.accentMissing,
+          ]}
+        >
+          {icon}
+        </View>
         <View style={styles.info}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text
+            style={[styles.name, state === 'missing' && styles.nameMissing]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
           {!!date && (
-            <Text style={styles.date} numberOfLines={1}>
+            <Text
+              style={[
+                styles.date,
+                state === 'next' && styles.dateNext,
+                state === 'missing' && styles.dateMissing,
+              ]}
+              numberOfLines={1}
+            >
               {date}
             </Text>
           )}
@@ -123,7 +157,7 @@ export function HistoryCardRow({
 const makeStyles = () =>
   StyleSheet.create({
     // Padding vertical menor que el horizontal y sin `minHeight`: el alto lo
-    // da el contenido (icono de 36 + una o dos filas), no un mínimo que
+    // da el contenido (la ficha del icono y dos renglones), no un mínimo que
     // sobraba aire en la lista que más se recorre.
     card: {
       backgroundColor: theme.colors.surface,
@@ -133,7 +167,19 @@ const makeStyles = () =>
       marginTop: 6,
       justifyContent: 'center',
       overflow: 'hidden',
-      ...theme.shadow.soft,
+    },
+    cardNext: {
+      backgroundColor: theme.colors.primaryMuted,
+    },
+    // Un hueco, no una sesión más: sin relleno y a trazos. El relleno cede lo
+    // que ocupa el trazo para medir lo mismo que las demás.
+    cardMissing: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.textMuted,
+      paddingVertical: 11,
+      paddingHorizontal: 13,
     },
     cardPressed: {
       opacity: 0.8,
@@ -183,7 +229,13 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.sm,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.veil,
+    },
+    accentNext: {
+      backgroundColor: theme.colors.primaryFill,
+    },
+    accentMissing: {
+      opacity: 0.55,
     },
     info: {
       flex: 1,
@@ -191,12 +243,22 @@ const makeStyles = () =>
     },
     // Nombre: estilo display compartido con Inicio, Cardio y el selector de día.
     name: dayNameText(),
+    nameMissing: {
+      color: theme.colors.textSecondary,
+    },
     date: {
       fontSize: 14,
       color: theme.colors.textSecondary,
       marginTop: 1,
       lineHeight: 18,
       fontWeight: '500',
+    },
+    dateNext: {
+      color: theme.colors.primary,
+      fontWeight: '600',
+    },
+    dateMissing: {
+      color: theme.colors.textMuted,
     },
     right: {
       alignItems: 'flex-end',

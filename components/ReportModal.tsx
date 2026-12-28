@@ -100,8 +100,6 @@ const makeStyles = () =>
     },
     input: {
       minHeight: 72,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.sm,
       paddingHorizontal: 12,
       paddingVertical: 10,

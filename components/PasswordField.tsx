@@ -97,8 +97,6 @@ const makeStyles = () =>
     input: {
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingRight: 48,
       paddingVertical: 12,

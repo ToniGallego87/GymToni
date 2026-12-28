@@ -132,13 +132,11 @@ interface ExerciseInputFieldProps {
   // sugieren solo si caben en el rango de ahora; si no, el tope del rango.
   suggestTargetReps?: boolean;
   improvement?: { isImproved: boolean; percent: number } | null;
-  accent?: string;
   // Entrada del CONTENIDO (no del marco) al montarse: el registro la usa al
-  // cambiar de ejercicio. El marco (borde y fondo) no se anima: aparece en el
+  // cambiar de ejercicio. La tarjeta no se anima: aparece en el
   // mismo frame en que se va el anterior y se lee como la misma tarjeta.
   contentEntering?: React.ComponentProps<typeof Animated.View>['entering'];
-  // Ejercicio ADICIONAL (lib/extraExercises): anillo azul bajo el borde de oro,
-  // como su casilla.
+  // Ejercicio ADICIONAL (lib/extraExercises): tinte azul, como su casilla.
   extra?: boolean;
   // Semana de descarga: sin porcentaje ni comparación con la anterior, y el peso
   // por defecto en la casilla baja al ~75% del de la semana previa.
@@ -171,8 +169,7 @@ export interface ExerciseInputDraft {
 
 /**
  * Panel del ejercicio elegido en la ruleta del registro: siempre abierto y sin
- * GIF ni nombre (los lleva la casilla elegida, justo encima y con el mismo
- * borde de oro). Arriba la vez anterior y el ⋯; debajo las casillas de peso ×
+ * GIF ni nombre (los lleva la casilla elegida, justo encima). Arriba la vez anterior y el ⋯; debajo las casillas de peso ×
  * reps con sus flechas, el botón de añadir y las series metidas.
  */
 export function ExerciseInputField({
@@ -191,7 +188,6 @@ export function ExerciseInputField({
   referenceSource,
   suggestTargetReps = false,
   improvement,
-  accent = theme.colors.primary,
   contentEntering,
   extra = false,
   deload = false,
@@ -432,8 +428,7 @@ export function ExerciseInputField({
     ? theme.colors.success
     : extra
     ? theme.colors.emoji_blue
-    : accent;
-  // Tinta de iconos y series: `accent` es una línea neutra, no se leería.
+    : null;
   const cardInk = isMaxSetsReached ? theme.colors.success : theme.colors.text;
 
   // Series de la sesión anterior (`previousLog`): la que enseña "Anterior" y
@@ -708,26 +703,37 @@ export function ExerciseInputField({
     return previousSets.findIndex((s) => !s.extra && seen++ === position);
   })();
 
-  const renderImprovementBadge = () => {
+  const renderImprovement = () => {
     // En descarga no hay porcentaje ni comparación con la semana anterior.
     if (deload) return null;
     if (!improvement || !isMaxSetsReached || addedSets.length === 0)
       return null;
-    // El indicador es `TrendDelta` (el mismo que Inicio y Cardio); la píldora
-    // solo aporta el fondo tintado y la animación de entrada/salida. Solo lleva
-    // cifra lo que sube: igual o por debajo es "Sin mejora", sin porcentaje.
-    const tint = getImprovementColor(improvement.isImproved ? 'up' : 'neutral');
+    // El resultado del ejercicio, abajo a la derecha: suelto, sin fondo y más
+    // grande que las series. En píldora y a continuación de ellas parecía una
+    // serie más. El indicador es `TrendDelta` (el mismo que Inicio y Cardio).
+    // Solo lleva cifra lo que sube: igual o por debajo es "Sin mejora".
     return (
       <Animated.View
         entering={fadeIn}
         exiting={fadeOut}
         layout={layoutTransition}
-        style={[styles.improvementBadge, { backgroundColor: tint + '22' }]}
+        style={styles.improvement}
       >
         {improvement.isImproved ? (
-          <TrendDelta value={improvement.percent} improved />
+          <TrendDelta
+            value={improvement.percent}
+            improved
+            iconSize={24}
+            textStyle={styles.improvementValue}
+          />
         ) : (
-          <Text style={[styles.noImprovementText, { color: tint }]}>
+          <Text
+            style={[
+              styles.noImprovementText,
+              { color: getImprovementColor('neutral') },
+            ]}
+            maxFontSizeMultiplier={1.2}
+          >
             {t('Sin mejora')}
           </Text>
         )}
@@ -736,7 +742,7 @@ export function ExerciseInputField({
   };
 
   // Las burbujas de las series metidas: tocarla (su lápiz) la corrige y su × la
-  // borra. La extra, con contorno discontinuo y "+": está apuntada pero no
+  // borra. La extra, a trazos y con "+": está apuntada pero no
   // puntúa.
   const renderSeriesRow = () => {
     if (!hasAddedSets) return null;
@@ -764,7 +770,7 @@ export function ExerciseInputField({
                 onPress={() => (isBeingEdited ? endEdit() : startEdit(idx))}
                 style={({ pressed }) => [
                   styles.serieTag,
-                  // Récord en blanco (tinta invertida), no en dorado: el
+                  // Récord en tinta invertida, no en dorado: el
                   // dorado es el botón de añadir, justo encima.
                   isExtraSet
                     ? [
@@ -773,7 +779,7 @@ export function ExerciseInputField({
                       ]
                     : {
                         backgroundColor: isRecord
-                          ? theme.colors.white
+                          ? theme.colors.text
                           : isMaxSetsReached
                           ? theme.colors.successMuted
                           : theme.colors.surfaceAlt,
@@ -844,10 +850,11 @@ export function ExerciseInputField({
             </Animated.View>
           );
         })}
-        {renderImprovementBadge()}
       </View>
     );
   };
+
+  const improvementResult = renderImprovement();
 
   const weightLabel = bodyweight ? t('Lastre · kg') : t('Peso · kg');
 
@@ -988,7 +995,7 @@ export function ExerciseInputField({
           />
           <Text
             style={[styles.referenceSourceText, styles.progressionText]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {t('Sube: llegaste al tope de reps')}
           </Text>
@@ -1011,7 +1018,7 @@ export function ExerciseInputField({
     </Animated.View>
   );
 
-  // El pie de un campo: − | +, dentro de su mismo contorno. Un toque da un
+  // El pie de un campo: − | +, dentro de su misma caja. Un toque da un
   // paso y mantener lo repite.
   const stepper = (
     onStep: (dir: 1 | -1) => void,
@@ -1022,7 +1029,6 @@ export function ExerciseInputField({
       <StepButton
         icon="minus"
         label={downLabel}
-        accent={accent}
         onStep={() => onStep(-1)}
         onHoldStart={startHold}
         onHoldStop={stopHold}
@@ -1031,7 +1037,6 @@ export function ExerciseInputField({
       <StepButton
         icon="plus"
         label={upLabel}
-        accent={accent}
         onStep={() => onStep(1)}
         onHoldStart={startHold}
         onHoldStop={stopHold}
@@ -1041,7 +1046,7 @@ export function ExerciseInputField({
 
   return (
     <View style={styles.container}>
-      <CardTint accent={cardAccent} />
+      {!!cardAccent && <CardTint accent={cardAccent} />}
 
       {/* Todo el contenido en una pieza, para animar su entrada de una vez
           (`contentEntering`); sus bloques no hacen su propio fundido al
@@ -1155,7 +1160,7 @@ export function ExerciseInputField({
               style={styles.inputBlock}
             >
               {/* Peso y reps: cada campo es UNA pieza, la cifra arriba y − | +
-                  en su pie, dentro del mismo contorno. La cifra llega rellena
+                  en su pie, dentro de la misma pieza. La cifra llega rellena
                   con lo sugerido (en tinta normal: es lo que se guardará) y
                   tocarla la selecciona entera, así que teclear la sustituye. */}
               <View style={styles.inputRow}>
@@ -1320,31 +1325,34 @@ export function ExerciseInputField({
 
           {/* Objetivo cumplido: las casillas se van, y una serie de más se pide
               aquí. Enlace secundario: completar sigue pasando solo al
-              siguiente ejercicio. */}
-          {!showInputs && (
+              siguiente ejercicio. Enfrente, el resultado. */}
+          {(!showInputs || !!improvementResult) && (
             <Animated.View
               entering={fadeIn}
               exiting={fadeOut}
               layout={layoutTransition}
-              style={styles.extraSetBlock}
+              style={styles.doneFooter}
             >
-              <Pressable
-                style={({ pressed }) => [
-                  styles.extraSetButton,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={() => setExtraSetOpen(true)}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={t('Serie extra')}
-              >
-                <MaterialCommunityIcons
-                  name="plus"
-                  size={16}
-                  color={theme.colors.primary}
-                />
-                <Text style={styles.extraSetText}>{t('Serie extra')}</Text>
-              </Pressable>
+              {!showInputs && (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.extraSetButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => setExtraSetOpen(true)}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Serie extra')}
+                >
+                  <MaterialCommunityIcons
+                    name="plus"
+                    size={16}
+                    color={theme.colors.primary}
+                  />
+                  <Text style={styles.extraSetText}>{t('Serie extra')}</Text>
+                </Pressable>
+              )}
+              {improvementResult}
             </Animated.View>
           )}
 
@@ -1485,14 +1493,12 @@ function ordinal(n: number): string {
 function StepButton({
   icon,
   label,
-  accent,
   onStep,
   onHoldStart,
   onHoldStop,
 }: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   label: string;
-  accent: string;
   onStep: () => void;
   onHoldStart: (fn: () => void) => void;
   onHoldStop: () => void;
@@ -1531,7 +1537,6 @@ const makeStyles = () =>
       marginBottom: 8,
       padding: 16,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
 
     // Cabecera: la vez anterior a la izquierda y el ⋯ a la derecha, arriba los
@@ -1555,7 +1560,7 @@ const makeStyles = () =>
       width: 38,
       height: 38,
       borderRadius: 19,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.veil,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1613,7 +1618,7 @@ const makeStyles = () =>
       paddingRight: 22,
       paddingVertical: 10,
     },
-    // Serie extra: sin relleno y con contorno discontinuo del acento (el
+    // Serie extra: sin relleno y con trazo discontinuo (el
     // `borderColor` lo pone quien la pinta): apuntada, pero aparte del plan.
     // El padding cede lo que gana el borde para medir lo mismo que las demás.
     serieTagExtra: {
@@ -1627,16 +1632,20 @@ const makeStyles = () =>
       fontWeight: '700',
       fontSize: 15,
     },
-    improvementBadge: {
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: theme.borderRadius.pill,
-      alignSelf: 'center',
+    // `marginLeft: 'auto'`: a la derecha también sin "Serie extra" al lado.
+    improvement: {
+      marginLeft: 'auto',
+      flexShrink: 1,
+    },
+    improvementValue: {
+      fontSize: 26,
+      lineHeight: 32,
     },
     noImprovementText: {
-      fontSize: 15,
+      fontSize: 20,
       fontWeight: '700',
-      lineHeight: 18,
+      lineHeight: 26,
+      textAlign: 'right',
     },
 
     // Contexto (anterior o aviso de descarga): texto suelto, sin caja. Alto
@@ -1699,8 +1708,6 @@ const makeStyles = () =>
       gap: 8,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
@@ -1782,17 +1789,13 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },
-    // Un campo = una pieza: un solo contorno redondeado con la cifra arriba y
-    // − | + en el pie. Antes eran tres cajas sueltas con su borde cada una.
+    // Un campo = una pieza hundida, con la cifra arriba y − | + en el pie.
     fieldBox: {
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1.5,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.inputBg,
       overflow: 'hidden',
     },
     // La cifra, lo más grande de la pantalla: se lee con el móvil en el banco.
-    // Sin borde propio (lo pone `fieldBox`).
     bigInput: {
       height: INPUT_HEIGHT,
       paddingVertical: 0,
@@ -1816,15 +1819,14 @@ const makeStyles = () =>
     },
     stepBtn: {
       flex: 1,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.control,
       alignItems: 'center',
       justifyContent: 'center',
     },
     stepBtnPressed: {
-      backgroundColor: theme.colors.border,
+      opacity: 0.6,
     },
-    // Centrado en vertical con las cifras (no con las flechas); el 1,5 es el
-    // borde de `fieldBox`.
+    // Centrado en vertical con las cifras (no con las flechas).
     timesGlyph: {
       fontSize: 22,
       lineHeight: TIMES_GLYPH_LINE,
@@ -1833,7 +1835,6 @@ const makeStyles = () =>
       marginTop:
         INPUT_LABEL_HEIGHT +
         INPUT_FIELD_GAP +
-        1.5 +
         (INPUT_HEIGHT - TIMES_GLYPH_LINE) / 2,
     },
 
@@ -1845,7 +1846,6 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      ...theme.shadow.soft,
     },
     keyboardBar: {
       paddingHorizontal: 12,
@@ -1866,11 +1866,13 @@ const makeStyles = () =>
       opacity: 0.75,
     },
 
-    // "Serie extra": enlace secundario (superficie y borde neutros, tinta de
-    // oro), para que no compita con nada del ejercicio ya hecho.
-    extraSetBlock: {
+    // "Serie extra": botón secundario (velo neutro, tinta de oro), para que no compita con nada del ejercicio ya hecho.
+    // Pie del ejercicio terminado: "Serie extra" y, a la derecha, el resultado.
+    doneFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
       marginTop: 12,
-      alignItems: 'flex-start',
     },
     extraSetButton: {
       flexDirection: 'row',
@@ -1878,11 +1880,9 @@ const makeStyles = () =>
       justifyContent: 'center',
       gap: 6,
       minHeight: 40,
-      paddingHorizontal: 14,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.surfaceAlt,
+      paddingHorizontal: 16,
+      borderRadius: theme.borderRadius.pill,
+      backgroundColor: theme.colors.veil,
     },
     extraSetText: {
       color: theme.colors.primary,
@@ -1929,8 +1929,8 @@ const makeStyles = () =>
       gap: 6,
       marginLeft: 'auto',
       paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: theme.borderRadius.sm,
+      paddingHorizontal: 16,
+      borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryFill,
     },
     stopwatchUseText: {

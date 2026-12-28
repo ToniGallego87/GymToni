@@ -29,14 +29,17 @@ import {
 } from '@lib/cardio';
 import { animateLayout } from '@lib/layoutAnimation';
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
-import { theme, getTrainingAccent, getDisplayDayName } from '@lib/theme';
+import { theme, getDisplayDayName } from '@lib/theme';
 import { language, t, useLanguageVersion } from '@lib/i18n';
 import { findDayInRoutines } from '@lib/utils';
+import {
+  CalendarMode,
+  setCalendarMode,
+  useCalendarMode,
+} from '@lib/calendarMode';
 import { useOnTabLeave } from '@hooks/useTabFocus';
 import { useToday } from '@hooks/useToday';
 import { groupLogsIntoWeekBlocks } from '@lib/weeks';
-
-type CalendarMode = 'fuerza' | 'cardio';
 
 // Rótulos con getter: t() se evalúa al pintar, no al cargar el módulo, así
 // que siguen al idioma en caliente (ver lib/i18n.ts).
@@ -103,18 +106,20 @@ const weekLabel = (week: number) =>
 const cardioLabel = (minutes: number) => `${Math.round(minutes)}\u00A0min`;
 
 /**
- * Número de la casilla. El de hoy va en una píldora: de oro si el día está
- * vacío y, si ya tiene entreno, con los colores de su relleno invertidos
+ * Número de la casilla. El de hoy va en una píldora: si el día está vacío, del
+ * color de lo que se mira (oro, o lavanda con `cardio`) y, si ya tiene entreno, con los colores de su relleno invertidos
  * (`ink` y `fill`), para que se vea sobre cualquiera de ellos.
  */
 function DayNumber({
   day,
   today,
+  cardio = false,
   ink,
   fill,
 }: {
   day: number;
   today: boolean;
+  cardio?: boolean;
   /** Tinta y relleno de una casilla con entreno. */
   ink?: string;
   fill?: string;
@@ -124,7 +129,9 @@ function DayNumber({
       style={[
         styles.dayNumber,
         !!ink && { color: ink },
-        today && { color: fill ?? theme.colors.onGold },
+        today && {
+          color: fill ?? (cardio ? theme.colors.onCardio : theme.colors.onGold),
+        },
       ]}
       maxFontSizeMultiplier={CELL_MAX_FONT_SCALE}
     >
@@ -136,7 +143,11 @@ function DayNumber({
     <View
       style={[
         styles.todayPill,
-        { backgroundColor: ink ?? theme.colors.primaryFill },
+        {
+          backgroundColor:
+            ink ??
+            (cardio ? theme.colors.cardioFill : theme.colors.primaryFill),
+        },
       ]}
     >
       {number}
@@ -185,7 +196,8 @@ export function CalendarScreen({
   const [monthOffset, setMonthOffset] = useState(0);
   // Como Inicio y Cardio: al volver a la pestaña se encuentra en el mes actual.
   useOnTabLeave(() => setMonthOffset(0));
-  const [mode, setMode] = useState<CalendarMode>('fuerza');
+  const mode = useCalendarMode();
+  const isCardioMode = mode === 'cardio';
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { scrollBottomPadding } = getFloatingPrimaryNavMetrics(insets.bottom);
 
@@ -197,7 +209,7 @@ export function CalendarScreen({
   // icono, para que se note que responde frente a las que no (futuro).
   const renderLoggableEmpty = (dayNumber: number, today: boolean) => (
     <>
-      <DayNumber day={dayNumber} today={today} />
+      <DayNumber day={dayNumber} today={today} cardio={isCardioMode} />
       <View style={styles.dayIconSlot}>
         <MaterialCommunityIcons
           name="plus"
@@ -271,7 +283,7 @@ export function CalendarScreen({
     if (!focus) return;
     const [year, month] = focus.date.split('-').map(Number);
     const offset = (year - todayYear) * 12 + (month - todayMonth);
-    setMode('fuerza');
+    setCalendarMode('fuerza');
     setMonthOffset(Math.max(minMonthOffset, Math.min(0, offset)));
     // Solo la petición: el mínimo se lee tal como está al atenderla.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -571,7 +583,7 @@ export function CalendarScreen({
           value={mode}
           onChange={(next) => {
             animateLayout();
-            setMode(next);
+            setCalendarMode(next);
           }}
         />
 
@@ -653,7 +665,9 @@ export function CalendarScreen({
                     styles.dayCell,
                     hasCardio && styles.dayCellCardio,
                     canLogCardio && styles.dayCellLoggable,
-                    !hasCardio && dateKey === todayKey && styles.dayCellToday,
+                    !hasCardio &&
+                      dateKey === todayKey &&
+                      styles.dayCellTodayCardio,
                   ]}
                 >
                   {hasCardio ? (
@@ -693,7 +707,11 @@ export function CalendarScreen({
                   ) : canLogCardio ? (
                     renderLoggableEmpty(dayNumber, dateKey === todayKey)
                   ) : (
-                    <DayNumber day={dayNumber} today={dateKey === todayKey} />
+                    <DayNumber
+                      day={dayNumber}
+                      today={dateKey === todayKey}
+                      cardio
+                    />
                   )}
                 </Pressable>
               );
@@ -927,6 +945,7 @@ export function CalendarScreen({
       <GlassTopBar
         title={t('Calendario')}
         icon="calendar-month-outline"
+        tone={isCardioMode ? 'cardio' : 'strength'}
         subtitle={monthSubtitle}
         topInset={insets.top}
         onLayout={onTopBarLayout}
@@ -936,6 +955,7 @@ export function CalendarScreen({
             <TopBarActionButton
               label={t('Hoy')}
               icon="calendar-today"
+              tone={isCardioMode ? 'cardio' : 'strength'}
               onPress={() => setMonthOffset(0)}
             />
           ) : undefined
@@ -967,8 +987,6 @@ const makeStyles = () =>
     monthCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
@@ -977,7 +995,6 @@ const makeStyles = () =>
       paddingHorizontal: 4,
       paddingVertical: 2,
       marginBottom: 14,
-      ...theme.shadow.soft,
     },
     monthTitle: {
       fontSize: 22,
@@ -1022,11 +1039,6 @@ const makeStyles = () =>
       // Altura FIJA (no mínima) para que las filas midan lo mismo en los modos
       // fuerza y cardio, independientemente del contenido de cada celda.
       height: 80,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      // Explícito: la misma casilla pasa de vacía (discontinuo) a entrenada al
-      // cambiar de modo o de mes, y Android no lo quita solo.
-      borderStyle: 'solid',
       borderRadius: 16,
       paddingVertical: 7,
       paddingHorizontal: CELL_PADDING_X,
@@ -1058,12 +1070,16 @@ const makeStyles = () =>
     dayCellToday: {
       backgroundColor: theme.colors.primaryMuted,
     },
+    dayCellTodayCardio: {
+      backgroundColor: theme.colors.cardioMuted,
+    },
     todayPill: {
       minWidth: 22,
       height: 20,
       marginTop: -2,
-      marginLeft: -2,
-      paddingHorizontal: 5,
+      // Ocupa el relleno de la celda: a la derecha va "R2", que no se pegue.
+      marginLeft: -4,
+      paddingHorizontal: 4,
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1133,7 +1149,7 @@ const makeStyles = () =>
       textAlign: 'center',
       color: theme.colors.primary,
       backgroundColor: theme.colors.primaryMuted,
-      borderRadius: theme.borderRadius.sm,
+      borderRadius: theme.borderRadius.pill,
       paddingHorizontal: 6,
       paddingVertical: 2,
       overflow: 'hidden',

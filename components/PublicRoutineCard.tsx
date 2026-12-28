@@ -13,7 +13,6 @@ import { t } from '@lib/i18n';
 import { routineIntensity } from '@lib/routines';
 import { Avatar } from './Avatar';
 import { FitText } from './FitText';
-import { CardTint } from './CardTint';
 import {
   RoutineIntensityPill,
   RoutineIntensityPillSkeleton,
@@ -77,7 +76,7 @@ interface PublicRoutineCardProps {
  * ellas (eran dos señales para el mismo dato); siguen, con su explicación, en
  * la ficha pública. En el pie, cada pieza tiene su sitio fijo en la lista (el
  * "me gusta" no se mueve según lo ancho que sea "Añadir"). "Añadir" lleva
- * rótulo y contorno de oro: es la única acción que cambia tus rutinas y pesaba
+ * rótulo y tinte de oro: es la única acción que cambia tus rutinas y pesaba
  * lo mismo que el "me gusta".
  */
 export function PublicRoutineCard({
@@ -259,8 +258,6 @@ const makeStyles = () =>
       // dos pestañas vecinas y con 20 la Comunidad parecía otra app.
       padding: 14,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       gap: 10,
     },
     cardPressed: { opacity: 0.85 },

@@ -51,8 +51,7 @@ const DETAIL_MEDAL_SIZE = 84;
  * Conseguida: medalla de oro (con tinta oscura) y la
  * fecha. Por recuento y sin conseguir: medalla apagada con el anillo de lo que
  * llevas y '186/200'. De sí/no sin conseguir: apagada con un candado. Antes
- * eran casillas cuadradas y las conseguidas iban rellenas de oro con borde de
- * oro: con casi todo conseguido la pantalla era un bloque amarillo y lo que
+ * eran casillas cuadradas y las conseguidas iban rellenas de oro: con casi todo conseguido la pantalla era un bloque amarillo y lo que
  * faltaba (lo interesante) se perdía. El popup al tocar da la condición
  * completa y la fecha.
  *
@@ -216,6 +215,7 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
               <Text
                 style={[
                   styles.groupCount,
+                  category === 'cardio' && styles.groupCountCardio,
                   done === total && styles.groupCountDone,
                 ]}
               >
@@ -227,6 +227,7 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
               <View
                 style={[
                   styles.groupFill,
+                  category === 'cardio' && styles.groupFillCardio,
                   done === total && styles.groupFillDone,
                   { width: `${Math.round((done / total) * 100)}%` },
                 ]}
@@ -255,6 +256,7 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
                       <BadgeMedal
                         icon={badge.icon}
                         unlocked={badge.unlocked}
+                        tone={category === 'cardio' ? 'cardio' : 'strength'}
                         progress={
                           showsProgress(badge)
                             ? badge.current / badge.target
@@ -276,6 +278,9 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
                         style={[
                           styles.medalMeta,
                           showsProgress(badge) && styles.medalMetaProgress,
+                          showsProgress(badge) &&
+                            category === 'cardio' &&
+                            styles.medalMetaProgressCardio,
                         ]}
                         numberOfLines={1}
                       >
@@ -341,6 +346,7 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
             <BadgeMedal
               icon={selected.icon}
               unlocked={selected.unlocked}
+              tone={selected.category === 'cardio' ? 'cardio' : 'strength'}
               progress={
                 showsProgress(selected)
                   ? selected.current / selected.target
@@ -356,6 +362,7 @@ export function AchievementsScreen({ onBack }: AchievementsScreenProps) {
                   <View
                     style={[
                       styles.progressFill,
+                      selected.category === 'cardio' && styles.groupFillCardio,
                       { width: `${Math.round(selectedRatio * 100)}%` },
                     ]}
                   />
@@ -472,11 +479,8 @@ const makeStyles = () =>
       gap: 10,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingVertical: 12,
       paddingHorizontal: 14,
-      ...theme.shadow.soft,
     },
     challengesRowPressed: { opacity: 0.8 },
     challengesRowText: {
@@ -507,16 +511,13 @@ const makeStyles = () =>
     },
 
     // Tarjeta de un tipo de logro: neutra; el oro lo ponen las medallas
-    // conseguidas, no el marco.
+    // conseguidas.
     group: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 12,
       paddingTop: 14,
       paddingBottom: 6,
-      ...theme.shadow.soft,
     },
     groupHeader: {
       flexDirection: 'row',
@@ -530,13 +531,14 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
     },
     // Mismo dibujo que el recuento de retos de Inicio: lo hecho grande en
-    // color y "/total" pequeño en blanco.
+    // color y "/total" pequeño en neutro.
     groupCount: {
       fontSize: 16,
       fontWeight: '700',
       color: theme.colors.primary,
       fontVariant: ['tabular-nums'],
     },
+    groupCountCardio: { color: theme.colors.cardio },
     groupCountDone: { color: theme.colors.success },
     groupCountTotal: {
       fontSize: 12,
@@ -556,6 +558,7 @@ const makeStyles = () =>
       borderRadius: 2,
       backgroundColor: theme.colors.primaryLine,
     },
+    groupFillCardio: { backgroundColor: theme.colors.cardioFill },
     groupFillDone: { backgroundColor: theme.colors.success },
 
     medalRow: {
@@ -592,6 +595,7 @@ const makeStyles = () =>
       fontWeight: '700',
       color: theme.colors.primary,
     },
+    medalMetaProgressCardio: { color: theme.colors.cardio },
 
     detail: { alignItems: 'center', gap: 6 },
     detailDescription: {

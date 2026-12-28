@@ -11,12 +11,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 import { FitText } from './FitText';
-import { CardTint } from './CardTint';
 import { TrendDelta } from './TrendDelta';
 
 interface ChartCardProps {
-  /** Color del tinte del fondo (`accentLine` = sin teñir). */
-  accent: string;
   /** Icono del título (18px). */
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   /** Qué MIDE la gráfica ("Progreso / semana", "kcal / mes"). */
@@ -55,7 +52,6 @@ interface ChartCardProps {
  * `ChartArea`, que es donde vivían las diferencias de centrado y márgenes.
  */
 export function ChartCard({
-  accent,
   icon,
   title,
   right,
@@ -69,7 +65,6 @@ export function ChartCard({
 }: ChartCardProps) {
   return (
     <View style={[styles.card, style]}>
-      <CardTint accent={accent} />
       <TouchableOpacity
         style={styles.header}
         onPress={expandable ? onToggle : undefined}
@@ -201,7 +196,6 @@ const makeStyles = () =>
       paddingHorizontal: 0,
       overflow: 'hidden',
       backgroundColor: theme.colors.surface,
-      ...theme.shadow.card,
     },
     header: {
       width: '100%',
@@ -253,7 +247,7 @@ const makeStyles = () =>
       lineHeight: 22,
     },
     statValueText: {
-      color: theme.colors.white,
+      color: theme.colors.text,
     },
     statCaption: {
       fontSize: 12,

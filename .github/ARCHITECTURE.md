@@ -220,7 +220,7 @@ lib/                    → Lógica compartida
   ├── themeTransition.ts / levelPulse.ts / achievementsLink.ts
   │                     → Canales mínimos entre una pieza y la raíz (revelado del
   │                       tema, latido de la píldora de nivel, abrir Logros)
-  ├── textStyles.ts     → Estilos de texto compartidos con la fuente display
+  ├── textStyles.ts     → Estilos de texto compartidos (títulos de barra, semana y día)
   ├── routineShare.ts   → Compartir rutina (QR / texto plano; lo lee routineText)
   ├── routineChanges.ts → Aviso "Cambios en la rutina" de una publicada: escribirlo
   │                       y reconocerlo entre los comentarios
@@ -236,8 +236,9 @@ lib/                    → Lógica compartida
   ├── splashTheme.ts    → Espejo del tema para el splash nativo (módulo
   │                       splash-theme) y modo del splash que copia SplashFade
   ├── openWorkout.ts    → Qué entreno está en curso (el de hoy o el de anoche, hasta
-  │                       3 h después) y cuáles cuentan para retos y logros
-  │                       (logsForAwards)
+  │                       3 h después), cuánto lleva, con qué ejercicio sigue y
+  │                       cuáles cuentan para retos y logros (logsForAwards)
+  ├── calendarMode.ts   → Fuerza o Cardio en el Calendario (lo mira su pestaña)
   ├── workoutReminder.ts→ Recordatorios de entreno (plan puro: planWorkoutReminders)
   ├── userQuiet.ts      → ¿Está el usuario tocando? El arranque pone su trabajo de
   │                       fondo en los huecos sin toques (runWhenQuiet)
@@ -249,7 +250,7 @@ lib/                    → Lógica compartida
   │                       fecha de un entreno en toda la app; shortDayMonth,
   │                       longDate);
   │                       el indicador de mejora se pinta con components/TrendDelta
-  └── theme.ts          → Colores, tipografía, spacing (la letra, en fonts.ts)
+  └── theme.ts          → Colores, spacing, radios y sombra (la letra, en fonts.ts)
 lib/__tests__/          → Tests Jest de la lógica pura (npm test)
 types/                  → Definiciones TypeScript centralizadas
 data/                   → Seed data (rutinas iniciales + logs demo), changelog.ts
@@ -368,7 +369,7 @@ movible encima de lo que estés usando, igual que YouTube con el vídeo. Es el
 ## Sistema visual (Glass UI)
 
 - Top bar fija con efecto blur (`GlassTopBar`); el título estándar se declara con
-  el prop `icon` (ficha de 44 + texto 23/800), `iconElement` para la
+  el prop `icon` (ficha de 44 + texto 23/700), `iconElement` para la
   silueta del día, `titleElement` solo para el logo de Inicio
 - Barra flotante de navegación primaria (`FloatingPrimaryNav`)
 - Botón flotante de volver (`FloatingBackButton`)
@@ -414,6 +415,7 @@ parseSeriesString('60x8')     → [{ weight: 60, reps: 8 }]
 - Migraciones por `PRAGMA user_version` (`lib/db/schema.ts`, `SCHEMA_VERSION`), siempre aditivas: un móvil que actualiza no pierde nada.
 - **Escrituras granulares** (`lib/persistence.ts`): el wrapper de `dispatch` traduce cada acción a su escritura mínima (upsert/borrado de una rutina, día o log; cambio de rutina activa), serializadas en una cola. `UPDATE_ROUTINE`/`UPDATE_DAY` hacen upsert preservando la identidad de rutina y días para no romper (`SET NULL`) las referencias del historial. `saveAppDataToDb` (reemplazo completo en transacción) se reserva para importación, migración legacy y seed inicial.
 - Migración legacy: al arrancar, si la BD está vacía y hay JSON del formato anterior en AsyncStorage, se importa y se borran las claves antiguas. En primer arranque sin datos se siembra con los datos de fábrica.
+- **No poder leer no es estar vacía:** `loadAppData` devuelve `null` SOLO sin datos; si la lectura falla, reintenta y lanza `DataReadError`. Nadie escribe encima: la raíz pinta `DataLoadError` ("Reintentar"), y el cambio de espacio, el sync y el reemplazo desde la nube se paran.
 - Vaciar datos deja la BD vacía **e inicializada** (marca `initialized`): las rutinas de fábrica no reaparecen al reiniciar.
 - **Web**: JSON en localStorage (se mantiene así tras subir a SDK 54), guardado completo con debounce; mismo `storage.ts`/`persistence.ts`, rama por plataforma.
 - Importar/exportar: `lib/fileIO.ts` (plataforma web via DOM, nativa via DocumentPicker + Sharing)

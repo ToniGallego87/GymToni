@@ -23,6 +23,8 @@ interface DatePickerModalProps {
    * que mover uno encima de otro no es una opción que deba ofrecerse.
    */
   takenDates?: string[];
+  /** Oro, o lavanda si se cambia la fecha de un cardio. */
+  tone?: 'strength' | 'cardio';
 }
 
 const toKey = (year: number, month: number, day: number) =>
@@ -44,7 +46,9 @@ export function DatePickerModal({
   onRequestClose,
   maxDate = getToday(),
   takenDates,
+  tone = 'strength',
 }: DatePickerModalProps) {
+  const cardio = tone === 'cardio';
   const taken = useMemo(() => new Set(takenDates || []), [takenDates]);
   const MONTH_NAMES = [
     t('Enero'),
@@ -133,6 +137,7 @@ export function DatePickerModal({
             title={t('Guardar')}
             onPress={() => onSelect(pending)}
             variant="primary"
+            tone={tone}
             size="medium"
             disabled={!hasChange}
             style={styles.footerButton}
@@ -215,7 +220,12 @@ export function DatePickerModal({
                 style={[
                   styles.dayBox,
                   selected && styles.dayCellSelected,
+                  selected && cardio && styles.dayCellSelectedCardio,
                   !selected && isOriginal && styles.dayCellOriginal,
+                  !selected &&
+                    isOriginal &&
+                    cardio &&
+                    styles.dayCellOriginalCardio,
                   !selected && !isOriginal && isToday && styles.dayCellToday,
                 ]}
               >
@@ -224,7 +234,12 @@ export function DatePickerModal({
                     styles.dayText,
                     disabled && styles.dayTextDisabled,
                     selected && styles.dayTextSelected,
+                    selected && cardio && styles.dayTextSelectedCardio,
                     !selected && isOriginal && styles.dayTextOriginal,
+                    !selected &&
+                      isOriginal &&
+                      cardio &&
+                      styles.dayTextOriginalCardio,
                   ]}
                 >
                   {dayNumber}
@@ -296,10 +311,16 @@ const makeStyles = () =>
     dayCellSelected: {
       backgroundColor: theme.colors.primaryFill,
     },
+    dayCellSelectedCardio: {
+      backgroundColor: theme.colors.cardioFill,
+    },
     // Día original (el que tenía el entreno) mientras hay otro elegido: oro
     // tenue, para leerse como "de aquí venías".
     dayCellOriginal: {
       backgroundColor: theme.colors.primaryMuted,
+    },
+    dayCellOriginalCardio: {
+      backgroundColor: theme.colors.cardioMuted,
     },
     // Hoy: disco neutro. El oro es del elegido y de donde venía.
     dayCellToday: {
@@ -332,9 +353,15 @@ const makeStyles = () =>
       color: theme.colors.onGold,
       fontWeight: '700',
     },
+    dayTextSelectedCardio: {
+      color: theme.colors.onCardio,
+    },
     dayTextOriginal: {
-      color: theme.colors.primaryLight,
+      color: theme.colors.primary,
       fontWeight: '700',
+    },
+    dayTextOriginalCardio: {
+      color: theme.colors.cardio,
     },
     footerRow: {
       flexDirection: 'row',

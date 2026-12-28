@@ -159,7 +159,7 @@ export function ExerciseGifButton({
               source={{ uri: gif }}
               style={[
                 styles.thumb,
-                styles.thumbLayer,
+                styles.thumbContain,
                 loadedGif !== gif && styles.hidden,
               ]}
               resizeMode="contain"
@@ -176,10 +176,7 @@ export function ExerciseGifButton({
 
   if (decorative) {
     return (
-      <View
-        style={[styles.button, styles.buttonDecorative, style]}
-        pointerEvents="none"
-      >
+      <View style={[styles.button, style]} pointerEvents="none">
         {showThumb && thumb ? (
           <Image
             source={{ uri: thumb }}
@@ -268,8 +265,6 @@ const makeStyles = () =>
       width: 34,
       height: 34,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       alignItems: 'center',
       justifyContent: 'center',
       // Recorta la miniatura al radio del botón: el GIF llena el cuadro sin
@@ -277,12 +272,7 @@ const makeStyles = () =>
       overflow: 'hidden',
       backgroundColor: theme.colors.surfaceAlt,
     },
-    buttonDecorative: {
-      borderColor: theme.colors.cardBorder,
-    },
-    // Los GIF del catálogo son opacos y "cover" llena el cuadro; el fondo solo
-    // se ve mientras cargan, así que va el neutro de marcador (el mismo del
-    // Avatar) y no un blanco que en tema día es tinta oscura.
+    // Sobre la placa de los GIF, como en la ruleta y las casillas.
     //
     // El zoom recorta el aire que el catálogo deja alrededor de la figura: sin
     // él, en un cuadro pequeño el muñeco sale diminuto y rodeado de blanco. El
@@ -290,17 +280,12 @@ const makeStyles = () =>
     thumb: {
       width: '100%',
       height: '100%',
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.gifPlate,
       transform: [{ scale: THUMB_ZOOM }],
     },
     // `contain`: se ve el GIF entero, así que ni recorta ni hace falta el zoom
     // que compensa el aire del catálogo.
     thumbContain: {
-      transform: [{ scale: 1 }],
-    },
-    // En capa, sobre la placa blanca del registro.
-    thumbLayer: {
-      backgroundColor: theme.colors.gifPlate,
       transform: [{ scale: 1 }],
     },
     thumbSpinner: {
@@ -328,7 +313,6 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.primaryFill,
-      ...theme.shadow.soft,
     },
     pressed: {
       opacity: 0.8,

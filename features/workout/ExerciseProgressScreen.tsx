@@ -892,7 +892,6 @@ export function ExerciseProgressScreen({
             ? t('1 ejercicio')
             : t('{n} ejercicios', { n: exercises.length })
         }
-        subtitleNumberOfLines={1}
         topInset={insets.top}
         onLayout={onTopBarLayout}
         // Salto a la rutina desde la ficha. Con el ejercicio en varias rutinas,
@@ -1343,8 +1342,6 @@ const makeStyles = () =>
       height: 46,
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     searchInput: {
       flex: 1,
@@ -1358,11 +1355,8 @@ const makeStyles = () =>
       alignItems: 'center',
       gap: 10,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.lg,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     emptyText: {
       fontSize: 15,
@@ -1384,8 +1378,6 @@ const makeStyles = () =>
       minHeight: 36,
       paddingHorizontal: 10,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     sortButtonText: {
@@ -1422,11 +1414,8 @@ const makeStyles = () =>
       alignItems: 'center',
       gap: 12,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     // El GIF de la fila, algo mayor que el de 34 del Detalle: aquí es lo que
     // identifica la fila de un vistazo, como el icono del día en las listas de
@@ -1471,11 +1460,8 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surface,
       alignItems: 'center',
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     cardTitleRow: {
       flexDirection: 'row',
@@ -1520,12 +1506,9 @@ const makeStyles = () =>
     recordsCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 10,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     recordRow: {
       flexDirection: 'row',

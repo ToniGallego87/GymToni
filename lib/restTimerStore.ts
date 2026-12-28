@@ -105,6 +105,41 @@ export function useRestSecondsLeft(): number {
   return seconds;
 }
 
+// ─────────────────────── Aviso de descanso terminado ───────────────────────
+
+// Lo que aguanta en pantalla: para verlo al coger el móvil tras la vibración.
+const FINISHED_NOTICE_MS = 15_000;
+let finished: RestTimerSnapshot | null = null;
+let finishedTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function setFinished(next: RestTimerSnapshot | null): void {
+  if (finishedTimeout) clearTimeout(finishedTimeout);
+  finishedTimeout = next
+    ? setTimeout(() => setFinished(null), FINISHED_NOTICE_MS)
+    : null;
+  if (finished === next) return;
+  finished = next;
+  for (const listener of Array.from(listeners)) listener();
+}
+
+export function getFinishedRest(): RestTimerSnapshot | null {
+  return finished;
+}
+
+/** Quita el aviso de "Descanso finalizado" (su ×). */
+export function dismissFinishedRest(): void {
+  setFinished(null);
+}
+
+/**
+ * El descanso que acaba de llegar a cero (no el que se salta), durante unos
+ * segundos: el registro lo dice en el sitio de la cuenta atrás, que antes solo
+ * desaparecía. Se va con la siguiente serie, con otro descanso o con su ×.
+ */
+export function useFinishedRest(): RestTimerSnapshot | null {
+  return useSyncExternalStore(subscribe, getFinishedRest, getFinishedRest);
+}
+
 // ──────────────── Descanso por defecto (ajuste de la persona) ────────────────
 //
 // Cuánto dura un descanso al arrancarlo. Es un ajuste del USUARIO, no de cada
@@ -295,6 +330,8 @@ export function onRestEndedFrozen(listener: Listener): () => void {
 function closeExpired(): void {
   if (current && Date.now() - current.endAt > FROZEN_END_MS) endedFrozen = true;
   notificationId = null;
+  // Antes de soltarlo: si no, entre los dos avisos la tarjeta se quitaba.
+  setFinished(current);
   publish(null);
   setPipAutoEnter(false);
   hideRestCountdown();
@@ -321,6 +358,7 @@ function armExpiry(endAt: number): void {
 export function startRestTimer(
   input: Omit<RestTimerSnapshot, 'startAt' | 'endAt'> & { seconds: number }
 ): void {
+  setFinished(null);
   const { seconds, ...rest } = input;
   const safeSeconds = Math.round(seconds);
   // Ajuste a 0:00 = sin descanso: ni cuenta ni aviso. Antes arrancaba una de un
@@ -367,6 +405,7 @@ export function extendRestTimer(extraSeconds: number): void {
  */
 export function stopRestTimer(): void {
   disarmExpiry();
+  setFinished(null);
   publish(null);
   setPipAutoEnter(false);
   hideRestCountdown();

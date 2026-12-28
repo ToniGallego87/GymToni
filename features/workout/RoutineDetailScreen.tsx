@@ -24,7 +24,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  CardTint,
   GymIconGrid,
   resolveDayIcon,
   RoutineIntensityPill,
@@ -36,7 +35,7 @@ import {
 } from '../../components';
 import type { GymIconName } from '../../components';
 import { WorkoutDay, WorkoutRoutine } from '../../types';
-import { getDisplayDayName, getTrainingAccent, theme } from '@lib/theme';
+import { getDisplayDayName, theme } from '@lib/theme';
 import { fadeIn, layoutTransition } from '@lib/layoutAnimation';
 import { t } from '@lib/i18n';
 import { cloudErrorMessage } from '@lib/cloud/errors';
@@ -795,7 +794,6 @@ export function RoutineDetailScreen({
   // como casillas; en edición, editables) y el peldaño de pliegue. `dragHandle`
   // llega cuando los días se están ordenando arrastrando.
   const renderDayBlock = (day: WorkoutDay, dragHandle?: ReactNode) => {
-    const accent = getTrainingAccent(day);
     const canDeleteDay = currentRoutine.days.length > 1;
     const rows = dayRows(day);
     const expanded = expandedDayIds.has(day.id);
@@ -807,7 +805,6 @@ export function RoutineDetailScreen({
         layout={dragHandle ? undefined : layoutTransition}
         style={[styles.dayBlock, !!dragHandle && styles.dayBlockSortable]}
       >
-        <CardTint accent={accent} />
         <View
           style={[
             styles.dayHeader,
@@ -931,7 +928,6 @@ export function RoutineDetailScreen({
                 <ExerciseEditorModal
                   visible
                   exercise={editing}
-                  accent={theme.colors.primaryLine}
                   onChange={(changes) =>
                     updateDayRows(
                       day,
@@ -1057,7 +1053,9 @@ export function RoutineDetailScreen({
                 <MaterialCommunityIcons
                   name="pencil"
                   size={16}
-                  color={theme.colors.onGold}
+                  color={
+                    isOnHome ? theme.colors.primaryFill : theme.colors.onGold
+                  }
                 />
               </View>
             )}
@@ -1256,7 +1254,6 @@ export function RoutineDetailScreen({
               <Pressable
                 style={({ pressed }) => [
                   styles.infoAction,
-                  isOnHome && styles.infoActionOnGold,
                   pressed && styles.buttonPressed,
                 ]}
                 onPress={() =>
@@ -1807,13 +1804,10 @@ const makeStyles = () =>
     infoBlock: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginBottom: 16,
       overflow: 'hidden',
       gap: 8,
-      ...theme.shadow.soft,
     },
     infoBlockGold: {
       backgroundColor: theme.colors.primaryFill,
@@ -1850,8 +1844,6 @@ const makeStyles = () =>
       paddingHorizontal: 4,
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.inputBg,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     infoStatValue: {
       fontSize: 22,
@@ -1887,8 +1879,6 @@ const makeStyles = () =>
       gap: 8,
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     infoActionOn: {
       backgroundColor: theme.colors.primaryFill,
@@ -1934,7 +1924,7 @@ const makeStyles = () =>
       backgroundColor: theme.colors.primaryFill,
     },
     infoEditChipOnGold: {
-      backgroundColor: theme.colors.onGoldVeil,
+      backgroundColor: theme.colors.onGold,
     },
     closedNote: {
       flexDirection: 'row',
@@ -1985,12 +1975,9 @@ const makeStyles = () =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.primaryMuted,
     },
     dayActionChipDisabled: {
-      borderColor: theme.colors.cardBorder,
       opacity: 0.5,
     },
     dayActionText: {
@@ -2008,9 +1995,6 @@ const makeStyles = () =>
       marginBottom: 12,
       padding: theme.spacing.md,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: theme.colors.border,
     },
     archivedHeader: {
       flexDirection: 'row',
@@ -2045,18 +2029,14 @@ const makeStyles = () =>
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.primaryMuted,
     },
     dayBlock: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginBottom: 12,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     dayHeader: {
       flexDirection: 'row',
@@ -2126,8 +2106,6 @@ const makeStyles = () =>
     collapseBarPressed: {
       opacity: 0.7,
     },
-    // El plan de series, apartado a la derecha en vez de pegado al nombre con
-    // un guion ("Sentadilla — 4x8").
     modalButtonRow: {
       flexDirection: 'row',
       gap: 10,
@@ -2143,8 +2121,6 @@ const makeStyles = () =>
       marginBottom: 8,
     },
     fieldInput: {
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       borderRadius: theme.borderRadius.sm,
       paddingHorizontal: 12,
       paddingVertical: 10,
@@ -2170,8 +2146,6 @@ const makeStyles = () =>
       gap: 12,
       backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       marginTop: theme.spacing.md,
     },

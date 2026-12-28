@@ -1272,7 +1272,7 @@ export function DataScreen({
                 {t('Borrar datos')}
               </Text>
             </View>
-            <Text style={[styles.actionSubtitle, styles.dangerSubtitle]}>
+            <Text style={styles.actionSubtitle}>
               {user
                 ? t(
                     'Elimina tus rutinas y entrenamientos de este móvil, de la nube y de tus otros dispositivos.'
@@ -1304,7 +1304,7 @@ export function DataScreen({
                 {t('Eliminar la cuenta')}
               </Text>
             </View>
-            <Text style={[styles.actionSubtitle, styles.dangerSubtitle]}>
+            <Text style={styles.actionSubtitle}>
               {t(
                 'Tu cuenta y lo que guarda en la nube. Tienes {n} días para recuperarla iniciando sesión.',
                 { n: ACCOUNT_DELETION_GRACE_DAYS }
@@ -1592,12 +1592,9 @@ const makeStyles = () =>
     actionCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       gap: 10,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     actionTitle: {
       // Ocupa el ancho que queda a la derecha del icono. Sin crecer, Android
@@ -1632,8 +1629,6 @@ const makeStyles = () =>
     input: {
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: theme.colors.text,
@@ -1694,9 +1689,6 @@ const makeStyles = () =>
     },
     dangerTitle: {
       color: theme.colors.error,
-    },
-    dangerSubtitle: {
-      color: theme.colors.errorLight,
     },
   });
 

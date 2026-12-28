@@ -29,7 +29,7 @@ interface ValueStepperProps {
  * Ajuste de UN valor a saltos, con una flecha a cada lado y la cifra en medio.
  *
  * Es el hermano de `OptionToggle` para los ajustes que no son una lista cerrada
- * de opciones: misma altura, mismo borde y mismo radio, así que en Configuración
+ * de opciones: misma altura, mismo raíl hundido y mismo radio, así que en Configuración
  * el temporizador de descanso se lee igual que el tema y el idioma. Antes ese
  * ajuste era una fila-enlace con un lápiz que abría un modal con un campo de
  * texto: mismo aspecto que "Datos y nube", que sí lleva a otra pantalla, y tres
@@ -107,7 +107,7 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: theme.borderRadius.md - 4,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.control,
     },
     // En el tope, la flecha se queda en la piel neutra del segmentado apagado:
     // sigue estando (nada se mueve de sitio) pero ya no invita a pulsarla.

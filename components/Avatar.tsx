@@ -15,6 +15,8 @@ interface AvatarProps {
    * significa "no tiene foto"— y la foto aparece después de golpe.
    */
   loading?: boolean;
+  /** Dentro de una tarjeta de oro: el marcador va en velo y tinta. */
+  onGold?: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ interface AvatarProps {
  * en su perfil, de otro tamaño en las listas de seguir). Aquí solo cambia el
  * diámetro.
  */
-export function Avatar({ uri, size = 40, loading }: AvatarProps) {
+export function Avatar({ uri, size = 40, loading, onGold }: AvatarProps) {
   const round = { width: size, height: size, borderRadius: size / 2 };
   // URL que no carga (la foto anterior se borra al cambiarla, y una caché
   // social o la copia del perfil en otro móvil pueden traer la vieja): marcador
@@ -34,7 +36,11 @@ export function Avatar({ uri, size = 40, loading }: AvatarProps) {
   const [failedUri, setFailedUri] = React.useState<string | null>(null);
 
   if (loading && !uri) {
-    return <View style={[styles.loading, round]} />;
+    return (
+      <View
+        style={[styles.loading, round, onGold && styles.placeholderOnGold]}
+      />
+    );
   }
   if (uri && uri !== failedUri) {
     return (
@@ -46,11 +52,13 @@ export function Avatar({ uri, size = 40, loading }: AvatarProps) {
     );
   }
   return (
-    <View style={[styles.placeholder, round]}>
+    <View
+      style={[styles.placeholder, round, onGold && styles.placeholderOnGold]}
+    >
       <MaterialCommunityIcons
         name="account"
         size={Math.round(size * 0.6)}
-        color={theme.colors.textMuted}
+        color={onGold ? theme.colors.onGold : theme.colors.textMuted}
       />
     </View>
   );
@@ -65,6 +73,7 @@ const makeStyles = () =>
       justifyContent: 'center',
       backgroundColor: theme.colors.surfaceAlt,
     },
+    placeholderOnGold: { backgroundColor: theme.colors.onGoldVeil },
   });
 
 let styles = makeStyles();

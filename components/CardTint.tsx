@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { theme } from '@lib/theme';
 
 interface CardTintProps {
-  /** Color del estado que marca la tarjeta. El neutro (`accentLine`) no tiñe. */
-  accent?: string;
+  /** Color del estado que marca la tarjeta. */
+  accent: string;
 }
 
 /**
@@ -14,7 +14,6 @@ interface CardTintProps {
  * tener `overflow: 'hidden'`.
  */
 export function CardTint({ accent }: CardTintProps) {
-  if (!accent || accent === theme.colors.accentLine) return null;
   return (
     <View
       style={[

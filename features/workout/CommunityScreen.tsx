@@ -781,7 +781,7 @@ export function CommunityScreen({
           accessibilityRole="button"
           accessibilityLabel={t('Ver mi perfil público')}
         >
-          <Avatar uri={myProfile?.avatar_url ?? null} size={44} />
+          <Avatar uri={myProfile?.avatar_url ?? null} size={44} onGold />
           <View style={styles.meInfo}>
             <Text style={styles.meName} numberOfLines={1}>
               {myName}
@@ -1464,8 +1464,6 @@ const makeStyles = () =>
       height: 46,
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     searchInput: {
       flex: 1,
@@ -1480,8 +1478,6 @@ const makeStyles = () =>
       padding: 12,
       borderRadius: theme.borderRadius.lg,
       backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     resultsHead: {
       flexDirection: 'row',
@@ -1524,8 +1520,6 @@ const makeStyles = () =>
       minHeight: 36,
       paddingHorizontal: 13,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surface,
     },
     filterChipText: { fontSize: 13, fontWeight: '700' },
@@ -1539,17 +1533,14 @@ const makeStyles = () =>
       flex: 1,
     },
     railButton: {
-      width: 42,
-      height: 42,
-      borderRadius: theme.borderRadius.md,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     railButtonActive: {
-      borderColor: 'transparent',
       backgroundColor: theme.colors.primaryMuted,
     },
     // Punto de "hay un filtro puesto" sobre el icono, del color del tramo.
@@ -1568,8 +1559,6 @@ const makeStyles = () =>
       // dos pestañas vecinas y con 20 la Comunidad parecía otra app.
       padding: 14,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       gap: 10,
     },
     userRow: {
@@ -1579,8 +1568,6 @@ const makeStyles = () =>
       padding: 12,
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     userName: {
       flex: 1,

@@ -82,9 +82,7 @@ const makeStyles = () =>
       gap: 6,
       paddingHorizontal: 10,
       paddingVertical: 8,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      borderRadius: theme.borderRadius.pill,
     },
     pressed: {
       opacity: 0.75,

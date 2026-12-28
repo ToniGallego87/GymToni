@@ -19,7 +19,7 @@ import { useCurrentWorkout } from '@hooks/useCurrentWorkout';
 import { useToday } from '@hooks/useToday';
 import { WorkoutDay, WorkoutRoutine, WorkoutLog } from '../../types';
 import { getDisplayDayName, theme, useThemeVersion } from '@lib/theme';
-import { dayNameText, weekTitleText } from '@lib/textStyles';
+import { weekTitleText } from '@lib/textStyles';
 import { fmtNum, localizeDecimals, t, useLanguageVersion } from '@lib/i18n';
 import { useBodyWeight } from '@lib/bodyWeight';
 import { buildWorkoutImprovement, ImprovementResult } from '@lib/progress';
@@ -55,7 +55,6 @@ import {
   Collapsible,
   ConfirmModal,
   DayAccentIcon,
-  DayIconTile,
   getFloatingPrimaryNavMetrics,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
@@ -65,6 +64,7 @@ import {
   StatsStrip,
   HeroCardProps,
   CardTint,
+  HISTORY_ICON_SIZE,
   HistoryCard,
   HistoryCardRow,
   TrendDelta,
@@ -317,9 +317,9 @@ export function HomeScreen({
   const todayKey = useToday();
   const todayLog = useCurrentWorkout(displayedRoutineLogs, state.routines);
 
-  // Fracción (0..1) de ejercicios completados del log de hoy; null sin log.
-  // Alimenta el estado del día y el anillo que se va llenando en la semana.
-  const todayExerciseProgress = useMemo((): number | null => {
+  // Fracción (0..1) de las series del día que lleva el log de hoy; null sin log.
+  // Alimenta el estado del día, su tramo en la hero y su anillo en la semana.
+  const todayProgress = useMemo((): number | null => {
     if (!todayLog) return null;
     return dayLogProgress(
       todayLog,
@@ -328,9 +328,9 @@ export function HomeScreen({
   }, [todayLog, state.routines]);
 
   const todayWorkoutStatus: 'none' | 'in-progress' | 'completed' =
-    todayExerciseProgress == null
+    todayProgress == null
       ? 'none'
-      : todayExerciseProgress >= 1
+      : todayProgress >= 1
       ? 'completed'
       : 'in-progress';
 
@@ -776,8 +776,10 @@ export function HomeScreen({
     }
 
     const weekTotal = activeDays.length;
-    const weekProgress = (done: number) => ({
+    // `current`: lo que se lleva del día que toca (0 = sin empezar).
+    const weekProgress = (done: number, current?: number) => ({
       done,
+      current,
       total: weekTotal,
       label: t('{n} de {total} días esta semana', {
         n: done,
@@ -820,7 +822,10 @@ export function HomeScreen({
         title: day
           ? getDisplayDayName(day.name)
           : t('Continúa tu entrenamiento'),
-        progress: weekProgress(Math.max(weekState.trained.size - 1, 0)),
+        progress: weekProgress(
+          Math.max(weekState.trained.size - 1, 0),
+          todayProgress ?? 0
+        ),
         cta: { icon: 'arrow-right', label: t('Continuar') },
         art: dayArt(day),
       };
@@ -869,7 +874,7 @@ export function HomeScreen({
     return {
       eyebrow: `${t('Te toca')} · ${dayLabel(suggestedDay)}`,
       title: getDisplayDayName(suggestedDay.name),
-      progress: weekProgress(weekState.trained.size),
+      progress: weekProgress(weekState.trained.size, 0),
       cta: { icon: 'arrow-right', label: t('Empezar') },
       secondary: onOpenDaySelector
         ? {
@@ -1046,10 +1051,6 @@ export function HomeScreen({
             // cuándo empieza a medir, en una columna de ancho fijo para que no
             // le quite sitio al título ni crezca la tarjeta.
             const isFirstWeek = filteredWeeklyProgress.length <= 1;
-            // El borde de la tarjeta de la gráfica es siempre el acento
-            // estructural. El verde/rojo solo aparece en el dato de
-            // subida/bajada de dentro.
-            const progressAccent = theme.colors.accentLine;
             const totalImprovement = latestPoint
               ? latestIsDeload
                 ? lastLoadImprovement
@@ -1080,7 +1081,6 @@ export function HomeScreen({
                  titula como su gemela de Cardio ("kcal / mes"). */
               <ChartCard
                 style={styles.progressCard}
-                accent={progressAccent}
                 icon={isFirstWeek ? 'flag-variant-outline' : 'chart-bar'}
                 title={
                   isFirstWeek
@@ -1161,8 +1161,7 @@ export function HomeScreen({
           })()}
 
         {ready && displayedRoutineLogs.length > 0 && (
-          // Sin ScrollView anidado: recortaba las sombras de las tarjetas de
-          // semana (bordes duros) e interfería con el colapsable. Las semanas
+          // Sin ScrollView anidado: interfería con el colapsable. Las semanas
           // scrollean con la vista principal, como en Cardio.
           <View style={styles.weeksSection}>
             {/* Qué miden los % del historial (cabecera de cada semana y de cada
@@ -1191,12 +1190,6 @@ export function HomeScreen({
                 const weekImprovement = weekImprovementByBlock[block] ?? null;
                 const isCurrentWeek =
                   isDisplayedRoutineActive && block === currentWeekBlock;
-                // Tarjeta: acento estructural salvo la semana en curso
-                // (amarilla). El verde/rojo solo se usa en el dato de
-                // subida/bajada.
-                const weekAccent = isCurrentWeek
-                  ? theme.colors.primaryLine
-                  : theme.colors.accentLine;
                 // Los hitos solo tienen sentido en una semana ya cerrada: una
                 // pasada, o la actual si ya tiene todos sus días. Y una semana
                 // cerrada ya no se marca como descarga: los dos botones se
@@ -1220,10 +1213,8 @@ export function HomeScreen({
                     ?.id === todayLog.id;
 
                 return (
-                  // Sin `Animated.View layout`: un padre con animación de layout
-                  // (transform) rompía la sombra de elevación de las tarjetas
-                  // hijas en Android (aparecía cortada/sin redondear). El colapso
-                  // lo anima <Collapsible/> por su propia altura.
+                  // Sin `Animated.View layout`: el colapso lo anima
+                  // <Collapsible/> por su propia altura.
                   <View key={block} style={styles.weekBlock}>
                     <Pressable
                       style={styles.weekHeaderButton}
@@ -1273,15 +1264,14 @@ export function HomeScreen({
                         .filter(Boolean)
                         .join(', ')}
                     >
-                      <CardTint accent={weekAccent} />
+                      {isCurrentWeek && (
+                        <CardTint accent={theme.colors.primaryLine} />
+                      )}
 
                       <View style={styles.weekHeaderTop}>
                         <View style={styles.weekTitleRow}>
                           <Text
-                            style={[
-                              styles.weekTitle,
-                              { color: theme.colors.white },
-                            ]}
+                            style={styles.weekTitle}
                             // Comparte fila con el % y los días de la semana: con
                             // la letra del sistema grande se montaban.
                             maxFontSizeMultiplier={1.15}
@@ -1305,12 +1295,8 @@ export function HomeScreen({
                             chevron). Descarga y "ver hitos" bajan al cuerpo
                             desplegado (weekActionsRow), donde caben como botones
                             etiquetados en vez de iconos sueltos junto al chevron. */}
-                          {/* Semana en curso: los días de la rutina dibujados, no
-                            "2 de 4 días". Encendido en verde lo hecho, con aro
-                            dorado el que toca y apagado lo que falta: responde
-                            "¿qué me queda?" sin abrir nada. La misma fila que
-                            la cabecera de Elige la sesión. Con más de seis
-                            días no caben junto al título y vuelve el texto. */}
+                          {/* Semana en curso: el recuento; cuáles son, dibujados
+                            en su renglón (abajo). */}
                           {isCurrentWeek && activeDays.length > 0 ? (
                             <Text style={styles.weekHeaderMeta}>
                               {t('{n} de {total} días', {
@@ -1359,7 +1345,7 @@ export function HomeScreen({
                         </View>
                       </View>
                       {/* Semana en curso: los días de la rutina dibujados, en su
-                          renglón. Encendido en oro lo hecho, con aro el que toca y
+                          renglón. Relleno de oro lo hecho, teñido el que toca y
                           apagado lo que falta: responde "¿qué me queda?" sin abrir
                           nada. La misma fila que la cabecera de Elige la sesión. */}
                       {isCurrentWeek && activeDays.length > 0 && (
@@ -1368,7 +1354,7 @@ export function HomeScreen({
                           doneDayIds={
                             new Set(weekLogs.map((l: WorkoutLog) => l.dayId))
                           }
-                          // El aro dorado marca el día que TOCA INSERTAR.
+                          // El tinte de oro marca el día que TOCA INSERTAR.
                           // Mientras hoy esté a medias o ya completado,
                           // seguimos "dentro" de ese día: nadie se lleva el
                           // dorado hasta que hoy vuelva a estar sin empezar.
@@ -1384,7 +1370,7 @@ export function HomeScreen({
                             todayInProgress && todayLog
                               ? {
                                   dayId: todayLog.dayId,
-                                  progress: todayExerciseProgress ?? 0,
+                                  progress: todayProgress ?? 0,
                                 }
                               : undefined
                           }
@@ -1410,7 +1396,6 @@ export function HomeScreen({
                               style={({ pressed }: { pressed: boolean }) => [
                                 styles.weekActionButton,
                                 styles.weekActionDeload,
-                                isDeloadWeek && styles.weekActionDeloadActive,
                                 pressed && styles.weekAchievementButtonPressed,
                               ]}
                               onPress={() =>
@@ -1476,7 +1461,7 @@ export function HomeScreen({
                       {buildWeekEntries(
                         weekLogs,
                         isCurrentWeek || weekCompleted,
-                        // Mismo criterio que el aro dorado de la cabecera: el
+                        // Mismo criterio que el tinte de la cabecera: el
                         // día que toca, mientras hoy no haya entreno.
                         isCurrentWeek &&
                           !weekCompleted &&
@@ -1484,55 +1469,45 @@ export function HomeScreen({
                           ? suggestedDay ?? undefined
                           : undefined
                       ).map(({ key, day, log, upNext }) => {
-                        // El día que toca, sin empezar: en oro y a trazos (aún
-                        // no es un entreno) y, donde iría el %, "Empezar →".
-                        // Un toque abre su registro, como la hero.
+                        // El día que toca, sin empezar: teñido de oro y, donde
+                        // iría el %, "Empezar →". Un toque abre su registro,
+                        // como la hero.
                         if (upNext) {
                           return (
-                            <Pressable
+                            <HistoryCard
                               key={key}
-                              style={({ pressed }: { pressed: boolean }) => [
-                                styles.historyLogCard,
-                                styles.historyLogCardUpNext,
-                                pressed && styles.historyLogCardPressed,
-                              ]}
+                              state="next"
                               onPress={() => onSelectDay(day)}
-                              accessibilityRole="button"
                               accessibilityLabel={t('Empezar {day}', {
                                 day: getDisplayDayName(day.name),
                               })}
                             >
-                              <View style={styles.historyLogHeader}>
-                                <View style={styles.historyLogLeft}>
-                                  <DayIconTile
+                              <HistoryCardRow
+                                state="next"
+                                icon={
+                                  <DayAccentIcon
                                     emoji={day.emoji}
                                     name={day.name}
-                                    state="next"
+                                    size={HISTORY_ICON_SIZE}
+                                    color={theme.colors.onGold}
                                   />
-                                  <View style={styles.historyLogInfo}>
-                                    <Text
-                                      style={styles.historyLogDayName}
-                                      numberOfLines={1}
-                                    >
-                                      {getDisplayDayName(day.name)}
+                                }
+                                title={getDisplayDayName(day.name)}
+                                date={t('Te toca')}
+                                right={
+                                  <View style={styles.historyLogStart}>
+                                    <Text style={styles.historyLogStartText}>
+                                      {t('Empezar')}
                                     </Text>
-                                    <Text style={styles.historyLogUpNextText}>
-                                      {t('Te toca')}
-                                    </Text>
+                                    <MaterialCommunityIcons
+                                      name="arrow-right"
+                                      size={18}
+                                      color={theme.colors.primary}
+                                    />
                                   </View>
-                                </View>
-                                <View style={styles.historyLogStart}>
-                                  <Text style={styles.historyLogStartText}>
-                                    {t('Empezar')}
-                                  </Text>
-                                  <MaterialCommunityIcons
-                                    name="arrow-right"
-                                    size={18}
-                                    color={theme.colors.primary}
-                                  />
-                                </View>
-                              </View>
-                            </Pressable>
+                                }
+                              />
+                            </HistoryCard>
                           );
                         }
                         // Día que no se hizo: tarjeta apagada en el hueco que
@@ -1541,13 +1516,9 @@ export function HomeScreen({
                         // faltó.
                         if (!log) {
                           return (
-                            <Pressable
+                            <HistoryCard
                               key={key}
-                              style={({ pressed }: { pressed: boolean }) => [
-                                styles.historyLogCard,
-                                styles.historyLogCardMissing,
-                                pressed && styles.historyLogCardPressed,
-                              ]}
+                              state="missing"
                               onPress={() =>
                                 setMissingDayInfo({
                                   day,
@@ -1558,41 +1529,31 @@ export function HomeScreen({
                                   ),
                                 })
                               }
-                              accessibilityRole="button"
                               accessibilityLabel={t('{day}: sin entrenar', {
                                 day: getDisplayDayName(day.name),
                               })}
                             >
-                              <View style={styles.historyLogHeader}>
-                                <View style={styles.historyLogLeft}>
-                                  <DayIconTile
+                              <HistoryCardRow
+                                state="missing"
+                                icon={
+                                  <DayAccentIcon
                                     emoji={day.emoji}
                                     name={day.name}
-                                    state="muted"
-                                    style={styles.historyLogAccentMissing}
+                                    size={HISTORY_ICON_SIZE}
+                                    color={theme.colors.textMuted}
                                   />
-                                  <View style={styles.historyLogInfo}>
-                                    <Text
-                                      style={[
-                                        styles.historyLogDayName,
-                                        styles.historyLogDayNameMissing,
-                                      ]}
-                                      numberOfLines={1}
-                                    >
-                                      {getDisplayDayName(day.name)}
-                                    </Text>
-                                    <Text style={styles.historyLogMissingText}>
-                                      {t('Sin entrenar')}
-                                    </Text>
-                                  </View>
-                                </View>
-                                <MaterialCommunityIcons
-                                  name="minus-circle-outline"
-                                  size={20}
-                                  color={theme.colors.textMuted}
-                                />
-                              </View>
-                            </Pressable>
+                                }
+                                title={getDisplayDayName(day.name)}
+                                date={t('Sin entrenar')}
+                                right={
+                                  <MaterialCommunityIcons
+                                    name="minus-circle-outline"
+                                    size={20}
+                                    color={theme.colors.textMuted}
+                                  />
+                                }
+                              />
+                            </HistoryCard>
                           );
                         }
                         const improvement = getLogImprovement(log);
@@ -1642,7 +1603,7 @@ export function HomeScreen({
                                   <DayAccentIcon
                                     emoji={day.emoji}
                                     name={day.name}
-                                    size={36}
+                                    size={HISTORY_ICON_SIZE}
                                   />
                                 }
                                 title={getDisplayDayName(day.name)}
@@ -1871,10 +1832,7 @@ const makeStyles = () =>
       gap: 12,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     firstStepsTitle: {
       fontSize: 16,
@@ -1937,8 +1895,8 @@ const makeStyles = () =>
       marginBottom: theme.spacing.md,
     },
     weekBlock: {
-      // Mismo ritmo vertical que Cardio: separación entre semanas = 10, y las
-      // tarjetas de día se separan 12 con su propio marginTop (ver historyLogCard).
+      // Mismo ritmo vertical que Cardio: separación entre semanas = 10; la de
+      // las tarjetas de día la pone `HistoryCard`.
       marginBottom: 10,
     },
     weekHeaderButton: {
@@ -1950,7 +1908,6 @@ const makeStyles = () =>
       borderRadius: theme.borderRadius.md,
       backgroundColor: theme.colors.surface,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     // Título, tendencia y galón; los días de la semana van en su renglón.
     weekHeaderTop: {
@@ -1965,8 +1922,7 @@ const makeStyles = () =>
       flexShrink: 1,
       gap: 10,
     },
-    // Título "Semana N": estilo display compartido con Cardio (lib/textStyles).
-    // El color lo pone el render inline (blanco), como en Cardio.
+    // Título "Semana N": compartido con Cardio.
     weekTitle: weekTitleText(),
     // "Descarga" en azul en el hueco del %, para una semana de deload.
     deloadLabel: {
@@ -2012,63 +1968,12 @@ const makeStyles = () =>
     weekActionDeload: {
       backgroundColor: theme.colors.emoji_blueMuted,
     },
-    weekActionDeloadActive: {
-      backgroundColor: theme.colors.emoji_blueMuted,
-    },
     weekActionAchievement: {
       backgroundColor: theme.colors.primaryMuted,
     },
     weekActionText: {
       fontSize: 13,
       fontWeight: '700',
-    },
-    // Padding vertical menor que el horizontal y SIN `minHeight`: dentro solo
-    // hay un icono de 36 y dos renglones, así que el alto lo fijaba el mínimo y
-    // no el contenido, y sobraba aire arriba y abajo en la lista que más se
-    // recorre. Con el icono (36) + 10 arriba y abajo la tarjeta mide lo que
-    // pesa. Misma medida que su gemela de Cardio (`dailyCard`).
-    historyLogCard: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: theme.borderRadius.md,
-      paddingVertical: 10,
-      paddingHorizontal: theme.spacing.md,
-      marginTop: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      // Explícito: el hueco (a trazos) pasa a sesión al entrenarlo, y Android
-      // no quita el trazo solo.
-      borderStyle: 'solid',
-      justifyContent: 'center',
-      overflow: 'hidden',
-      ...theme.shadow.soft,
-    },
-    historyLogCardPressed: {
-      opacity: 0.8,
-    },
-    // Día que no se entrenó: misma caja, sin relleno ni sombra y con el borde
-    // a trazos, para que se lea como un hueco y no como una sesión más.
-    historyLogCardMissing: {
-      backgroundColor: 'transparent',
-      borderStyle: 'dashed',
-      borderColor: theme.colors.textMuted,
-      // Sin elevación: una sombra haría flotar un hueco (en Android la sombra
-      // la da `elevation`, así que no basta con shadowOpacity).
-      shadowOpacity: 0,
-      elevation: 0,
-    },
-    // El día que toca, sin empezar: teñido de oro, el color de "lo siguiente"
-    // (como el aro de la cabecera).
-    historyLogCardUpNext: {
-      backgroundColor: theme.colors.primaryMuted,
-      shadowOpacity: 0,
-      elevation: 0,
-    },
-    historyLogUpNextText: {
-      fontSize: 14,
-      color: theme.colors.primary,
-      marginTop: 2,
-      lineHeight: 16,
-      fontWeight: '600',
     },
     historyLogStart: {
       flexDirection: 'row',
@@ -2080,36 +1985,6 @@ const makeStyles = () =>
       fontSize: 15,
       fontWeight: '700',
     },
-    historyLogAccentMissing: {
-      opacity: 0.55,
-    },
-    historyLogDayNameMissing: {
-      color: theme.colors.textSecondary,
-    },
-    historyLogMissingText: {
-      fontSize: 14,
-      color: theme.colors.textMuted,
-      marginTop: 2,
-      lineHeight: 16,
-      fontWeight: '500',
-    },
-    historyLogHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: 10,
-    },
-    historyLogLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flex: 1,
-    },
-    historyLogInfo: {
-      flex: 1,
-      minWidth: 0,
-    },
-    // Nombre de día: estilo display compartido con Cardio y el selector de día.
-    historyLogDayName: dayNameText(),
     // TrendDelta y el botón de opciones de HOY, uno junto al otro, pegados al
     // borde derecho de la fila (el resto de la cabecera lo pone HistoryCardRow).
     historyLogRight: {

@@ -129,7 +129,7 @@ export function SegmentedFilter<T extends string | undefined>({
   });
 
   return (
-    <View style={[styles.wrap, style]}>
+    <View style={style}>
       <View style={styles.track}>
         {iconsOnly ? (
           // Sin scroll: los iconos siempre caben, y repartiéndose el ancho a
@@ -161,7 +161,6 @@ const makeStyles = () =>
     // separarlo, ver SEGMENTED_FILTER_CHART_GAP) como dentro de una FILA junto a
     // otro control (Comunidad), y ahí un margen superior de fábrica lo
     // descolgaba de sus vecinos aunque la fila alineara al centro.
-    wrap: {},
     track: {
       padding: 4,
       borderRadius: theme.borderRadius.md,

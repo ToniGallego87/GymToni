@@ -51,6 +51,7 @@ import {
   useGlassTopBarHeight,
   CardTint,
   HeroCard,
+  HISTORY_ICON_SIZE,
   HistoryCard,
   HistoryCardHeader,
   HistoryCardRow,
@@ -478,8 +479,6 @@ export function CardioScreen({
 
   const hasCardio = weeks.length > 0;
 
-  // La tarjeta de la gráfica lleva siempre el acento estructural.
-  const progressAccent = theme.colors.accentLine;
   // La gráfica mensual necesita dos meses con kcal para tener algo que comparar.
   const canOpenChart = kcalMonths.length >= 2;
 
@@ -566,7 +565,6 @@ export function CardioScreen({
           // solo se despliega a partir de dos meses.
           <ChartCard
             style={styles.progressCard}
-            accent={progressAccent}
             icon={metric.icon}
             title={`${metric.label} / ${t('mes')}`}
             expandable={canOpenChart}
@@ -635,12 +633,6 @@ export function CardioScreen({
             // Colapsadas de entrada, también la semana en curso (mismo criterio
             // que el historial de Inicio).
             const isExpanded = expandedWeeks[week.weekKey] ?? false;
-            // Tarjeta: acento estructural salvo la semana en curso (lavanda). El
-            // verde/rojo solo se usa en el dato de subida/bajada (kcalDelta).
-            const accent = week.isCurrent
-              ? theme.colors.cardioFill
-              : theme.colors.accentLine;
-
             return (
               <View key={week.weekKey} style={styles.weekBlock}>
                 <Pressable
@@ -671,12 +663,11 @@ export function CardioScreen({
                   ].join('. ')}
                   accessibilityState={{ expanded: isExpanded }}
                 >
-                  <CardTint accent={accent} />
+                  {week.isCurrent && (
+                    <CardTint accent={theme.colors.cardioFill} />
+                  )}
                   <View style={styles.weekTitleRow}>
-                    <Text
-                      style={[styles.weekTitle, { color: theme.colors.white }]}
-                      numberOfLines={1}
-                    >
+                    <Text style={styles.weekTitle} numberOfLines={1}>
                       {shortDayMonth(week.weekStart)} –{' '}
                       {shortDayMonth(week.weekEnd)}
                     </Text>
@@ -744,8 +735,8 @@ export function CardioScreen({
                                     entry.type,
                                     hasIncline(entry.maxPendiente)
                                   )}
-                                  size={36}
-                                  color={theme.colors.white}
+                                  size={HISTORY_ICON_SIZE}
+                                  color={theme.colors.text}
                                 />
                               }
                               title={entry.type}
@@ -793,6 +784,7 @@ export function CardioScreen({
         onClose={() => setShowChallenges(false)}
         title={t('Retos de la semana')}
         challenges={heroChallenges}
+        tone="cardio"
       />
 
       {/* Barra de navegación fija en app/App.tsx (fuera del pager). */}
@@ -833,8 +825,6 @@ const makeStyles = () =>
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.cardioMuted,
     },
     weightHintPressed: { opacity: 0.7 },
@@ -859,9 +849,8 @@ const makeStyles = () =>
       marginHorizontal: theme.spacing.md,
     },
     weekBlock: {
-      // Margen propio (misma estrategia que Inicio). El hueco inferior bajo el
-      // último día lo pone el SHADOW_BLEED_BOTTOM del <Collapsible/> que los
-      // envuelve, igual que en Inicio.
+      // Margen propio (misma estrategia que Inicio). El hueco bajo el último día
+      // lo pone el <Collapsible/> que los envuelve, igual que en Inicio.
       marginHorizontal: theme.spacing.md,
       marginBottom: 10,
     },
@@ -875,7 +864,6 @@ const makeStyles = () =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      ...theme.shadow.soft,
     },
     weekTitleRow: {
       flexDirection: 'row',
@@ -883,8 +871,7 @@ const makeStyles = () =>
       gap: 10,
       flexShrink: 1,
     },
-    // Título de la semana (rango de fechas): estilo display compartido con Inicio
-    // (lib/textStyles). El color lo pone el render inline (blanco).
+    // Título de la semana (rango de fechas): compartido con Inicio.
     weekTitle: weekTitleText(),
     // Lo que el título deja libre: ahí se miden los iconos que caben.
     weekMetaRow: {
@@ -903,8 +890,7 @@ const makeStyles = () =>
       gap: WEEK_DOT_GAP,
       height: WEEK_DOT_SIZE,
     },
-    // Copia del círculo de día pendiente de Inicio (`weekDayDot`): aro y fondo
-    // suaves. Neutro a propósito: en Cardio el verde/rojo es de la subida o
+    // Mismo círculo que un día pendiente de `WeekDaysRow`. Neutro a propósito: en Cardio el verde/rojo es de la subida o
     // bajada de kcal.
     weekDot: {
       width: WEEK_DOT_SIZE,
@@ -912,10 +898,10 @@ const makeStyles = () =>
       borderRadius: WEEK_DOT_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.veil,
     },
-    // "×2": insignia blanca abajo a la derecha (en oro competía con el
-    // amarillo de la semana en curso; es un recuento, no un estado).
+    // "×2": insignia en tinta invertida abajo a la derecha (es un recuento, no
+    // un estado: con color competía con el de la semana en curso).
     weekDotBadge: {
       position: 'absolute',
       right: -9,
@@ -941,10 +927,6 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
       includeFontPadding: false,
     },
-    // Tarjeta diaria con el mismo formato/tamaño que las de Inicio (Fuerza).
-    // Mismo ajuste (y mismas medidas) que la tarjeta de día de Inicio: padding
-    // vertical menor que el horizontal y sin `minHeight`, que era quien fijaba
-    // el alto por encima de lo que pide el contenido.
     // Kcal de la disciplina/fila, arriba a la derecha (bajo va `dailyResults`
     // con minutos y km/h). El marco de la tarjeta y la fila icono+título+fecha
     // son `HistoryCard`/`HistoryCardRow`, compartidos con Inicio.

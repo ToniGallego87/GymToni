@@ -15,11 +15,11 @@ interface WeekDaysRowProps {
   days: WorkoutDay[];
   /** Días ya entrenados esta semana: se encienden en oro. */
   doneDayIds: ReadonlySet<string>;
-  /** El día que toca: aro dorado (si no está hecho ya). */
+  /** El día que toca: teñido de oro (si no está hecho ya). */
   nextDayId?: string;
   /**
    * El día de HOY a medias: en vez de encenderse entero, un anillo se va
-   * llenando con los ejercicios completados (`progress`, 0..1).
+   * llenando con las series hechas (`progress`, 0..1).
    */
   inProgress?: { dayId: string; progress: number };
   /** Lo que lee el lector de pantalla por la fila entera ("2 de 4 días"). */
@@ -108,7 +108,7 @@ const makeStyles = () =>
       borderRadius: WEEK_DAY_DOT_SIZE / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.veil,
     },
     dotDone: {
       backgroundColor: theme.colors.primaryFill,

@@ -124,19 +124,41 @@ export function isStrengthLogComplete(
 }
 
 /**
- * Fracción (0..1) de los ejercicios de un día que el log ya ha completado, con
- * el criterio del registro (`effectiveTargetSets` / `planSetCount` en
- * WorkoutLogScreen): en descarga el objetivo baja una serie (nunca de una), las
- * series extra no cuentan (van por encima del objetivo) y los ejercicios sin
- * objetivo no se miden. Sin día o sin nada que medir, 1. Llena el anillo del
- * día de hoy en la fila de la semana (Inicio y Elige la sesión).
+ * Con qué ejercicio se sigue: el primero a medias; si no hay, el primero vacío;
+ * y si no, el primero sin hacer (uno sin objetivo de series nunca se da por
+ * hecho). Null con todo hecho. Es el que se abre al entrar en el registro y al
+ * que se pasa al completar otro.
+ */
+export function nextExerciseId(
+  exercises: { id: string; target: number; done: number }[]
+): string | null {
+  const pending = exercises.filter(
+    (e) => !(e.target > 0 && e.done >= e.target)
+  );
+  return (
+    (
+      pending.find((e) => e.target > 0 && e.done > 0) ??
+      pending.find((e) => e.done === 0) ??
+      pending[0]
+    )?.id ?? null
+  );
+}
+
+/**
+ * Fracción (0..1) de las series de un día que el log ya lleva, con el criterio
+ * del registro (`effectiveTargetSets` / `planSetCount` en WorkoutLogScreen): en
+ * descarga el objetivo baja una serie (nunca de una), las series extra no
+ * cuentan (van por encima del objetivo, y de más en un ejercicio no tapan lo que
+ * falta en otro) y los ejercicios sin objetivo no se miden. Sin día o sin nada
+ * que medir, 1. Llena el tramo del día en la hero de Inicio y su anillo en la
+ * fila de la semana (Inicio y Elige la sesión).
  */
 export function dayLogProgress(
   log: WorkoutLog,
   day: WorkoutDay | undefined
 ): number {
   if (!day) return 1;
-  let measured = 0;
+  let planned = 0;
   let done = 0;
   for (const ex of day.exercises) {
     const base = ex.targetSets ?? 0;
@@ -144,10 +166,10 @@ export function dayLogProgress(
     const target = log.isDeload ? Math.max(1, base - 1) : base;
     const exLog = log.exercises.find((e) => e.exerciseId === ex.id);
     const planSets = (exLog?.parsedSets ?? []).filter((set) => !set.extra);
-    measured += 1;
-    if (planSets.length >= target) done += 1;
+    planned += target;
+    done += Math.min(planSets.length, target);
   }
-  return measured === 0 ? 1 : done / measured;
+  return planned === 0 ? 1 : done / planned;
 }
 
 // Caché de una entrada: el hook de nivel está montado en varios sitios a la vez

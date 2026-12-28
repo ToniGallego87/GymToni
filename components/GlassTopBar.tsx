@@ -6,12 +6,12 @@ import {
   StyleSheet,
   LayoutChangeEvent,
   TextStyle,
-  ViewStyle,
   useWindowDimensions,
 } from 'react-native';
-import { Text } from './AppText';
+import { renderedLineHeight, Text } from './AppText';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme, getModeBackgroundColor } from '@lib/theme';
+import { topBarTitleText } from '@lib/textStyles';
 import { requestThemeReveal } from '@lib/themeTransition';
 import { t } from '@lib/i18n';
 import { openAchievements } from '@lib/achievementsLink';
@@ -24,8 +24,9 @@ import { GLASS_TOP_BAR_BG } from './glassTokens';
 // Piezas de una barra ESTÁNDAR (una línea de título y una de subtítulo, que es
 // lo que llevan todas), con los mismos números que sus estilos de más abajo.
 const TOP_BAR_PADDING_TOP = 8;
-// `iconTitle`.lineHeight. Un `titleElement` más bajo reserva el mismo renglón: el
-// subtítulo empieza a la misma altura en todas las pantallas.
+// `topBarTitleText`: letra y renglón. Un `titleElement` más bajo reserva el mismo
+// renglón: el subtítulo empieza a la misma altura en todas las pantallas.
+const TOP_BAR_TITLE_SIZE = 23;
 const TOP_BAR_TITLE_LINE = 28;
 const TOP_BAR_TITLE_MAX_SCALE = 1.3;
 const TOP_BAR_SUBTITLE_GAP = 1; // `subtitle`.marginTop
@@ -93,8 +94,8 @@ interface GlassTopBarProps {
   title: string;
   /**
    * Icono MaterialCommunityIcons junto al título. Es la forma estándar de
-   * titular una pantalla (icono 18px + texto 20/800); usar `titleElement`
-   * solo para casos especiales (logo de Inicio, icono de día).
+   * titular una pantalla; usar `titleElement` solo para casos especiales
+   * (logo de Inicio, nombre del día).
    */
   icon?: string;
   /** Icono propio (la silueta del día) en la ficha, en vez de `icon`. */
@@ -138,7 +139,6 @@ interface GlassTopBarProps {
     label: string;
     onPress: () => void;
   }[];
-  titleNumberOfLines?: number;
   subtitleNumberOfLines?: number;
   /**
    * Medida de la barra (`useGlassTopBarHeight`): la pantalla necesita su alto
@@ -146,7 +146,6 @@ interface GlassTopBarProps {
    * subtítulo.
    */
   onLayout?: (event: LayoutChangeEvent) => void;
-  containerStyle?: ViewStyle;
   titleStyle?: TextStyle;
 }
 
@@ -164,17 +163,19 @@ export function GlassTopBar({
   showMenu = true,
   showLevelPill = true,
   menuItems,
-  titleNumberOfLines = 1,
   subtitleNumberOfLines = 2,
   onLayout,
-  containerStyle,
   titleStyle,
 }: GlassTopBarProps) {
   const topBarHeight = GLASS_TOP_BAR_BASE_HEIGHT + topInset;
   const topBarPaddingTop = topInset + TOP_BAR_PADDING_TOP;
-  const { fontScale } = useWindowDimensions();
-  const titleLine =
-    TOP_BAR_TITLE_LINE * Math.min(fontScale, TOP_BAR_TITLE_MAX_SCALE);
+  // Se suscribe a la ventana para rehacer la cuenta si cambia la letra.
+  useWindowDimensions();
+  const titleLine = renderedLineHeight(
+    TOP_BAR_TITLE_SIZE,
+    TOP_BAR_TITLE_LINE,
+    TOP_BAR_TITLE_MAX_SCALE
+  );
 
   // Menú de tres puntos compartido: el botón va en la fila de la barra, pero el
   // desplegable y su fondo se pintan como HERMANOS de la barra (fuera de su
@@ -226,7 +227,6 @@ export function GlassTopBar({
         style={[
           styles.topBarBackground,
           { minHeight: topBarHeight, paddingTop: topBarPaddingTop },
-          containerStyle,
         ]}
       >
         {/* Cristal esmerilado (modules/glass-blur): una captura por frame
@@ -261,18 +261,11 @@ export function GlassTopBar({
                 >
                   {titleElement}
                 </View>
-              ) : icon ? (
-                <Text
-                  style={[styles.iconTitle, titleStyle]}
-                  numberOfLines={titleNumberOfLines}
-                  maxFontSizeMultiplier={TOP_BAR_TITLE_MAX_SCALE}
-                >
-                  {title}
-                </Text>
               ) : (
                 <Text
                   style={[styles.title, titleStyle]}
-                  numberOfLines={titleNumberOfLines}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={TOP_BAR_TITLE_MAX_SCALE}
                 >
                   {title}
                 </Text>
@@ -290,7 +283,10 @@ export function GlassTopBar({
                     accessibilityLabel={subtitle}
                   >
                     <Text
-                      style={styles.subtitleLink}
+                      style={[
+                        styles.subtitleLink,
+                        tone === 'cardio' && styles.subtitleLinkCardio,
+                      ]}
                       numberOfLines={subtitleNumberOfLines}
                     >
                       {subtitle}
@@ -298,7 +294,11 @@ export function GlassTopBar({
                     <MaterialCommunityIcons
                       name={subtitleIcon}
                       size={14}
-                      color={theme.colors.primary}
+                      color={
+                        tone === 'cardio'
+                          ? theme.colors.cardio
+                          : theme.colors.primary
+                      }
                     />
                   </Pressable>
                 ) : (
@@ -435,11 +435,7 @@ const makeStyles = () =>
     titleElementWrap: {
       justifyContent: 'center',
     },
-    title: {
-      fontSize: 28,
-      fontWeight: '700',
-      color: theme.colors.text,
-    },
+    title: topBarTitleText(),
     // El icono de la pantalla, en su ficha: a la izquierda de título y subtítulo.
     iconTile: {
       width: 44,
@@ -451,13 +447,6 @@ const makeStyles = () =>
     },
     iconTileCardio: {
       backgroundColor: theme.colors.cardioMuted,
-    },
-    iconTitle: {
-      fontSize: 23,
-      fontWeight: '700',
-      letterSpacing: -0.4,
-      color: theme.colors.text,
-      lineHeight: TOP_BAR_TITLE_LINE,
     },
     subtitle: {
       marginTop: TOP_BAR_SUBTITLE_GAP,
@@ -483,6 +472,9 @@ const makeStyles = () =>
       color: theme.colors.primary,
       fontWeight: '600',
       lineHeight: 19,
+    },
+    subtitleLinkCardio: {
+      color: theme.colors.cardio,
     },
     topBarMenuButton: {
       width: 40,
@@ -517,15 +509,14 @@ const makeStyles = () =>
       paddingVertical: 12,
       paddingHorizontal: 14,
     },
+    // El menú ya va en `surfaceAlt`: la pulsación, un tono más.
     themeMenuItemPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.accentLine,
     },
+    // `accentLine` y no `border`, que sobre `surfaceAlt` no se ve.
     themeMenuDivider: {
-      // `border` es casi idéntico a `surface` en oscuro (línea invisible): se usa
-      // `textMuted`, un gris medio que contrasta en ambos temas.
       height: 1,
-      backgroundColor: theme.colors.textMuted,
-      opacity: 0.4,
+      backgroundColor: theme.colors.accentLine,
       marginVertical: 4,
     },
     themeMenuItemText: {

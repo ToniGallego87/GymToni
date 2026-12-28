@@ -11,12 +11,16 @@ import { switchDataSpace, type AdoptQuestion } from '@lib/spaces';
  *
  * `onSwitched` recibe los datos del espacio nuevo para volcarlos en la app;
  * después el espacio se da por listo y el sync de la cuenta arranca.
+ * `onFailed` avisa de que el espacio ya es otro pero no se han podido leer sus
+ * datos: en pantalla siguen los del anterior y no se puede seguir usando la app
+ * con ellos (lo que se tocase se guardaría en el fichero del otro).
  * `question` es la pregunta pendiente de si lo de sin cuenta pasa a la cuenta;
  * se contesta con `answer`.
  */
 export function useDataSpace(
   enabled: boolean,
-  onSwitched: (data: WorkoutAppData) => void
+  onSwitched: (data: WorkoutAppData) => void,
+  onFailed: (error: unknown) => void
 ): {
   question: AdoptQuestion | null;
   answer: (adopt: boolean) => void;
@@ -34,6 +38,8 @@ export function useDataSpace(
   const resolver = useRef<((adopt: boolean) => void) | null>(null);
   const onSwitchedRef = useRef(onSwitched);
   onSwitchedRef.current = onSwitched;
+  const onFailedRef = useRef(onFailed);
+  onFailedRef.current = onFailed;
 
   useEffect(() => {
     if (!enabled || loading || busy.current) return;
@@ -42,6 +48,7 @@ export function useDataSpace(
     if (open.owner === target && getSpaceOwner() !== undefined) return;
     busy.current = true;
     void (async () => {
+      let usable = true;
       try {
         const data = await switchDataSpace(
           target,
@@ -56,10 +63,15 @@ export function useDataSpace(
       } catch (error) {
         failedFor.current = target;
         console.error('Error cambiando de espacio de datos:', error);
+        const now = getOpenSpace();
+        usable = now.file === open.file && now.owner === open.owner;
+        if (!usable) onFailedRef.current(error);
       } finally {
-        markSpaceReady();
         busy.current = false;
-        setRound((n) => n + 1);
+        if (usable) {
+          markSpaceReady();
+          setRound((n) => n + 1);
+        }
       }
     })();
   }, [enabled, loading, target, round]);

@@ -391,3 +391,22 @@ describe('mergeSameDateCardioLogs', () => {
     expect(mergeSameDateCardioLogs(logs)).toBe(logs);
   });
 });
+
+// Importar una copia vaciaba el día del cardio suelto: "Añadir más" abría uno
+// en blanco teniendo ya el de hoy.
+describe('día del cardio suelto', () => {
+  it('el que lo ha perdido lo recupera', () => {
+    const lost = {
+      ...makeLog('c1', '2026-12-28', 'Bici: 20min', { cardioOnly: true }),
+      dayId: '',
+    };
+    const strength = { ...makeLog('f1', '2026-12-28', ''), dayId: '' };
+    const { logs } = normalizeAppData(
+      { routines: [], logs: [lost, strength] },
+      { routines: [], logs: [] }
+    );
+    expect(logs.find((log) => log.id === 'c1')?.dayId).toBe(CARDIO_ONLY_DAY_ID);
+    // El de fuerza cuyo día ya no existe se queda sin él.
+    expect(logs.find((log) => log.id === 'f1')?.dayId).toBe('');
+  });
+});

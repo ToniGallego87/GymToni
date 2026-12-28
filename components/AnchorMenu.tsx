@@ -145,7 +145,7 @@ const makeStyles = () =>
       // Un tono por encima de las tarjetas: se abre sobre ellas.
       backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
-      paddingVertical: 4,
+      paddingVertical: 6,
       overflow: 'hidden',
       ...theme.shadow.floating,
     },
@@ -157,7 +157,7 @@ const makeStyles = () =>
       paddingHorizontal: 14,
     },
     itemPressed: {
-      backgroundColor: theme.colors.border,
+      backgroundColor: theme.colors.accentLine,
     },
     itemText: {
       flex: 1,

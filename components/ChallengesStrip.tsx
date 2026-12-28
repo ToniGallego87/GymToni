@@ -142,7 +142,6 @@ const makeStyles = () =>
       gap: 12,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      ...theme.shadow.soft,
     },
     pressed: {
       opacity: 0.8,

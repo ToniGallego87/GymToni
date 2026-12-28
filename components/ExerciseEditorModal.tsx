@@ -32,7 +32,6 @@ interface ExerciseEditorModalProps {
   visible: boolean;
   /** Ejercicio que se edita; `null` mientras el modal está cerrado. */
   exercise: ExerciseForm | null;
-  accent: string;
   onChange: (changes: Partial<ExerciseForm>) => void;
   /** "Listo", tocar fuera o atrás: cerrar ES guardar (no hay "Cancelar"). */
   onDone: () => void;
@@ -54,7 +53,6 @@ interface ExerciseEditorModalProps {
 export function ExerciseEditorModal({
   visible,
   exercise,
-  accent,
   onChange,
   onDone,
 }: ExerciseEditorModalProps) {
@@ -292,7 +290,7 @@ export function ExerciseEditorModal({
             </View>
           )}
 
-          <View style={styles.plan}>
+          <View>
             <View style={styles.planRow}>
               <Text style={styles.planLabel}>{t('Series')}</Text>
               <View style={styles.stepper}>
@@ -429,8 +427,6 @@ const makeStyles = () =>
       width: THUMB_SIZE,
       height: THUMB_SIZE,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
@@ -439,6 +435,7 @@ const makeStyles = () =>
     headerThumbImage: {
       width: '100%',
       height: '100%',
+      backgroundColor: theme.colors.gifPlate,
     },
     headerThumbBadge: {
       position: 'absolute',
@@ -447,7 +444,7 @@ const makeStyles = () =>
       width: 18,
       height: 18,
       borderRadius: 9,
-      backgroundColor: theme.colors.primaryLine,
+      backgroundColor: theme.colors.primaryFill,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -513,10 +510,8 @@ const makeStyles = () =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      height: 40,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      height: 44,
+      borderRadius: theme.borderRadius.pill,
     },
     searchButtonText: {
       fontSize: 14,
@@ -538,15 +533,13 @@ const makeStyles = () =>
       paddingVertical: 6,
       paddingHorizontal: 8,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
     },
     suggestionThumb: {
       width: 36,
       height: 36,
-      borderRadius: 6,
-      backgroundColor: theme.colors.surfaceAlt,
+      borderRadius: 10,
+      backgroundColor: theme.colors.gifPlate,
     },
     suggestionText: {
       flex: 1,
@@ -562,13 +555,6 @@ const makeStyles = () =>
     },
     // El plan en una tarjeta: dos filas iguales, rótulo a la izquierda y
     // control a la derecha.
-    plan: {
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      backgroundColor: theme.colors.surfaceAlt,
-      paddingHorizontal: 12,
-    },
     planRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -590,8 +576,6 @@ const makeStyles = () =>
       alignItems: 'center',
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
     },
     stepperButton: {
       width: 40,
@@ -611,8 +595,6 @@ const makeStyles = () =>
       width: 108,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       paddingHorizontal: 10,
       height: 44,
       color: theme.colors.text,

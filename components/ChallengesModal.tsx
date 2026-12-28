@@ -21,20 +21,23 @@ interface ChallengesModalProps {
   onClose: () => void;
   title: string;
   challenges: Challenge[];
+  /** Oro en Inicio, lavanda en Cardio (como la tira que lo abre). */
+  tone?: 'strength' | 'cardio';
 }
 
 /**
  * Popup con los retos de la semana (fila: icono, nombre + ventana, condición y
- * barra de progreso). Antes vivía fijo en la pantalla de Logros; ahora lo abre
- * la hero card de retos de cada vista (Inicio, Cardio) y solo con los retos de
- * su categoría, así que el contenido es el mismo componente en los dos sitios.
+ * barra de progreso). Lo abre la tira de retos de Inicio y de Cardio, cada una
+ * con los suyos, y Logros con todos. Superado = verde, como en la tira.
  */
 export function ChallengesModal({
   visible,
   onClose,
   title,
   challenges,
+  tone = 'strength',
 }: ChallengesModalProps) {
+  const cardio = tone === 'cardio';
   const daysLeft = daysLeftInWeek();
 
   // Ventana de cada reto, en una palabra: solo los de cardio la tienen (lo
@@ -71,7 +74,7 @@ export function ChallengesModal({
                 name={(c.done ? 'check-bold' : c.icon) as IconName}
                 size={22}
                 color={
-                  c.done ? theme.colors.onGold : theme.colors.textSecondary
+                  c.done ? theme.colors.onDanger : theme.colors.textSecondary
                 }
               />
             </View>
@@ -83,7 +86,11 @@ export function ChallengesModal({
                 )}
                 {/* Lo que vale: la regla de puntos, junto a cada reto. */}
                 <Text
-                  style={[styles.challengeXp, c.done && styles.challengeXpDone]}
+                  style={[
+                    styles.challengeXp,
+                    cardio && styles.challengeXpCardio,
+                    c.done && styles.challengeXpDone,
+                  ]}
                 >
                   +{XP_PER_CHALLENGE}
                 </Text>
@@ -95,6 +102,7 @@ export function ChallengesModal({
                 <View
                   style={[
                     styles.progressFill,
+                    cardio && styles.progressFillCardio,
                     c.done && styles.progressFillDone,
                     {
                       width: `${Math.round(
@@ -126,15 +134,10 @@ const makeStyles = () =>
       gap: 12,
       backgroundColor: theme.colors.surfaceAlt,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: 12,
-      ...theme.shadow.soft,
     },
     challengeRowDone: {
-      backgroundColor: theme.colors.primaryMuted,
-      shadowOpacity: 0,
-      elevation: 0,
+      backgroundColor: theme.colors.successMuted,
     },
     challengeIcon: {
       width: 40,
@@ -142,10 +145,10 @@ const makeStyles = () =>
       borderRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.surface,
     },
     challengeIconDone: {
-      backgroundColor: theme.colors.primaryFill,
+      backgroundColor: theme.colors.success,
     },
     challengeBody: { flex: 1, minWidth: 0, gap: 3 },
     challengeTitleRow: {
@@ -175,9 +178,13 @@ const makeStyles = () =>
       paddingVertical: 1,
       fontVariant: ['tabular-nums'],
     },
+    challengeXpCardio: {
+      color: theme.colors.cardio,
+      backgroundColor: theme.colors.cardioMuted,
+    },
     challengeXpDone: {
-      color: theme.colors.onGold,
-      backgroundColor: theme.colors.primaryFill,
+      color: theme.colors.success,
+      backgroundColor: theme.colors.successMuted,
     },
     challengeDescription: {
       fontSize: 13,
@@ -201,6 +208,9 @@ const makeStyles = () =>
       height: '100%',
       borderRadius: 4,
       backgroundColor: theme.colors.primaryLine,
+    },
+    progressFillCardio: {
+      backgroundColor: theme.colors.cardioFill,
     },
     progressFillDone: {
       backgroundColor: theme.colors.success,

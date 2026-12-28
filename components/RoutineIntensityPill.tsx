@@ -144,7 +144,6 @@ const makeStyles = () =>
     pillSkeleton: {
       width: 84,
       height: 24,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.surfaceAlt,
       opacity: 0.5,
     },
@@ -157,12 +156,9 @@ const makeStyles = () =>
       paddingHorizontal: 10,
       paddingVertical: 8,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: 'transparent',
     },
     rowCurrent: {
       backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.cardBorder,
     },
     rowLabel: { width: 64, fontSize: 14, fontWeight: '700' },
     rowRange: { flex: 1, color: theme.colors.textSecondary, fontSize: 13 },

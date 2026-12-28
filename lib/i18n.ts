@@ -323,6 +323,7 @@ register({
   'Ej: gym lleno, cambié banca por mancuernas':
     'E.g.: gym was packed, swapped bench for dumbbells',
   'Descanso finalizado': 'Rest over',
+  'Cerrar aviso': 'Close notice',
   'Cuenta atrás del descanso': 'Rest countdown',
   'Sigue con {exercise}': 'Next up: {exercise}',
   'Guardar {ord} serie': 'Save {ord} set',
@@ -863,6 +864,13 @@ register({
   'Filtrar por intensidad': 'Filter by intensity',
   'Cargando…': 'Loading…',
   Reintentar: 'Retry',
+  // Los datos no se dejan leer (DataLoadError, lib/storage.ts)
+  'No se han podido abrir tus datos': 'Your data could not be opened',
+  'No se ha borrado ni cambiado nada. Prueba otra vez; si sigue igual, reinicia el móvil y vuelve a abrir la app.':
+    'Nothing has been deleted or changed. Try again; if it still fails, restart your phone and reopen the app.',
+  'Abriendo…': 'Opening…',
+  'No se han podido leer tus datos. Inténtalo de nuevo.':
+    'Your data could not be read. Try again.',
   'por {name}': 'by {name}',
   'Añadir a mis rutinas': 'Add to my routines',
   'Añadiendo…': 'Adding…',

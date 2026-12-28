@@ -7,7 +7,7 @@ import { theme } from '@lib/theme';
 import { subscribeTheme } from '@lib/themeStore';
 
 // Tinta sobre el cristal de los avisos (GLASS_NOTICE_BG), que es oscuro en los
-// dos temas: token fijo, no se invierte (en día `theme.colors.white` es tinta
+// dos temas: token fijo, no se invierte (en día `theme.colors.text` es tinta
 // oscura y no se leería).
 export const GLASS_NOTICE_TEXT = '#F7F7F5';
 

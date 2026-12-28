@@ -136,11 +136,8 @@ const makeStyles = () =>
     summaryCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: theme.spacing.md,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     summary: {
       fontSize: 15,

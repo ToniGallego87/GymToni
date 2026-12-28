@@ -56,6 +56,9 @@ export function useCloudSync(
   // debe relanzarlo (se dispara por sesión y por primer plano, no por edición).
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
+  // Lo bajado está en la BD pero aún no en pantalla (no se pudo leer): el
+  // siguiente sync ya no trae nada y sin esto no se volvería a intentar.
+  const reloadPending = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -90,17 +93,19 @@ export function useCloudSync(
       let ok = false;
       try {
         const { pulled, complete } = await syncNow(userId);
-        ok = complete;
+        if (pulled > 0) reloadPending.current = true;
         if (cancelled) return;
         let current = routinesRef.current;
-        if (pulled > 0) {
+        if (reloadPending.current) {
           const data = await loadAppData();
           if (cancelled) return;
+          reloadPending.current = false;
           if (data) {
             dispatch({ type: 'SET_APP_DATA', payload: data });
             current = data.routines;
           }
         }
+        ok = complete;
         const changed = await refreshLinkedRoutines(current);
         if (cancelled) return;
         for (const routine of changed) {
@@ -114,8 +119,8 @@ export function useCloudSync(
         await recordOwnedRoutineSaves(current, userId);
       } catch {
         // Sin red o error puntual. Se reintenta (abajo) solo si falló el
-        // propio sync: lo de después (enlazadas, recuento) espera al próximo
-        // disparo, o un fallo fijo suyo reintentaría sin fin.
+        // propio sync o leer lo bajado: lo de después (enlazadas, recuento)
+        // espera al próximo disparo, o un fallo fijo suyo reintentaría sin fin.
       } finally {
         inFlight.current = false;
       }

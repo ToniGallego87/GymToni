@@ -27,7 +27,7 @@ export const POSTER_HEIGHT = 1920;
 // El póster se pinta siempre sobre lienzo oscuro (PANEL_BORDER/TRACK), así que
 // el oro es el de superficie: el bronce oscuro de la tinta de día se apagaba.
 const GOLD = darkColors.primaryFill;
-const GOLD_SOFT = darkColors.primaryFillLight;
+const GOLD_SOFT = posterColors.goldLight;
 const GREEN = darkColors.success;
 const PANEL_BORDER = posterColors.panelBorder;
 const TRACK = posterColors.track;

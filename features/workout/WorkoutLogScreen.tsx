@@ -55,7 +55,6 @@ import {
   FloatingBackButton,
   FLOATING_BACK_BUTTON_HEIGHT,
   getFloatingBackButtonMetrics,
-  CardTint,
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
@@ -110,7 +109,8 @@ import {
   WorkoutExercise,
   WorkoutRoutine,
 } from '../../types';
-import { theme, getTrainingAccent, getDisplayDayName } from '@lib/theme';
+import { theme, getDisplayDayName } from '@lib/theme';
+import { topBarTitleText } from '@lib/textStyles';
 import { localizeDecimals, t } from '@lib/i18n';
 import {
   buildImprovementFromStrengthScores,
@@ -145,10 +145,12 @@ import {
   REST_TIMER_CHANNEL_ID,
   startRestTimer,
   stopRestTimer,
+  useFinishedRest,
   useRestTimer,
 } from '@lib/restTimerStore';
 import {
   findLogToContinue,
+  nextExerciseId,
   isOngoingWorkout,
   setOpenWorkoutLog,
 } from '@lib/openWorkout';
@@ -646,6 +648,9 @@ export function WorkoutLogScreen({
     restTimer && restTimer.dayId === selectedDay.id
       ? restTimer.exerciseId
       : null;
+  // El que acaba de llegar a cero, si es de este día: su sitio lo dice.
+  const finishedRest = useFinishedRest();
+  const restIsOver = !activeTimerId && finishedRest?.dayId === selectedDay.id;
   const { topBarHeight, onTopBarLayout } = useGlassTopBarHeight(insets.top);
   const { bottom: floatingBackBottom, scrollBottomPadding } =
     getFloatingBackButtonMetrics(insets.bottom);
@@ -658,10 +663,6 @@ export function WorkoutLogScreen({
   // Cuánto se ha apartado el bloque (se arrastra en vertical): el siguiente
   // descanso sale donde se dejó este.
   const timerLiftRef = useRef(0);
-  const dayAccent = getTrainingAccent({
-    emoji: selectedDay.emoji,
-    name: selectedDay.name,
-  });
 
   // Descanso por defecto entre series (ajuste de la PERSONA, el mismo que
   // Configuración): el modal lo cambia al momento con flechas.
@@ -814,10 +815,16 @@ export function WorkoutLogScreen({
     return target > 0 && planSetCount(sets[exercise.id]) >= target;
   };
 
-  // El primero del día sin hacer: con él se arranca y a él se pasa al
-  // completar el elegido. Null si ya no queda ninguno.
-  const firstIncomplete = (sets: Record<string, ParsedSet[]>): string | null =>
-    sessionExercises.find((ex) => !isExerciseDone(ex, sets))?.id ?? null;
+  // El que toca (el que está a medias o, si no, el siguiente vacío): con él se
+  // arranca y a él se pasa al completar el elegido. Null si no queda ninguno.
+  const nextExercise = (sets: Record<string, ParsedSet[]>): string | null =>
+    nextExerciseId(
+      sessionExercises.map((ex) => ({
+        id: ex.id,
+        target: effectiveTargetSets(ex.targetSets),
+        done: planSetCount(sets[ex.id]),
+      }))
+    );
 
   // Momento de esta sesión, para que los récords se midan solo contra lo
   // anterior (al rellenar un día pasado no cuenta lo que vino después).
@@ -863,14 +870,15 @@ export function WorkoutLogScreen({
   // ── Ejercicio elegido y subir hasta su panel ──────────────────────────────
   //
   // Los ejercicios van en una ruleta y SIEMPRE hay uno elegido: el que encaja
-  // en su marco de oro, cuyo panel de series va DEBAJO, con el mismo borde de
-  // oro. Arranca en el primero sin hacer; girar la ruleta o tocar otra casilla
-  // lo cambia, y al completar el elegido se pasa al primero de la lista que
-  // quede sin hacer. Con el día terminado el panel se queda abierto en el
-  // último (para corregir) y debajo sale "Entreno completado".
-  // `pickedExerciseId` es lo elegido a mano o por avance; null = el primero
-  // sin hacer (ver `selectedExerciseId`, más abajo).
-  const [pickedExerciseId, setPickedExerciseId] = useState<string | null>(null);
+  // en el centro, cuyo panel de series va DEBAJO. Arranca en el que toca
+  // (`nextExercise`); girar la ruleta o tocar otra casilla lo cambia, y al
+  // completar el elegido se pasa al que toque entonces. Con el día terminado el
+  // panel se queda abierto en el último (para corregir) y debajo sale "Entreno
+  // completado". Se fija al abrir y no se recalcula con cada serie: borrar la
+  // única del ejercicio abierto saltaba a otro que estuviera a medias.
+  const [pickedExerciseId, setPickedExerciseId] = useState<string | null>(() =>
+    nextExercise(exerciseSets)
+  );
   // Lo tecleado y sin añadir en el panel de cada ejercicio. El panel se monta
   // de nuevo al cambiar de ejercicio (`key`); sin esto, el peso ajustado para
   // la siguiente serie volvía a lo sugerido al ir a otro y regresar. En un ref:
@@ -917,7 +925,7 @@ export function WorkoutLogScreen({
     exerciseId: string,
     sets: Record<string, ParsedSet[]>
   ) => {
-    const next = firstIncomplete(sets);
+    const next = nextExercise(sets);
     if (next) selectExercise(next);
     else selectExercise(exerciseId, 'completed');
   };
@@ -1034,7 +1042,7 @@ export function WorkoutLogScreen({
         void startOrResetTimer(
           exerciseId,
           getRestDuration(),
-          firstIncomplete(updated) ?? undefined
+          nextExercise(updated) ?? undefined
         );
       } else {
         void stopTimer();
@@ -1452,7 +1460,7 @@ export function WorkoutLogScreen({
       setExerciseSets(sets);
       // Sin datos se vuelve a empezar por el primero, con lo sugerido de
       // descarga en las casillas (no lo tecleado antes).
-      setPickedExerciseId(null);
+      setPickedExerciseId(nextExercise(sets));
       inputDraftsRef.current = {};
       setRemovedSets({});
     }
@@ -1663,7 +1671,7 @@ export function WorkoutLogScreen({
     liveDay?.exercises.find((ex) => ex.id === exerciseId)?.catalogId;
 
   // "+" de la ruleta: el popup de añadir ejercicio de la rutina. Al cerrarlo
-  // con nombre, el adicional entra al final y se lleva al marco.
+  // con nombre, el adicional entra al final y se lleva al centro.
   const commitExtraDraft = () => {
     const draft = extraDraft;
     setExtraDraft(null);
@@ -1796,13 +1804,13 @@ export function WorkoutLogScreen({
     ) : null;
 
   // Ejercicio cuyo panel se pinta bajo la ruleta: el elegido (a mano o al
-  // completar el anterior) o, si no hay, el primero sin hacer. Al abrir un día
-  // ya terminado, el primero: la ruleta siempre tiene uno en el marco.
+  // completar el anterior) o, si ya no está en la sesión, el que toca. Al abrir
+  // un día ya terminado, el primero: la ruleta siempre tiene uno en el centro.
   const selectedExerciseId =
     pickedExerciseId &&
     sessionExercises.some((ex) => ex.id === pickedExerciseId)
       ? pickedExerciseId
-      : firstIncomplete(exerciseSets) ?? sessionExercises[0]?.id ?? null;
+      : nextExercise(exerciseSets) ?? sessionExercises[0]?.id ?? null;
   const selectedExercise = sessionExercises.find(
     (ex) => ex.id === selectedExerciseId
   );
@@ -1990,7 +1998,6 @@ export function WorkoutLogScreen({
                 <ExerciseEditorModal
                   visible={!!extraDraft}
                   exercise={extraDraft}
-                  accent={theme.colors.primaryLine}
                   onChange={(changes) =>
                     setExtraDraft((draft) =>
                       draft ? { ...draft, ...changes } : draft
@@ -2110,7 +2117,6 @@ export function WorkoutLogScreen({
                             ? null
                             : improvement
                         }
-                        accent={dayAccent}
                       />
                     </LayoutAnimationConfig>
                   </View>
@@ -2126,7 +2132,6 @@ export function WorkoutLogScreen({
                 style={styles.completedCard}
                 onLayout={noteCardTop(COMPLETED_CARD_KEY)}
               >
-                <CardTint accent={theme.colors.success} />
                 <View style={styles.completedRow}>
                   <MaterialCommunityIcons
                     name="check-circle"
@@ -2161,7 +2166,6 @@ export function WorkoutLogScreen({
               <CardioInputField
                 entries={cardioEntries}
                 onChangeEntries={setCardioEntries}
-                accent={dayAccent}
                 lastEntries={lastCardioEntries}
                 customDisciplines={customCardioDisciplines}
                 weightKg={weightForTimestamp(bodyWeight, sessionTimestamp)}
@@ -2225,6 +2229,7 @@ export function WorkoutLogScreen({
                         hitSlop={8}
                         style={({ pressed }) => [
                           styles.sessionNoteDone,
+                          cardioOnly && styles.sessionNoteDoneCardio,
                           pressed && styles.buttonPressed,
                         ]}
                         accessibilityRole="button"
@@ -2233,9 +2238,18 @@ export function WorkoutLogScreen({
                         <MaterialCommunityIcons
                           name="check"
                           size={16}
-                          color={theme.colors.onGold}
+                          color={
+                            cardioOnly
+                              ? theme.colors.onCardio
+                              : theme.colors.onGold
+                          }
                         />
-                        <Text style={styles.sessionNoteDoneText}>
+                        <Text
+                          style={[
+                            styles.sessionNoteDoneText,
+                            cardioOnly && styles.sessionNoteDoneTextCardio,
+                          ]}
+                        >
                           {t('Hecho')}
                         </Text>
                       </Pressable>
@@ -2263,6 +2277,7 @@ export function WorkoutLogScreen({
               <Pressable
                 style={({ pressed }) => [
                   styles.addSessionNoteButton,
+                  cardioOnly && styles.addSessionNoteButtonCardio,
                   pressed && styles.buttonPressed,
                 ]}
                 onPress={openSessionNote}
@@ -2272,9 +2287,16 @@ export function WorkoutLogScreen({
                 <MaterialCommunityIcons
                   name="note-plus-outline"
                   size={18}
-                  color={theme.colors.primary}
+                  color={
+                    cardioOnly ? theme.colors.cardio : theme.colors.primary
+                  }
                 />
-                <Text style={styles.addSessionNoteText}>
+                <Text
+                  style={[
+                    styles.addSessionNoteText,
+                    cardioOnly && styles.addSessionNoteTextCardio,
+                  ]}
+                >
                   {t('Añadir nota de la sesión')}
                 </Text>
               </Pressable>
@@ -2309,7 +2331,7 @@ export function WorkoutLogScreen({
         titleElement={
           <FitText
             key={cardioOnly ? 'cardio' : selectedDay.name}
-            style={styles.topBarTitleText}
+            style={styles.topBarTitle}
             minFontSize={12}
           >
             {cardioOnly ? t('Cardio') : getDisplayDayName(selectedDay.name)}
@@ -2408,6 +2430,7 @@ export function WorkoutLogScreen({
         takenDates={
           cardioOnly ? undefined : takenStrengthDates(state.logs, sessionLogId)
         }
+        tone={cardioOnly ? 'cardio' : 'strength'}
       />
 
       <WeekDateConfirmModal
@@ -2461,6 +2484,7 @@ export function WorkoutLogScreen({
         onClose={() => setShowChallenges(false)}
         title={t('Retos de la semana')}
         challenges={sessionChallenges?.all ?? []}
+        tone={cardioOnly ? 'cardio' : 'strength'}
       />
 
       <FloatingBackButton onPress={onBack} bottom={floatingBackBottom} />
@@ -2468,10 +2492,17 @@ export function WorkoutLogScreen({
       {/* Descanso en curso de ESTE día, flotando sobre la lista justo encima
           de "Volver". Fuera del registro lo releva la barra de la raíz, en el
           mismo sitio. */}
-      {!!activeTimerId && (
+      {(!!activeTimerId || restIsOver) && (
         <RestTimerCard
+          done={restIsOver}
           caption={
-            restBeforeNextExercise
+            restIsOver
+              ? finishedRest?.exerciseName
+                ? t('Sigue con {exercise}', {
+                    exercise: finishedRest.exerciseName,
+                  })
+                : t('Es hora de tu siguiente serie')
+              : restBeforeNextExercise
               ? t('Hasta el siguiente ejercicio')
               : t('Hasta la siguiente serie')
           }
@@ -2545,7 +2576,6 @@ const makeStyles = () =>
       backgroundColor: theme.colors.successMuted,
       overflow: 'hidden',
       gap: 10,
-      ...theme.shadow.soft,
     },
     completedRow: {
       flexDirection: 'row',
@@ -2570,8 +2600,6 @@ const makeStyles = () =>
       paddingVertical: 10,
       paddingHorizontal: 12,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.inputBg,
     },
     cardioChallenges: {
@@ -2601,17 +2629,13 @@ const makeStyles = () =>
       color: theme.colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
-    // Nota de la sesión: misma carpintería que la tarjeta de cardio (borde
-    // izquierdo del acento del día), para que se lean como dos apuntes del día.
+    // Nota de la sesión: tarjeta neutra, un apunte más del día.
     sessionNoteCard: {
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
       marginVertical: 12,
       padding: 16,
       gap: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      ...theme.shadow.soft,
     },
     sessionNoteHeader: {
       flexDirection: 'row',
@@ -2655,8 +2679,6 @@ const makeStyles = () =>
       minHeight: 64,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: 12,
       color: theme.colors.text,
       fontSize: 14,
@@ -2678,16 +2700,23 @@ const makeStyles = () =>
       fontWeight: '700',
       fontSize: 15,
     },
+    // En cardio, los mismos papeles en lavanda.
+    addSessionNoteButtonCardio: {
+      backgroundColor: theme.colors.cardioMuted,
+    },
+    addSessionNoteTextCardio: {
+      color: theme.colors.cardio,
+    },
+    sessionNoteDoneCardio: {
+      backgroundColor: theme.colors.cardioFill,
+    },
+    sessionNoteDoneTextCardio: {
+      color: theme.colors.onCardio,
+    },
     buttonPressed: {
       opacity: 0.85,
     },
-    topBarTitleText: {
-      fontSize: 21,
-      fontWeight: '700',
-      letterSpacing: -0.3,
-      color: theme.colors.text,
-      lineHeight: 26,
-    },
+    topBarTitle: topBarTitleText(),
   });
 
 let styles = makeStyles();

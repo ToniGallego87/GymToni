@@ -20,7 +20,6 @@ import {
   GlassTopBar,
   GLASS_TOP_BAR_CONTENT_GAP,
   useGlassTopBarHeight,
-  CardTint,
   GymIcon,
   GymIconGrid,
   GYM_ICON_LABELS,
@@ -417,7 +416,6 @@ export function NewRoutineScreen({
     index: number,
     dragHandle?: React.ReactNode
   ) => {
-    const accent = theme.colors.accentLine;
     const dayIcon = effectiveDayIcon(day);
 
     return (
@@ -430,8 +428,6 @@ export function NewRoutineScreen({
           !!dragHandle && styles.dayCardSortable,
         ]}
       >
-        <CardTint accent={accent} />
-
         {/* Línea 1: asa de arrastre (si hay más de un día), "Día N" y el
             selector de icono. Ordenar ya no es una fila de flechas debajo:
             es el mismo asa que ordena los ejercicios de este día y los días
@@ -457,7 +453,7 @@ export function NewRoutineScreen({
           >
             {dayIcon ? (
               <>
-                <GymIcon name={dayIcon} size={18} color={theme.colors.white} />
+                <GymIcon name={dayIcon} size={18} color={theme.colors.text} />
                 <Text style={styles.dayIconPickText}>
                   {t(GYM_ICON_LABELS[dayIcon])}
                 </Text>
@@ -523,7 +519,6 @@ export function NewRoutineScreen({
             <ExerciseEditorModal
               visible
               exercise={editing}
-              accent={accent}
               onChange={(changes) =>
                 handleUpdateExercise(day.id, editing.id, changes)
               }
@@ -942,7 +937,6 @@ const makeStyles = () =>
       padding: theme.spacing.md,
       gap: 10,
       overflow: 'hidden',
-      ...theme.shadow.soft,
     },
     dayHeaderRow: {
       flexDirection: 'row',
@@ -975,11 +969,9 @@ const makeStyles = () =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 10,
+      paddingHorizontal: 12,
       paddingVertical: 6,
-      borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.inputBg,
     },
     dayIconPickEmpty: {
@@ -1003,8 +995,9 @@ const makeStyles = () =>
       flex: 1,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
+      // Reservado para `inputError`: así marcar el error no mueve el campo.
       borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      borderColor: 'transparent',
       paddingHorizontal: 12,
       paddingVertical: 12,
       color: theme.colors.text,
@@ -1027,12 +1020,9 @@ const makeStyles = () =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       borderRadius: theme.borderRadius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       backgroundColor: theme.colors.primaryMuted,
     },
     dayChipDisabled: {
-      borderColor: theme.colors.cardBorder,
       opacity: 0.5,
     },
     dayChipText: {
@@ -1111,8 +1101,6 @@ const makeStyles = () =>
       maxHeight: 320,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: 12,
       color: theme.colors.text,
       fontSize: 14,
@@ -1126,8 +1114,6 @@ const makeStyles = () =>
       maxHeight: 140,
       backgroundColor: theme.colors.inputBg,
       borderRadius: theme.borderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: 12,
       color: theme.colors.text,
       fontSize: 14,

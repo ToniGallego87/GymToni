@@ -47,7 +47,7 @@ const RULES: Rule[] = [
     name: 'borde de color',
     fix: 'un estado se dice con relleno, CardTint o insignia, no con contorno',
     pattern:
-      /border(?:Top|Bottom|Left|Right)?Color\s*:\s*(?!theme\.colors\.(?:border|cardBorder|onGoldVeil)\b|'transparent')[\w'"`$.{}]+/g,
+      /border(?:Top|Bottom|Left|Right)?Color\s*:\s*(?!theme\.colors\.(?:border|onGoldVeil)\b|'transparent')[\w'"`$.{}]+/g,
   },
   {
     name: 'relleno con un token de tinta',
@@ -86,7 +86,7 @@ const ALLOWED: Record<string, Record<string, [count: number, why: string]>> = {
     'components/CheckRow.tsx': [1, 'casilla de marcar vacía'],
     'features/workout/NewRoutineScreen.tsx': [1, 'campo con error'],
     'components/ExerciseInputField.tsx': [1, 'a trazos: serie fuera del plan'],
-    'features/workout/HomeScreen.tsx': [1, 'a trazos: día sin entrenar'],
+    'components/HistoryCard.tsx': [1, 'a trazos: día sin entrenar'],
     'components/FloatingPrimaryNav.tsx': [1, 'recorta el punto de aviso'],
     'features/workout/ProfileScreen.tsx': [1, 'recorta la cámara del avatar'],
     'features/workout/SettingsScreen.tsx': [1, 'recorta el punto de estado'],
@@ -187,7 +187,7 @@ describe('el estilo visual se respeta', () => {
 
   it.each([
     ['letras separadas de adorno', 'letterSpacing: -0.4'],
-    ['borde de color', 'borderColor: theme.colors.cardBorder'],
+    ['borde de color', 'borderColor: theme.colors.border'],
     ['borde de color', "borderColor: 'transparent'"],
     [
       'relleno con un token de tinta',

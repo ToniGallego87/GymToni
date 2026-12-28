@@ -316,7 +316,7 @@ const makeStyles = () =>
       paddingVertical: 0,
       backgroundColor: theme.colors.surfaceAlt,
     },
-    // Blanco literal (no `theme.colors.white`, que en tema claro es la tinta
+    // Blanco literal (no `theme.colors.text`, que en tema claro es la tinta
     // oscura): la píldora se va blanqueando según crece y recupera su oro al
     // encoger, porque la opacidad sigue al mismo valor que la escala.
     flash: {
@@ -338,7 +338,6 @@ const makeStyles = () =>
       paddingVertical: 3,
       borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryFill,
-      ...theme.shadow.soft,
     },
     flyingChipText: {
       fontSize: 13,

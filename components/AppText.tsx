@@ -11,6 +11,8 @@ import {
   TextStyle,
 } from 'react-native';
 import { fontForWeight } from '@lib/fonts';
+import { FontScaling, fittingLineHeight, scaledSize } from '@lib/fontScale';
+import { theme } from '@lib/theme';
 
 /**
  * `Text` y `TextInput` de la app: iguales que los de React Native, pero en
@@ -83,6 +85,37 @@ function withFont(
   return result;
 }
 
+// La curva de letra grande llegó con Android 14 (API 34).
+const CURVED = Platform.OS === 'android' && Number(Platform.Version) >= 34;
+const scalingNow = (max?: number | null): FontScaling => ({
+  scale: PixelRatio.getFontScale(),
+  curved: CURVED,
+  max,
+});
+
+/** Alto en pantalla de un renglón de `Text`, con la letra del sistema puesta. */
+export function renderedLineHeight(
+  fontSize: number,
+  lineHeight: number,
+  max?: number
+): number {
+  const scaling = scalingNow(max);
+  return scaledSize(fittingLineHeight(fontSize, lineHeight, scaling), scaling);
+}
+
+/** Con letra grande, el renglón que no corta la letra (ver lib/fontScale.ts). */
+function withFittingLine(
+  style: TextStyle,
+  max: number | null | undefined
+): TextStyle {
+  const { fontSize, lineHeight } = style;
+  if (!CURVED || !fontSize || !lineHeight) return style;
+  const scaling = scalingNow(max);
+  if (scaling.scale <= 1) return style;
+  const fitted = fittingLineHeight(fontSize, lineHeight, scaling);
+  return fitted === lineHeight ? style : { ...style, lineHeight: fitted };
+}
+
 export type Text = NativeText;
 export const Text = forwardRef<NativeText, TextProps>(function Text(
   { style, children, ...rest },
@@ -90,7 +123,15 @@ export const Text = forwardRef<NativeText, TextProps>(function Text(
 ) {
   const nested = useContext(InsideText);
   const text = (
-    <NativeText ref={ref} {...rest} style={withFont(style, nested)}>
+    <NativeText
+      ref={ref}
+      {...rest}
+      style={
+        rest.allowFontScaling === false
+          ? withFont(style, nested)
+          : withFittingLine(withFont(style, nested), rest.maxFontSizeMultiplier)
+      }
+    >
       {children}
     </NativeText>
   );
@@ -107,6 +148,13 @@ export const TextInput = forwardRef<NativeTextInput, TextInputProps>(
     return (
       <NativeTextInput
         ref={ref}
+        cursorColor={theme.colors.primary}
+        selectionHandleColor={theme.colors.primary}
+        selectionColor={
+          Platform.OS === 'ios'
+            ? theme.colors.primary
+            : theme.colors.primaryMuted
+        }
         {...rest}
         style={withFont(style, false, false)}
       />

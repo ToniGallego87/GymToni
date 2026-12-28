@@ -369,15 +369,8 @@ const makeStyles = () =>
       backgroundColor: theme.colors.surfaceAlt,
     },
     buttonSaved: { backgroundColor: theme.colors.primaryMuted },
-    // Sin añadir, en la tarjeta del tablón: tinte de oro (la acción). El borde
-    // transparente se resta del padding para que no cambie de alto.
-    buttonCta: {
-      backgroundColor: theme.colors.primaryMuted,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
-      paddingHorizontal: 9,
-      paddingVertical: 5,
-    },
+    // Sin añadir, en la tarjeta del tablón: tinte de oro (la acción).
+    buttonCta: { backgroundColor: theme.colors.primaryMuted },
     // El recuento tras el rótulo, algo apagado: es contexto, no el botón.
     countAfterLabel: { opacity: 0.75 },
     // Dato, no control: sin fondo de píldora y sin el padding que la dibuja.

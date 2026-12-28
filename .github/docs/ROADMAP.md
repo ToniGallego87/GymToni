@@ -11,7 +11,7 @@ Backend, cuentas y sincronización cloud ya **no** están prohibidos: el epic de
 Supabase (cuentas, sync y social) está entregado; plan en
 [backend-design.md](backend-design.md).
 
-Última revisión completa: 2026-12-26.
+Última revisión completa: 2026-12-28.
 
 Etiquetas: **[Lanzamiento]** = bloquea publicar en Google Play o es un agujero
 de seguridad (análisis de salida a producción del 2026-10-20); **[Monetización]**
@@ -41,9 +41,9 @@ aquí hasta que se prueba lo que dice que falta.
       Android: en iOS la alternativa es una Live Activity (pantalla de
       bloqueo / Dynamic Island, extensión en Swift) o quedarse con la
       notificación de fin de descanso que ya hay.
-      **Por qué:** la identidad glass es la de la app, y el descanso visible
-      fuera de la app es de lo más usado entre series.
-      **Archivos:** `components/GlassBlur.tsx:41`, `lib/pipTimer.ts:30`,
+      **Por qué:** el descanso visible fuera de la app es de lo más usado entre
+      series.
+      **Archivos:** `components/GlassBlur.tsx:57`, `lib/pipTimer.ts:30`,
       `modules/pip-timer/expo-module.config.json`,
       `components/PipRestTimer.tsx`.
       **Esfuerzo:** alto (Live Activity).
@@ -58,9 +58,9 @@ aquí hasta que se prueba lo que dice que falta.
       al leer (SQLite, nube y copia JSON).
       **Por qué:** quita el troceo de texto y la comprobación de que filas y
       texto cuadran, que se paga en cada lectura.
-      **Archivos:** `lib/db/mappers.ts:285` (escribe `raw_input`) y `:537`
-      (`reconcileCardioEntries`), `lib/cardio.ts:288` (`formatCardioRaw`) y
-      `:266` (`cardioEntriesFromRaw`), `lib/db/index.ts:139` (migración v9).
+      **Archivos:** `lib/db/mappers.ts:302` (escribe `raw_input`) y `:559`
+      (`reconcileCardioEntries`), `lib/cardio.ts:330` (`formatCardioRaw`) y
+      `:308` (`cardioEntriesFromRaw`), `lib/db/index.ts:172` (migración v9).
       **Esfuerzo:** bajo.
 
 ## Nuevas funcionalidades
@@ -138,9 +138,23 @@ primero porque sin ellas no se publica.
       CDN propio permitidos, pero hay que emparejarlos con el catálogo y los
       que falten se quedan sin imagen. Los conjuntos libres (wger,
       free-exercise-db) no tienen animaciones y su origen es dudoso.
-      **Archivos:** `data/exerciseCatalog.ts:63-67` (`CDN`, `ATTRIBUTION`,
+      **Archivos:** `data/exerciseCatalog.ts:64-70` (`CDN`, `ATTRIBUTION`,
       `gifUrl`, `thumbUrl`), `data/exerciseCatalog.json` (1324 `mediaId`).
       **Esfuerzo:** medio.
+- [ ] **[Lanzamiento] Capturas e imagen de la tienda con el diseño nuevo** —
+      las 15 capturas (móvil y dos tablets) y la imagen destacada son de julio
+      y enseñan la app de antes del rediseño. Rehacerlas con datos de ejemplo:
+      Inicio, registro con la ruleta, Calendario, Cardio y póster de la semana,
+      en español e inglés. Los guiones que las sacaban ya no valen (piden
+      Playwright, sin instalar, y buscan textos que ya no existen): borrarlos o
+      reescribirlos sobre el emulador.
+      **Por qué:** es lo primero que ve quien decide si instala, y Google
+      puede rechazar fichas que no se parecen a la app.
+      **Archivos:** `store-assets/screenshots/`,
+      `store-assets/feature-graphic-1024x500.jpg`,
+      `scripts/capture-phone.js:41`, `scripts/capture-phone-achievement.js`,
+      `scripts/capture-phone-remaining.js`.
+      **Esfuerzo:** medio (después del nombre: sale en la imagen).
 - [ ] **[Lanzamiento] Supabase y dominio listos para producción** — cuatro
       piezas, casi todas decisión y configuración: **dominio propio**
       (~10–15 €/año: correo propio y URLs de la política y del borrado);
@@ -180,9 +194,9 @@ primero porque sin ellas no se publica.
       **Decisión pendiente:** si "sin marca de agua" de GymBro Pro quita
       también el QR (propuesta: no; el QR es de la rutina, no publicidad).
       **Por qué:** cada póster compartido pasa a ser una puerta de entrada.
-      **Archivos:** `components/AchievementPoster.tsx:677`,
+      **Archivos:** `components/AchievementPoster.tsx:882`,
       `lib/routineShare.ts` (`ROUTINE_WEB_BASE`), `r/index.html`,
-      `android/app/src/main/AndroidManifest.xml:35`.
+      `android/app/src/main/AndroidManifest.xml:45`.
       **Esfuerzo:** alto (App Links).
 - [ ] **[Monetización] GymBro Pro (suscripción)** — suscripción con
       RevenueCat (Play y App Store a la vez): 3,99 €/mes, 24,99 €/año con 7

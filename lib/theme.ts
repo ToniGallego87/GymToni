@@ -26,16 +26,12 @@ import {
 // usa `theme.colors`.
 export const darkColors = {
   primary: '#FFD426',
-  primaryDark: '#E8BE14',
-  primaryLight: '#FFE063',
   primaryMuted: 'rgba(255, 212, 38, 0.14)',
   // Oro de SUPERFICIE (heros, botones y badges dorados), con `onGold` de tinta
   // encima. En noche coincide con `primary`: el oro brillante ya sirve igual de
   // relleno que de tinta sobre el fondo oscuro. Ver lightColors.
   primaryFill: '#FFD426',
-  primaryFillLight: '#FFE063',
-  primaryFillDark: '#E8BE14',
-  // Oro de LÍNEA: aro del día en curso, barras y anillos. Como no es texto le
+  // Oro de LÍNEA: barras, anillos y puntos. Como no es texto le
   // basta 3:1, así que en día puede ser más amarillo que la tinta.
   primaryLine: '#FFD426',
   // Cardio: su color propio en toda la app (hero, calendario, gráficas), para
@@ -46,27 +42,27 @@ export const darkColors = {
   cardioFill: '#B7A3FF',
   cardioMuted: 'rgba(183, 163, 255, 0.16)',
   onCardio: '#17112E',
-  lightGray: '#8B8B94',
-  white: '#ffffff',
   background: '#0A0A0C',
   surface: '#18181C',
   surfaceAlt: '#26262B',
-  // Filetes DENTRO de una tarjeta. Las tarjetas no llevan borde: `cardBorder`.
+  // El mismo tono que `surfaceAlt`, pero en velo: para las piezas de una tarjeta
+  // que a veces va teñida (hoy, hecho). Opaco, sobre el tinte era un parche gris.
+  veil: 'rgba(255, 255, 255, 0.07)',
+  // Filetes DENTRO de una tarjeta. Tarjetas, casillas y píldoras no llevan
+  // contorno: se separan del lienzo por tono.
   border: '#2B2B31',
-  // Contorno de tarjetas, casillas y píldoras: invisible, se separan por tono.
-  // Existe como token para que un estado (elegido, en curso) pueda encenderlo
-  // sin que la pieza cambie de tamaño.
-  cardBorder: 'transparent',
   text: '#F7F7F5',
   textSecondary: '#A6A6B0',
   // Texto de contexto (autor y hora, pistas, recuentos): ≥ 4,5:1 sobre
   // `background` y `surface`, un escalón por debajo de `textSecondary`.
   textMuted: '#8A8A94',
-  // Línea estructural neutra: el contorno de lo que NO está en curso y la pista
-  // de barras y anillos. `CardTint` no tiñe con ella.
+  // Gris de gráfica: barras de lo que no está en curso, pistas y tiradores.
   accentLine: '#3A3A42',
   // Fondo de inputs/controles hundidos.
   inputBg: '#0F0F12',
+  // Botón DENTRO de un campo hundido (− / + del registro, flechas de
+  // `ValueStepper`): de día, `surfaceAlt` sobre `inputBg` no se distinguía.
+  control: '#26262B',
   // Tinta sobre el oro de superficie (`primaryFill`). El oro es vivo en AMBOS
   // temas, así que la tinta es oscura en ambos.
   onGold: '#141205',
@@ -77,10 +73,7 @@ export const darkColors = {
   onDanger: '#160B0B',
   success: '#4ADE80',
   error: '#FF7070',
-  errorLight: '#FF9C9C',
   warning: '#FFB454',
-  current: '#74B8FF',
-  accent: '#FFD426',
   overlay: 'rgba(0, 0, 0, 0.7)',
   // Velo tras un aviso momentáneo del centro (récord, mejora): oscuro, para
   // que la tarjeta se lea sola sobre el registro (con el velo ligero se
@@ -94,10 +87,7 @@ export const darkColors = {
   // ajustarlos (nada de rgba a mano sueltos en pantallas).
   emoji_blueMuted: 'rgba(116, 184, 255, 0.14)',
   emoji_orangeMuted: 'rgba(255, 159, 67, 0.14)',
-  emoji_orangeMutedBorder: 'rgba(255, 159, 67, 0.35)',
   successMuted: 'rgba(74, 222, 128, 0.14)',
-  errorMuted: 'rgba(255, 112, 112, 0.14)',
-  warningMuted: 'rgba(255, 180, 84, 0.14)',
   // Lienzo y tinta del QR: FIJOS (no se invierten con el tema). Un QR solo se
   // escanea con módulos oscuros sobre fondo claro, así que aquí el negro/blanco
   // son intencionales en ambas pieles y por eso llevan nombre de token.
@@ -109,8 +99,7 @@ export const darkColors = {
 };
 
 // Modo día: lienzo papel cálido y tarjetas blancas, sin bordes. Mismas CLAVES
-// con roles invertidos donde toca. `white` funciona como "tinta de acento"
-// (blanca en noche, oscura en día).
+// con roles invertidos donde toca.
 const lightColors: typeof darkColors = {
   // El oro de día se parte en roles porque un solo tono no puede servir a todos
   // sobre un lienzo claro: `primary` es TINTA (texto e iconos: tiene que ser un
@@ -118,26 +107,18 @@ const lightColors: typeof darkColors = {
   // `primaryFill` es SUPERFICIE (el mismo oro vivo que en noche, con `onGold`
   // encima) y `primaryLine` es decoración (le basta 3:1 o ir acompañada).
   primary: '#7A5600',
-  primaryDark: '#5E4200',
-  // Ojo: en día "light" significa MÁS contraste sobre el lienzo claro (se usa
-  // como tinta), así que es más oscuro que `primary`, no más claro.
-  primaryLight: '#5E4200',
   primaryMuted: 'rgba(255, 212, 38, 0.3)',
   primaryFill: '#FFD426',
-  primaryFillLight: '#FFE063',
-  primaryFillDark: '#E8BE14',
   primaryLine: '#C99500',
   cardio: '#5A3FC0',
   cardioFill: '#B7A3FF',
   cardioMuted: 'rgba(151, 122, 255, 0.2)',
   onCardio: '#17112E',
-  lightGray: '#8A887E',
-  white: '#16150F',
   background: '#F1F0EA',
   surface: '#FFFFFF',
   surfaceAlt: '#E4E1D7',
+  veil: 'rgba(74, 66, 30, 0.15)',
   border: '#E4E2D9',
-  cardBorder: 'transparent',
   text: '#16150F',
   textSecondary: '#57554B',
   // Mismo criterio que en noche: ≥ 4,5:1 sobre `background` y `surface`.
@@ -145,26 +126,21 @@ const lightColors: typeof darkColors = {
   accentLine: '#CFCCBF',
   // Un punto más oscuro que el lienzo: un raíl suelto sobre él se tiene que ver.
   inputBg: '#E9E7DE',
+  control: '#C8C4B5',
   onGold: '#141205',
   onGoldVeil: 'rgba(20, 18, 5, 0.1)',
   // Sobre los rojos/verdes profundos de día el blanco es la tinta que contrasta.
   onDanger: '#FFFFFF',
   success: '#136B35',
   error: '#B82A2A',
-  errorLight: '#A32626',
   warning: '#875000',
-  current: '#1C5AA6',
-  accent: '#7A5600',
   overlay: 'rgba(20, 18, 10, 0.5)',
   scrim: 'rgba(20, 18, 10, 0.55)',
   emoji_blue: '#1C5AA6',
   emoji_orange: '#9A4A00',
   emoji_blueMuted: 'rgba(28, 90, 166, 0.12)',
   emoji_orangeMuted: 'rgba(154, 74, 0, 0.12)',
-  emoji_orangeMutedBorder: 'rgba(154, 74, 0, 0.35)',
   successMuted: 'rgba(19, 107, 53, 0.12)',
-  errorMuted: 'rgba(184, 42, 42, 0.1)',
-  warningMuted: 'rgba(135, 80, 0, 0.12)',
   // Fijos en ambos temas (ver darkColors): un QR siempre negro sobre blanco.
   qrLight: '#FFFFFF',
   qrDark: '#000000',
@@ -183,51 +159,12 @@ function buildTheme(mode: ThemeMode) {
       display: FONT_FAMILY.extrabold,
     },
 
-    typography: {
-      h1: {
-        fontSize: 28,
-        fontWeight: '700' as const,
-        lineHeight: 32,
-      },
-      h2: {
-        fontSize: 22,
-        fontWeight: '700' as const,
-        lineHeight: 28,
-      },
-      h3: {
-        fontSize: 18,
-        fontWeight: '600' as const,
-        lineHeight: 24,
-      },
-      body: {
-        fontSize: 16,
-        fontWeight: '400' as const,
-        lineHeight: 22,
-      },
-      bodySmall: {
-        fontSize: 13,
-        fontWeight: '400' as const,
-        lineHeight: 18,
-      },
-      label: {
-        fontSize: 14,
-        fontWeight: '600' as const,
-        lineHeight: 18,
-      },
-      caption: {
-        fontSize: 12,
-        fontWeight: '500' as const,
-        lineHeight: 16,
-      },
-    },
-
     spacing: {
       xs: 6,
       sm: 10,
       md: 16,
       lg: 22,
       xl: 28,
-      xxl: 36,
     },
 
     borderRadius: {
@@ -238,26 +175,12 @@ function buildTheme(mode: ThemeMode) {
       pill: 999,
     },
 
-    // Superficies planas: en noche no hay sombras (se separan por tono); en día,
-    // una muy suave que solo despega la tarjeta blanca del papel. Lo que flota de
-    // verdad (barra, Volver, menús, avisos) lleva `floating` en los dos temas.
+    // Las superficies son planas, sin sombra, en los dos temas: se separan por
+    // tono. Solo la lleva lo que flota de verdad (barra, Volver, menús, avisos y
+    // la fila que se arrastra).
     shadow:
       mode === 'light'
         ? {
-            card: {
-              shadowColor: '#4A4637',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.06,
-              shadowRadius: 14,
-              elevation: 1,
-            },
-            soft: {
-              shadowColor: '#4A4637',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.04,
-              shadowRadius: 8,
-              elevation: 0,
-            },
             floating: {
               shadowColor: '#4A4637',
               shadowOffset: { width: 0, height: 10 },
@@ -267,20 +190,6 @@ function buildTheme(mode: ThemeMode) {
             },
           }
         : {
-            card: {
-              shadowColor: '#000000',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0,
-              shadowRadius: 0,
-              elevation: 0,
-            },
-            soft: {
-              shadowColor: '#000000',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0,
-              shadowRadius: 0,
-              elevation: 0,
-            },
             floating: {
               shadowColor: '#000000',
               shadowOffset: { width: 0, height: 12 },
@@ -301,6 +210,7 @@ export const posterColors = {
   bgBottom: '#0B0D11',
   panelBorder: '#2A2F3A',
   track: '#262B36',
+  goldLight: '#FFE063',
 };
 
 export type Theme = ReturnType<typeof buildTheme>;
@@ -351,24 +261,8 @@ export function useThemeVersion(): number {
   return useSyncExternalStore(subscribeTheme, getThemeVersion, getThemeVersion);
 }
 
-type DayAccentTarget =
-  | {
-      emoji?: string;
-      name?: string;
-    }
-  | null
-  | undefined;
-
 export function getDisplayDayName(name?: string | null) {
   // Acepta el prefijo en español ("Día 1 - ") y en inglés ("Day 1 - "): los
   // días se guardan con el idioma activo al crearlos.
   return name ? name.replace(/^(d[ií]a|day)\s+\d+\s*[-–—]\s*/i, '') : '';
-}
-
-// Los días ya no se distinguen por color sino por icono (ver GymIcon). El
-// acento es la línea neutra del tema, que `CardTint` no tiñe; no usarlo de
-// tinta (texto o iconos): apenas contrasta.
-// Se mantiene la firma para no tocar los ~40 consumidores del acento.
-export function getTrainingAccent(_target?: DayAccentTarget) {
-  return theme.colors.accentLine;
 }

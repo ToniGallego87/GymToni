@@ -1215,17 +1215,13 @@ const makeStyles = () =>
       gap: GAP,
     },
     // Sin `aspectRatio`: la altura la marca el GIF cuadrado de dentro más las
-    // dos líneas de texto, así la casilla crece lo que haga falta. Por lo
-    // demás, copia del `menuTile` del perfil (superficie, borde, sombra suave).
+    // dos líneas de texto, así la casilla crece lo que haga falta.
     tile: {
       alignItems: 'center',
       gap: 4,
       backgroundColor: theme.colors.surface,
       borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
       padding: 8,
-      ...theme.shadow.soft,
     },
     // Rejilla (ficha de rutina, crear rutina): va dentro de una tarjeta, así que
     // la casilla se hunde al tono del lienzo para distinguirse de ella.
@@ -1428,12 +1424,10 @@ const makeStyles = () =>
       gap: 4,
       paddingBottom: 6,
     },
-    // Misma caja que una casilla (borde y padding, invisibles) para que Yoga
-    // reparta el ancho igual en las filas incompletas.
+    // Misma caja que una casilla (su padding) para que Yoga reparta el ancho
+    // igual en las filas incompletas.
     spacer: {
       flex: 1,
-      borderWidth: 1,
-      borderColor: 'transparent',
       padding: 8,
     },
     // Contenedor del GIF: cuadrado a todo el ancho (los GIF del catálogo son
@@ -1452,7 +1446,6 @@ const makeStyles = () =>
     gif: {
       width: '100%',
       height: '100%',
-      borderWidth: 0,
       borderRadius: 0,
     },
     thumb: {
@@ -1535,8 +1528,6 @@ const makeStyles = () =>
     },
     addTile: {
       backgroundColor: theme.colors.primaryMuted,
-      shadowOpacity: 0,
-      elevation: 0,
     },
     addLabel: {
       fontSize: NAME_FONT_SIZE,

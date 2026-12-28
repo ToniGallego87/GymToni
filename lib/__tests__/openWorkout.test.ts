@@ -4,6 +4,7 @@ import {
   isOngoingWorkout,
   isStrengthLogComplete,
   logsForAwards,
+  nextExerciseId,
 } from '../openWorkout';
 import { WorkoutDay, WorkoutLog, WorkoutRoutine } from '../../types';
 
@@ -52,21 +53,26 @@ function log(
 }
 
 describe('dayLogProgress', () => {
-  it('cuenta los ejercicios con objetivo alcanzado', () => {
-    expect(dayLogProgress(log({ e1: 3 }), day)).toBe(0.5);
+  it('cuenta las series del plan ya hechas', () => {
+    expect(dayLogProgress(log({ e1: 1 }), day)).toBe(0.2);
+    expect(dayLogProgress(log({ e1: 3 }), day)).toBe(0.6);
     expect(dayLogProgress(log({ e1: 3, e2: 2 }), day)).toBe(1);
     expect(dayLogProgress(log({}), day)).toBe(0);
   });
 
   it('en descarga el objetivo baja una serie', () => {
     expect(dayLogProgress(log({ e1: 2, e2: 1 }, true), day)).toBe(1);
-    expect(dayLogProgress(log({ e1: 2, e2: 1 }), day)).toBe(0);
+    expect(dayLogProgress(log({ e1: 2, e2: 1 }), day)).toBe(0.6);
   });
 
   it('las series extra no cierran el objetivo', () => {
     expect(dayLogProgress(log({ e1: { plan: 2, extra: 2 }, e2: 2 }), day)).toBe(
-      0.5
+      0.8
     );
+  });
+
+  it('las de más de un ejercicio no tapan las que faltan en otro', () => {
+    expect(dayLogProgress(log({ e1: 5 }), day)).toBe(0.6);
   });
 
   it('sin día o sin nada que medir, completo', () => {
@@ -84,6 +90,29 @@ describe('dayLogProgress', () => {
       ])
     ).toBe(false);
     expect(isStrengthLogComplete(log({}), [])).toBe(true);
+  });
+});
+
+describe('nextExerciseId', () => {
+  const ex = (id: string, done: number, target = 3) => ({ id, done, target });
+
+  it('el que está a medias, aunque haya uno vacío antes', () => {
+    expect(nextExerciseId([ex('a', 3), ex('b', 0), ex('c', 1)])).toBe('c');
+    expect(nextExerciseId([ex('a', 2), ex('b', 1)])).toBe('a');
+  });
+
+  it('sin ninguno a medias, el primero vacío', () => {
+    expect(nextExerciseId([ex('a', 3), ex('b', 0), ex('c', 0)])).toBe('b');
+  });
+
+  it('uno sin objetivo no está a medias: solo va si está vacío o no queda otro', () => {
+    expect(nextExerciseId([ex('a', 2, 0), ex('b', 0)])).toBe('b');
+    expect(nextExerciseId([ex('a', 2, 0), ex('b', 3)])).toBe('a');
+  });
+
+  it('con todo hecho, ninguno', () => {
+    expect(nextExerciseId([ex('a', 3), ex('b', 4)])).toBeNull();
+    expect(nextExerciseId([])).toBeNull();
   });
 });
 

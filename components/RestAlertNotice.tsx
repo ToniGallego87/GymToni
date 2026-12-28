@@ -68,9 +68,7 @@ const makeStyles = () =>
       gap: 8,
       minHeight: 44,
       paddingHorizontal: 14,
-      borderRadius: theme.borderRadius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.cardBorder,
+      borderRadius: theme.borderRadius.pill,
       backgroundColor: theme.colors.primaryMuted,
     },
     pressed: {

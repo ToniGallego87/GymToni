@@ -15,6 +15,7 @@ import {
 import { normalizeAppData } from './normalize';
 import { getSpaceOwner, spaceKey } from './dataSpace';
 import { schedulePush } from './cloud/sync';
+import { t } from './i18n';
 
 // El backup de dev (532 KB) se carga con `require` perezoso y NO con un import
 // de módulo: solo se usa en web+dev, pero como import lo evaluaba el arranque de
@@ -149,61 +150,105 @@ export async function saveAppData(data: WorkoutAppData): Promise<void> {
   await saveAppDataToDb(normalized);
 }
 
-export async function loadAppData(): Promise<WorkoutAppData | null> {
-  try {
-    const fallback = getDefaultAppData();
+/**
+ * No se ha podido leer lo guardado, que NO es lo mismo que "no hay nada". Quien
+ * lo reciba no puede escribir nada encima: ahí siguen los datos.
+ */
+export class DataReadError extends Error {
+  /** El error de debajo, tal cual (para el aviso; `message` es para leer). */
+  readonly detail: string;
 
-    if (isWeb) {
-      return readLegacyJsonData(fallback);
-    }
-
-    const fromDb = await loadAppDataFromDb();
-    if (fromDb) {
-      const normalized = normalizeAppData(fromDb, fallback);
-      // Autorreparación: si al normalizar han desaparecido entrenos enteros
-      // (días duplicados, cardio suelto absorbido) o series y ejercicios
-      // (duplicados del restore de la nube), hay que reescribir la BD o la
-      // basura seguiría ahí y volvería a subir a la nube (ver normalize.ts).
-      const removedLogIds = fromDb.logs
-        .filter((log) => !normalized.logs.some((kept) => kept.id === log.id))
-        .map((log) => log.id);
-      if (
-        removedLogIds.length > 0 ||
-        countLogEntries(normalized.logs) < countLogEntries(fromDb.logs)
-      ) {
-        await saveAppDataToDb(normalized);
-        // `saveAppDataToDb` reescribe la BD pero no pasa por el outbox: sin esto
-        // el entreno eliminado seguiría vivo en la nube y volvería en el
-        // siguiente pull.
-        await dbEnqueueLogDeletes(removedLogIds);
-        // Las bases de una fusión se reescriben con `updatedAt` nuevo.
-        const updatedAtById = new Map(
-          fromDb.logs.map((log) => [log.id, log.updatedAt])
-        );
-        await dbEnqueueLogUpserts(
-          normalized.logs.filter(
-            (log) => updatedAtById.get(log.id) !== log.updatedAt
-          )
-        );
-      }
-      return normalized;
-    }
-
-    // Migración única: primer arranque tras pasar a SQLite. Si hay JSON
-    // del formato anterior en AsyncStorage, se vuelca a la BD y se borra.
-    const legacy = await readLegacyJsonData(fallback);
-    if (legacy) {
-      await saveAppDataToDb(legacy);
-      await removeStorageItem(APP_STORAGE_KEY);
-      await removeStorageItem(LOGS_STORAGE_KEY);
-      return legacy;
-    }
-
-    return null;
-  } catch (error) {
-    console.error('Error loading app data:', error);
-    return null;
+  constructor(cause: unknown) {
+    super(t('No se han podido leer tus datos. Inténtalo de nuevo.'));
+    this.name = 'DataReadError';
+    this.detail = cause instanceof Error ? cause.message : String(cause);
   }
+}
+
+// Esperas entre intentos de lectura: un móvil saturado (recién encendido) falla
+// una vez y al momento lee bien.
+const READ_RETRY_DELAYS_MS = [300, 1000, 2500];
+
+/**
+ * Lo guardado, o null SOLO si no hay nada (instalación nueva: quien llama puede
+ * sembrar). Si no se deja leer, reintenta y acaba lanzando `DataReadError`.
+ * Devolver null también entonces vació una base de datos entera: el arranque lo
+ * tomaba por una instalación nueva y guardaba datos vacíos encima.
+ */
+export async function loadAppData(): Promise<WorkoutAppData | null> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await readAppData();
+    } catch (error) {
+      console.error('Error loading app data:', error);
+      const delay = READ_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) throw new DataReadError(error);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
+async function readAppData(): Promise<WorkoutAppData | null> {
+  const fallback = getDefaultAppData();
+
+  if (isWeb) {
+    return readLegacyJsonData(fallback);
+  }
+
+  const fromDb = await loadAppDataFromDb();
+  if (fromDb) {
+    const normalized = normalizeAppData(fromDb, fallback);
+    // Ya están leídos: si la reparación no se puede escribir, se queda para la
+    // próxima carga.
+    try {
+      await repairDb(fromDb, normalized);
+    } catch (error) {
+      console.error('Error reparando la BD al cargar:', error);
+    }
+    return normalized;
+  }
+
+  // Migración única: primer arranque tras pasar a SQLite. Si hay JSON
+  // del formato anterior en AsyncStorage, se vuelca a la BD y se borra.
+  const legacy = await readLegacyJsonData(fallback);
+  if (legacy) {
+    await saveAppDataToDb(legacy);
+    await removeStorageItem(APP_STORAGE_KEY);
+    await removeStorageItem(LOGS_STORAGE_KEY);
+    return legacy;
+  }
+
+  return null;
+}
+
+// Autorreparación: si al normalizar han desaparecido entrenos enteros (días
+// duplicados, cardio suelto absorbido) o series y ejercicios (duplicados del
+// restore de la nube), hay que reescribir la BD o la basura seguiría ahí y
+// volvería a subir a la nube (ver normalize.ts).
+async function repairDb(
+  fromDb: WorkoutAppData,
+  normalized: WorkoutAppData
+): Promise<void> {
+  const removedLogIds = fromDb.logs
+    .filter((log) => !normalized.logs.some((kept) => kept.id === log.id))
+    .map((log) => log.id);
+  if (
+    removedLogIds.length === 0 &&
+    countLogEntries(normalized.logs) >= countLogEntries(fromDb.logs)
+  ) {
+    return;
+  }
+  await saveAppDataToDb(normalized);
+  // `saveAppDataToDb` reescribe la BD pero no pasa por el outbox: sin esto el
+  // entreno eliminado seguiría vivo en la nube y volvería en el siguiente pull.
+  await dbEnqueueLogDeletes(removedLogIds);
+  // Las bases de una fusión se reescriben con `updatedAt` nuevo.
+  const updatedAtById = new Map(
+    fromDb.logs.map((log) => [log.id, log.updatedAt])
+  );
+  await dbEnqueueLogUpserts(
+    normalized.logs.filter((log) => updatedAtById.get(log.id) !== log.updatedAt)
+  );
 }
 
 // Historial de tramos de peso corporal (para estimar kcal del cardio). Se

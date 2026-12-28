@@ -57,18 +57,25 @@ function getDb(): SettingsDb | null {
   }
 }
 
+// Lanza si no se puede leer: null es solo "no está guardado".
+function readSettingOrThrow(key: string): string | null {
+  if (isWeb()) {
+    return typeof localStorage !== 'undefined'
+      ? localStorage.getItem(WEB_PREFIX + key)
+      : null;
+  }
+  const settings = getDb();
+  if (!settings) throw new Error('gymbro-settings.db: no se puede abrir');
+  const row = settings.getFirstSync<{ value: string }>(
+    'SELECT value FROM settings WHERE key = ?',
+    [key]
+  );
+  return row?.value ?? null;
+}
+
 function readSetting(key: string): string | null {
   try {
-    if (isWeb()) {
-      return typeof localStorage !== 'undefined'
-        ? localStorage.getItem(WEB_PREFIX + key)
-        : null;
-    }
-    const row = getDb()?.getFirstSync<{ value: string }>(
-      'SELECT value FROM settings WHERE key = ?',
-      [key]
-    );
-    return row?.value ?? null;
+    return readSettingOrThrow(key);
   } catch {
     return null;
   }
@@ -345,9 +352,13 @@ function removeSetting(key: string): void {
   } catch {}
 }
 
-/** Fichero del espacio de `owner`, o null si aún no tiene. */
+/**
+ * Fichero del espacio de `owner`, o null si aún no tiene. Lanza si no se puede
+ * leer: tomarlo por "no tiene" le estrenaría uno vacío y el suyo quedaría
+ * huérfano.
+ */
 export function getStoredSpaceFile(owner: SpaceOwner): string | null {
-  return readSetting(spaceFileKey(owner));
+  return readSettingOrThrow(spaceFileKey(owner));
 }
 
 /** Asigna (o quita, con null) el fichero del espacio de `owner`. */
@@ -359,9 +370,9 @@ export function setStoredSpaceFile(
   else removeSetting(spaceFileKey(owner));
 }
 
-/** ¿Se repartió ya el fichero de siempre? (una vez por instalación) */
+/** ¿Se repartió ya el fichero de siempre? (una vez por instalación; lanza) */
 export function getStoredSpacesReady(): boolean {
-  return readSetting(SPACES_READY_KEY) === '1';
+  return readSettingOrThrow(SPACES_READY_KEY) === '1';
 }
 
 export function setStoredSpacesReady(): void {
