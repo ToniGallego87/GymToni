@@ -166,7 +166,7 @@ Toda la app, en los dos temas. El aspecto anterior queda en la etiqueta git
   tres copias del mismo reordenado, y fuera `CardioMonth.sessionCount`, la
   rama "%" de los retos, el rótulo "Cardio" inalcanzable del Detalle y textos
   sin uso del diccionario.
-- **Versión 0.9.2**, `versionCode` sin cambios (38); entrada nueva en
+- **Versión 0.9.2**, `versionCode` 38 → 39; entrada nueva en
   `data/changelog.ts` para el popup "Qué hay de nuevo".
 
 ### Nuevas funcionalidades
